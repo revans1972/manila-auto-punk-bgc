@@ -55075,7 +55075,15 @@ D.B.forEach(b=>b.bb=bbox(b.p));
 function inside(x,y,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const xi=poly[i][0],yi=poly[i][1],xj=poly[j][0],yj=poly[j][1];if(((yi>y)!=(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))c=!c;}return c;}
 function hitsBuilding(x,y){for(const b of D.B){const bb=b.bb;if(x<bb[0]||x>bb[2]||y<bb[1]||y>bb[3])continue;if(inside(x,y,b.p))return true;}return false;}
 const st={x:0,y:0,a:0,v:0};
-if(D.R.length){st.x=D.R[0].p[0][0]; st.y=D.R[0].p[0][1];}
+// spawn: first road point whose next 60 m ahead (along the road) is free of buildings; face along the road
+(function(){
+  for(const r of D.R){ for(let i=0;i<r.p.length-1;i++){
+    const a=r.p[i], b=r.p[i+1]; const ang=Math.atan2(b[1]-a[1], b[0]-a[0]);
+    let clear=true; for(let d=0; d<=60; d+=4){ if(hitsBuilding(a[0]+Math.cos(ang)*d, a[1]+Math.sin(ang)*d)){clear=false;break;} }
+    if(clear){ st.x=a[0]; st.y=a[1]; st.a=ang; return; }
+  }}
+  st.x=D.R[0].p[0][0]; st.y=D.R[0].p[0][1];
+})();
 const keys={up:false,down:false,left:false,right:false,gas:false,brake:false};
 const rivals=[]; [[0,0,0xffb000],[6,6,0x7dff3a]].forEach(([dx,dz,c],i)=>{const r=jeepney(c,0xffffff); r.position.set(st.x+12+dx, 0, -st.y+dz); scene.add(r); rivals.push(r);});
 function bindHold(el,name){const on=e=>{e.preventDefault();keys[name]=true;};const off=e=>{e.preventDefault();keys[name]=false;};
@@ -55088,10 +55096,10 @@ addEventListener('keyup',e=>{if(e.key==='ArrowLeft')keys.left=false;if(e.key==='
 function step(dt){
   const throttle=keys.up||keys.gas, reverse=keys.down, brake=keys.brake;
   const steer=(keys.left?1:0)-(keys.right?1:0);
-  st.a += steer*dt*(Math.abs(st.v)/12);
-  if(throttle) st.v+=14*dt; else if(reverse) st.v-=10*dt; else st.v*=0.98;
-  if(brake) st.v*=0.9;
-  st.v=Math.max(-4,Math.min(14,st.v));
+  st.a += steer*dt*Math.min(1.6,Math.abs(st.v)/10);
+  if(throttle) st.v+=22*dt; else if(reverse) st.v-=14*dt; else st.v*=0.995;
+  if(brake) st.v*=0.85;
+  st.v=Math.max(-8,Math.min(32,st.v));
   const nx=st.x+Math.cos(st.a)*st.v*dt, ny=st.y+Math.sin(st.a)*st.v*dt;
   if(hitsBuilding(nx,ny)) st.v=0; else {st.x=nx; st.y=ny;}
   document.getElementById('speed').textContent=Math.round(Math.abs(st.v)*3.6)+' km/h';

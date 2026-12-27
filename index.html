@@ -55028,15 +55028,15 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.setSize(innerWidth, innerHeight);
 document.body.appendChild(renderer.domElement);
 const scene = new T.Scene();
-scene.background = new T.Color(0x07040f);
-scene.fog = new T.Fog(0x07040f, 350, 1100);
+scene.background = new T.Color(0x9fd4ef);
+scene.fog = new T.Fog(0xb9dcef, 500, 1600);
 const camera = new T.PerspectiveCamera(60, innerWidth/innerHeight, 0.5, 3000);
-scene.add(new T.HemisphereLight(0x9ad6ff, 0x20102a, 0.9));
-const sun = new T.DirectionalLight(0xffc8ff, 0.7); sun.position.set(200,400,150); scene.add(sun);
+scene.add(new T.HemisphereLight(0xdff3ff, 0x5a4a3a, 1.6));
+const sun = new T.DirectionalLight(0xfff1d6, 1.4); sun.position.set(200,400,150); scene.add(sun);
 // ground
 const gp=new T.PlaneGeometry(2400,2400,80,80); gp.rotateX(-Math.PI/2);
 for(let k=0;k<gp.attributes.position.count;k++){gp.attributes.position.setY(k, ground(gp.attributes.position.getX(k), -gp.attributes.position.getZ(k))-0.2);} gp.computeVertexNormals();
-scene.add(new T.Mesh(gp, new T.MeshLambertMaterial({color:0x14141f})));
+scene.add(new T.Mesh(gp, new T.MeshLambertMaterial({color:0xb9b0a0})));
 // parks
 D.P.forEach(p=>{const s=new T.Shape(); p.forEach((q,i)=>i?s.lineTo(q[0],q[1]):s.moveTo(q[0],q[1])); const m=new T.Mesh(new T.ShapeGeometry(s), new T.MeshLambertMaterial({color:0x123d2c, side:T.DoubleSide})); m.rotation.x=-Math.PI/2; m.position.y=0.05; scene.add(m);});
 // roads: one merged mesh of quads
@@ -55045,10 +55045,10 @@ const roadPos=[]; D.R.forEach(r=>{const w=r.t.match(/primary|trunk/)?10:(r.t.mat
     const q=[[a[0]+nx,a[1]+ny],[b[0]+nx,b[1]+ny],[b[0]-nx,b[1]-ny],[a[0]-nx,a[1]-ny]];
     [0,1,2,0,2,3].forEach(k=>{roadPos.push(q[k][0], ground(q[k][0],q[k][1])+0.08, -q[k][1]);});}});
 const rg=new T.BufferGeometry(); rg.setAttribute('position', new T.Float32BufferAttribute(roadPos,3)); rg.computeVertexNormals();
-scene.add(new T.Mesh(rg, new T.MeshLambertMaterial({color:0x2c2c3d, side:T.DoubleSide})));
+scene.add(new T.Mesh(rg, new T.MeshLambertMaterial({color:0x4a4a52, side:T.DoubleSide})));
 // buildings: extruded footprints; estimates in a different tint
-const bldgMatTagged=new T.MeshLambertMaterial({color:0x3b2a66, emissive:0x120a22});
-const bldgMatEst=new T.MeshLambertMaterial({color:0x2a1a4a, emissive:0x0c0618});
+const bldgMatTagged=new T.MeshLambertMaterial({color:0x8e7fa8});
+const bldgMatEst=new T.MeshLambertMaterial({color:0xb4a9c4});
 D.B.forEach(b=>{const s=new T.Shape(); b.p.forEach((q,i)=>i?s.lineTo(q[0],q[1]):s.moveTo(q[0],q[1]));
   const geo=new T.ExtrudeGeometry(s,{depth:b.h,bevelEnabled:false}); geo.rotateX(-Math.PI/2);
   const cx=b.p.reduce((a,q)=>a+q[0],0)/b.p.length, cy=b.p.reduce((a,q)=>a+q[1],0)/b.p.length, gy=ground(cx,cy);
@@ -55107,10 +55107,12 @@ function step(dt){
 }
 const camOff=new T.Vector3(0,9,18);
 function updateCamera(){
-  const back=new T.Vector3(-Math.cos(st.a),0,Math.sin(st.a)).multiplyScalar(18);
-  const target=new T.Vector3(car.position.x+back.x, car.position.y+9, car.position.z+back.z);
+  const back=new T.Vector3(-Math.cos(st.a),0,Math.sin(st.a)).multiplyScalar(11);
+  const target=new T.Vector3(car.position.x+back.x, car.position.y+5, car.position.z+back.z);
   camera.position.lerp(target,0.1);
   camera.lookAt(car.position.x, car.position.y+1.5, car.position.z);
+  const fovT = 60 + Math.min(18, Math.abs(st.v)*0.5);
+  camera.fov += (fovT-camera.fov)*0.1; camera.updateProjectionMatrix();
 }
 addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();});
 let prev=performance.now();

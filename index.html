@@ -55044,7 +55044,7 @@ const roadPos=[]; D.R.forEach(r=>{const w=r.t.match(/primary|trunk/)?10:(r.t.mat
   for(let i=0;i<r.p.length-1;i++){const a=r.p[i],b=r.p[i+1];const dx=b[0]-a[0],dy=b[1]-a[1];const L=Math.hypot(dx,dy)||1;const nx=-dy/L*w/2, ny=dx/L*w/2;
     const q=[[a[0]+nx,a[1]+ny],[b[0]+nx,b[1]+ny],[b[0]-nx,b[1]-ny],[a[0]-nx,a[1]-ny]];
     [0,1,2,0,2,3].forEach(k=>{roadPos.push(q[k][0], ground(q[k][0],q[k][1])+0.08, -q[k][1]);});}});
-const rg=new T.BufferGeometry(); rg.setAttribute('position', new T.Float32BufferAttribute(roadPos,3)); rg.computeVertexNormals();
+const rg=new T.BufferGeometry(); rg.setAttribute('position', new T.Float32BufferAttribute(roadPos,3)); const roadN=new Float32Array((roadPos.length/3)*3); for(let i=0;i<roadN.length;i+=3){roadN[i]=0;roadN[i+1]=1;roadN[i+2]=0;} rg.setAttribute('normal', new T.Float32BufferAttribute(roadN,3));
 scene.add(new T.Mesh(rg, new T.MeshLambertMaterial({color:0x4a4a52, side:T.DoubleSide})));
 // pavements: 2.5 m strips either side of each road, 15 cm kerb height
 const pavPos=[]; D.R.forEach(r=>{const w=r.t.match(/primary|trunk/)?10:(r.t.match(/secondary|tertiary/)?7:4);
@@ -55056,7 +55056,7 @@ const pavPos=[]; D.R.forEach(r=>{const w=r.t.match(/primary|trunk/)?10:(r.t.matc
       const q=[p0,p1,p2,p3];
       [0,1,2,0,2,3].forEach(k=>{pavPos.push(q[k][0], ground(q[k][0],q[k][1])+0.15, -q[k][1]);});
     });}});
-const pg=new T.BufferGeometry(); pg.setAttribute('position', new T.Float32BufferAttribute(pavPos,3)); pg.computeVertexNormals();
+const pg=new T.BufferGeometry(); pg.setAttribute('position', new T.Float32BufferAttribute(pavPos,3)); const pavN=new Float32Array((pavPos.length/3)*3); for(let i=0;i<pavN.length;i+=3){pavN[i]=0;pavN[i+1]=1;pavN[i+2]=0;} pg.setAttribute('normal', new T.Float32BufferAttribute(pavN,3));
 scene.add(new T.Mesh(pg, new T.MeshLambertMaterial({color:0xc9c4b8, side:T.DoubleSide})));
 // buildings: extruded footprints; estimates in a different tint
 const bldgMatTagged=new T.MeshLambertMaterial({color:0x8e7fa8});

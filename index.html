@@ -55117,5 +55117,5 @@ function updateCamera(){
 addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();});
 let prev=performance.now();
 function loop(now){const dt=Math.min(0.05,(now-prev)/1000);prev=now;step(dt);updateCamera();renderer.render(scene,camera);requestAnimationFrame(loop);}
-camera.position.set(st.x-18,9,-st.y); requestAnimationFrame(loop);
+car.position.set(st.x, ground(st.x,st.y), -st.y); camera.position.set(st.x-11*Math.cos(st.a), ground(st.x,st.y)+5, -st.y+11*Math.sin(st.a)); requestAnimationFrame(loop);
 </script></body></html>

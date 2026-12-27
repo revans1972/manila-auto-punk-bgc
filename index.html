@@ -55097,9 +55097,9 @@ function step(dt){
   const throttle=keys.up||keys.gas, reverse=keys.down, brake=keys.brake;
   const steer=(keys.left?1:0)-(keys.right?1:0);
   st.a += steer*dt*Math.min(1.6,Math.abs(st.v)/10);
-  if(throttle) st.v+=22*dt; else if(reverse) st.v-=14*dt; else st.v*=0.995;
+  if(throttle) st.v+=34*dt; else if(reverse) st.v-=14*dt; else st.v*=0.995;
   if(brake) st.v*=0.85;
-  st.v=Math.max(-8,Math.min(32,st.v));
+  st.v=Math.max(-8,Math.min(48,st.v));
   const nx=st.x+Math.cos(st.a)*st.v*dt, ny=st.y+Math.sin(st.a)*st.v*dt;
   if(hitsBuilding(nx,ny)) st.v=0; else {st.x=nx; st.y=ny;}
   document.getElementById('speed').textContent=Math.round(Math.abs(st.v)*3.6)+' km/h';

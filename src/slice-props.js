@@ -124,12 +124,14 @@ export function sliceTrees(lamps) {
         if (!inSlice(cx, cy) || J.some(q => Math.hypot(q[0] - cx, q[1] - cy) < P.junctionClear)) continue;
         const off = hw + P.offset, px = cx - uy * off * side, py = cy + ux * off * side;
         if (hitsBuilding(px, py) || roadDist(px, py) < 0.3 || roadDist(px, py) > 2.2 || lp.some(q => Math.hypot(q[0] - px, q[1] - py) < P.lampClear)) continue;
-        const palm = rng() < P.palmShare;
+        const kind = pickKind(SETTINGS.trees.mix.slice, rng());
         dummy.position.set(px, ground(px, py), -py); dummy.rotation.set(0, rng() * 6.28, 0);
         const sc = P.scale * (0.9 + rng() * 0.25); dummy.scale.set(sc, sc * (0.95 + rng() * 0.15), sc); dummy.updateMatrix();
-        out.push({ m: dummy.matrix.clone(), palm });
+        out.push({ m: dummy.matrix.clone(), kind });
       }
     }
   }
   return out;
 }
+
+export function pickKind(mix, u) { let a = 0; for (const k of Object.keys(mix)) { a += mix[k]; if (u < a) return k; } return 'broad'; }

@@ -11,7 +11,8 @@ import { SETTINGS } from './settings.js';
 import { weather } from './weather.js';
 import { kitFrontDist, inSlice } from './streetkit.js';
 import * as M from './props-models.js';
-import { addSliceProps, sliceTrees } from './slice-props.js';
+import { addSliceProps, sliceTrees, pickKind } from './slice-props.js';
+import { plantTrees } from './trees.js';
 
 const WALK = /footway|path|steps|pedestrian/;
 const WIDE = /primary|secondary|tertiary/;
@@ -83,14 +84,6 @@ export function addStreetProps(scene) {
   onTick(st => { poolMat.opacity = S.street.poolOpacity * st.lights * (1 - S.street.poolWetCut * weather.wet); });   // wet roads show the lamp as a smear instead
   const poolMesh = new T.InstancedMesh(poolGeoBase, poolMat, S.limits.pools); poolMesh.userData.noReflect = true;
 
-  const treeMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 });
-  registerTint(treeMat, 0xffffff, SETTINGS.night.treeGain);
-  treeMat.emissive.set(S.colours.treeDark); registerLight(treeMat, 0.18);
-  const mkCardMat = tex => { const m = new T.MeshStandardMaterial({ map: tex, vertexColors: true, alphaTest: 0.5, side: T.DoubleSide, roughness: 0.85, metalness: 0 }); registerTint(m, 0xffffff, SETTINGS.night.treeGain); m.emissive.set(S.colours.treeDark); registerLight(m, 0.18); return m; };
-  const rainMesh = new T.InstancedMesh(M.rainTreeGeo(), treeMat, S.limits.trees);
-  const rainCardMesh = new T.InstancedMesh(M.rainCardsGeo(), mkCardMat(M.clumpTexture()), S.limits.trees);
-  const palmMesh = new T.InstancedMesh(M.palmGeo(), treeMat, S.limits.trees);
-  const palmFrondMesh = new T.InstancedMesh(M.frondsGeo(), mkCardMat(M.frondTexture()), S.limits.trees);
 
   const stopMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.25, side: T.DoubleSide });
   registerTint(stopMat, 0xffffff);
@@ -388,12 +381,11 @@ export function addStreetProps(scene) {
   fill(lampMesh, lamps, 2000);
   fill(lanternMesh, lamps, 2000);
   fill(poolMesh, pools, 2000);
-  // split trees: palm or rain tree, decided from the position (placement itself is unchanged)
-  const rainTrees = [], palmTrees = [];
-  for (const t of sliceTrees(lamps)) { trees.push(t.m); (t.palm ? palmTrees : rainTrees).push(t.m); }
-  const forced = new Set([...rainTrees, ...palmTrees]);
-  for (const m of trees) { if (forced.has(m)) continue; const e = m.elements, h = Math.abs(Math.sin(e[12] * 12.9898 + e[14] * 78.233) * 43758.5453) % 1; (h < S.props.palmShare ? palmTrees : rainTrees).push(m); }
-  fill(rainMesh, rainTrees, 1200); fill(rainCardMesh, rainTrees, 1200); fill(palmMesh, palmTrees, 1200); fill(palmFrondMesh, palmTrees, 1200);
+  // card m23: four plant varieties (trees.js), chosen per position; slice trees already carry their kind
+  const items = [], sliceSet = new Set();
+  for (const t of sliceTrees(lamps)) { trees.push(t.m); sliceSet.add(t.m); items.push({ m: t.m, kind: t.kind }); }
+  for (const m of trees) { if (sliceSet.has(m)) continue; const e = m.elements, h = Math.abs(Math.sin(e[12] * 12.9898 + e[14] * 78.233) * 43758.5453) % 1; items.push({ m, kind: pickKind(SETTINGS.trees.mix.avenue, h) }); }
+  plantTrees(scene, items.slice(0, 1200));
   fill(stopMesh, stops, 120); fill(glassMesh, stops, 120); fill(posterMesh, stops, 120);
   fill(bollMesh, bollards, 600);
   fill(binMesh, bins, 200);
@@ -413,10 +405,10 @@ export function addStreetProps(scene) {
     addGlow(p.x, p.y - (S.street.lampHeight - 0.1), p.z, S.street.lampHeight - 0.1, 1.7, [1.0, 0.78, 0.4], 1.4); // wet-road streak
   }
   lanternMesh.instanceMatrix.needsUpdate = true;
-  for (const im of [lampMesh, lanternMesh, poolMesh, rainMesh, rainCardMesh, palmMesh, palmFrondMesh, stopMesh, glassMesh, posterMesh, bollMesh, binMesh]) splitInstanced(scene, im, 100); // frustum culling per 100 m cell
+  for (const im of [lampMesh, lanternMesh, poolMesh, stopMesh, glassMesh, posterMesh, bollMesh, binMesh]) splitInstanced(scene, im, 100); // frustum culling per 100 m cell
 
   const pos3 = l => l.map(m => [m.elements[12], m.elements[13], m.elements[14]]);
-  window.__propsDbg = { lamps: pos3(lamps), rain: pos3(rainTrees), palm: pos3(palmTrees), stops: pos3(stops), bollards: pos3(bollards), bins: pos3(bins) };   // check scripts aim cameras with these
+  window.__propsDbg = { lamps: pos3(lamps), rain: pos3(items.filter(i => i.kind === 'broad').map(i => i.m)), palm: pos3(items.filter(i => i.kind === 'palm').map(i => i.m)), slim: pos3(items.filter(i => i.kind === 'slim').map(i => i.m)), planter: pos3(items.filter(i => i.kind === 'planter').map(i => i.m)), stops: pos3(stops), bollards: pos3(bollards), bins: pos3(bins) };   // check scripts aim cameras with these
   addSliceProps(scene, { lamps, trees, bollards, bins, stops });
 
   if (cableGeos.length) {

@@ -36,6 +36,18 @@ export const SETTINGS = {
     bollards: 600,
     bins: 200,
   },
+  // ---- trees and plants (card m23): four varieties, leaf-card foliage, wind sway; geometry in trees.js ----
+  trees: {
+    broad:   { bark: 0x6a5a4c, leaf: 0x7fb060, tiers: [[3.2, 2.5, 12, 2.4], [4.2, 2.0, 9, 2.1], [5.1, 1.2, 5, 1.8]] },   // tiers: [height, radius, clumps, clump size]
+    palm:    { bark: 0xa08a70, frond: 0x78b84a, nut: 0x6a8a2a, height: 6.2, lean: 0.7, fronds: 16, frondLength: 3.1, frondWidth: 1.25 },
+    slim:    { bark: 0x7a6a58, leaf: 0x9ac05a, height: 6.4, radius: 0.85, clumps: 9, size: 1.3 },
+    planter: { concrete: 0xa09a90, soil: 0x2a2018, leaf: 0x86b860, height: 1.15, spread: 0.42, clumps: 15, size: 0.95 },
+    scale: { broad: 1.0, palm: 1.0, slim: 1.0, planter: 1.0 },       // base size per variety (times the placement scale)
+    tint: { broad: [1.0, 1.0, 0.95], palm: [1.0, 1.0, 0.95], slim: [1.05, 1.0, 0.9], planter: [1.0, 1.0, 1.0] },
+    tintJitter: 0.22,                                                 // per-plant random lightness / yellow-blue shift
+    mix: { slice: { broad: 0.3, palm: 0.3, slim: 0.25, planter: 0.15 }, avenue: { broad: 0.34, palm: 0.26, slim: 0.28, planter: 0.12 } },
+    sway: { bend: 0.020, flutter: 0.014, windGain: 0.04 },            // whole-tree bend (m per m^2 of height), leaf flutter (m), extra with rain/wind
+  },
   // ---- street props (card m12): smooth modelled trees, shelters, lamps, bins, bollards, pavement detail, market stalls ----
   props: {
     sliceTrees: { spacing: 34, offset: 0.95, scale: 0.9, palmShare: 0.65, lampClear: 4.5, junctionClear: 14 },   // trees planted along the slice street itself

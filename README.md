@@ -48,3 +48,12 @@ Lane paint respects `oneway=yes` (no centre line) and `lanes` where tagged; othe
 - Palettes: `src/palette/{night,sunrise,day,sunset,dusk}.js`, same export names (sky colours, fog, light, facade, `lights`); blended by keyframes in `daycycle.js` (KEYS). Add a new blended value = add the name to every palette file + FIELDS_C/FIELDS_N.
 - `src/sky.js` draws dome, stars, sun and moon discs. No real lights or shadows (fps ~32): blend colours and material values only.
 - Check any look at hours 06, 12, 18, 19.5 and 23 (`?t=6`, ...): `py -3.12 check/shots_m02b.py` writes the strip.
+
+## Photo buildings, neon, spawn (card photo)
+- `tex/` - photo facades + night light maps made by `tools/prep_tex.py` from our own GPU stills (`<name>.jpg`, `<name>_light.jpg`); `tex/index.js` = `window.BGC.tex` list `{name, kind: office|condo|mid|old|shop, wm, hm}` = metres one tile covers. Re-run the tool to change crops (table `CROPS`; rejected stills + reasons in `REJECT`).
+- `src/photo.js` - one MeshStandardMaterial per texture (map = photo, emissiveMap = light map via `registerLight`), mirrored repeat, tinted by the hour.
+- `src/buildings.js` - every footprint = shop-row podium (5.5 m) + photo facade (UVs in real metres), tall >= 40 m office/condo, 14-40 m mid, below old; setback top >= 60 m; plain roofs; roof glow lines on some towers. Merged per texture (~21 materials).
+- `src/signs.js` - neon boards + blades from the lists `BOARD_NAMES` / `BLADE_NAMES` (fictional names, canvas atlas, some flicker). Add a name = add a line.
+- `src/geom.js` - `mulberry32`, `mergeGeometries`, `Bucket` (raw quads). `facades.js` (code-drawn windows) is gone.
+- `world.js`: `trimBuildings()` shrinks/drops footprints closer than 3 m to a street edge; `roadDist(x,y)`; `findSpawn()` = middle of the widest long straight primary/secondary road, >= 150 m clear ahead.
+- Shots: `check/shots_photo.py` (day/night, drive/high), `check/shots_close.py`, `check/shots_sign.py`; `check.py --query "?t=21.5"` pins the hour.

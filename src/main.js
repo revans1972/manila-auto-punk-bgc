@@ -1,6 +1,6 @@
 // Entry point: renderer, scene, lights, then builds the world and runs the loop.
 import * as T from '../vendor/three.module.min.js';
-import { buildWorld, findSpawn } from './world.js';
+import { buildWorld, findSpawn, ground } from './world.js';
 import { st, createCar, step } from './car.js';
 import { createTraffic, updateTraffic } from './traffic.js';
 import { keys, initControls } from './controls.js';
@@ -25,7 +25,7 @@ initCamera();
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 
 const build = document.querySelector('meta[name=build]')?.content || 'dev';
-window.__game = { st, keys, renderer, scene, camera, build, setHour, lightsOn, dayState: time };
+window.__game = { ground, st, keys, renderer, scene, camera, build, setHour, lightsOn, dayState: time };
 Object.defineProperty(window.__game, 'time', { get: () => time.hour, enumerable: true }); // 0-24 h
 
 let prev = performance.now();

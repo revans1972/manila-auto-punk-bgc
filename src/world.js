@@ -1,9 +1,8 @@
 // World: ground, parks, roads, pavements, buildings, collision. Data comes from window.BGC (data/*.js).
 import * as T from '../vendor/three.module.min.js';
-import { facadeMaterial, facadeMaterialCount, variantForBuilding, tileUVs, mulberry32 } from './facades.js';
-import { registerTint, registerLight, onTick } from './daycycle.js';
+import { addBuildings } from './buildings.js';
+import { registerTint } from './daycycle.js';
 import { buildGround } from './ground.js';
-import { litMagenta, litCyan } from './palette/night.js';
 
 const tinted = (mat, c) => { registerTint(mat, c); return mat; }; // colour follows the hour (daycycle.js)
 const TG = window.BGC.elev;
@@ -39,157 +38,6 @@ export function laneCount(r, w) {
   return w >= 11 ? 4 : 2;
 }
 
-// Merge BufferGeometries that all share the same set of attributes. Handles indexed and non-indexed input.
-function mergeGeometries(geos) {
-  let vCount = 0, iCount = 0, hasNormal = false, hasUV = false;
-  for (const g of geos) {
-    const p = g.attributes.position;
-    vCount += p.count;
-    iCount += g.index ? g.index.count : p.count;
-    if (g.attributes.normal) hasNormal = true;
-    if (g.attributes.uv) hasUV = true;
-  }
-  const pos = new Float32Array(vCount * 3);
-  const normal = hasNormal ? new Float32Array(vCount * 3) : null;
-  const uv = hasUV ? new Float32Array(vCount * 2) : null;
-  const index = (vCount > 65535) ? new Uint32Array(iCount) : new Uint16Array(iCount);
-
-  let vOff = 0, iOff = 0;
-  for (const g of geos) {
-    const p = g.attributes.position;
-    const n = g.attributes.normal;
-    const u = g.attributes.uv;
-    for (let i = 0; i < p.count; i++) {
-      const base = (vOff + i) * 3;
-      pos[base] = p.getX(i); pos[base + 1] = p.getY(i); pos[base + 2] = p.getZ(i);
-      if (normal && n) { normal[base] = n.getX(i); normal[base + 1] = n.getY(i); normal[base + 2] = n.getZ(i); }
-      if (uv && u) { const ub = (vOff + i) * 2; uv[ub] = u.getX(i); uv[ub + 1] = u.getY(i); }
-    }
-    if (g.index) {
-      const idx = g.index;
-      for (let i = 0; i < idx.count; i++) index[iOff + i] = idx.getX(i) + vOff;
-      iOff += idx.count;
-    } else {
-      for (let i = 0; i < p.count; i++) index[iOff + i] = vOff + i;
-      iOff += p.count;
-    }
-    vOff += p.count;
-  }
-  const out = new T.BufferGeometry();
-  out.setAttribute('position', new T.BufferAttribute(pos, 3));
-  if (normal) out.setAttribute('normal', new T.BufferAttribute(normal, 3));
-  if (uv) out.setAttribute('uv', new T.BufferAttribute(uv, 2));
-  out.setIndex(new T.BufferAttribute(index, 1));
-  return out;
-}
-
-// Night facades: every building takes one of FACADE_VARIANTS shared materials. Geometry is merged per variant
-// so the draw-call budget stays low even with 400+ buildings. Tall towers get a setback top and a roof feature.
-function addBuildings(scene) {
-  const edgeMat = new T.LineBasicMaterial({ color: litMagenta });
-  const roofMat = new T.MeshStandardMaterial({ color: 0x2a2a30, roughness: 0.9, metalness: 0 });
-  const glowMat = new T.MeshStandardMaterial({ color: 0x000000, emissive: litCyan, emissiveIntensity: 0 });
-  registerLight(glowMat, 2.2);
-  const used = new Set();
-
-  const geos = [[], [], [], []];      // main tower per variant
-  const roofGeos = [[], [], [], []];  // setback top per variant
-  const edgeGeos = [];                // all outlines, one draw call
-  const darkFeatureGeos = [];         // plant rooms
-  const glowFeatureGeos = [];         // glowing crowns
-  const lightPos = [];                // red blinking lights
-
-  D.B.forEach((b, i) => {
-    const shape = new T.Shape();
-    b.p.forEach((q, i) => i ? shape.lineTo(q[0], q[1]) : shape.moveTo(q[0], q[1]));
-    const cx = b.p.reduce((a, q) => a + q[0], 0) / b.p.length;
-    const cy = b.p.reduce((a, q) => a + q[1], 0) / b.p.length;
-    const gy = ground(cx, cy);
-    const v = variantForBuilding(i); used.add(v);
-
-    const main = tileUVs(new T.ExtrudeGeometry(shape, { depth: b.h, bevelEnabled: false }));
-    main.rotateX(-Math.PI / 2);
-    main.translate(0, gy, 0);
-    geos[v].push(main);
-    edgeGeos.push(new T.EdgesGeometry(main, 30));
-
-    if (b.h >= 60) {
-      // Setback top: a smaller extrusion from 75 % to 100 % height.
-      const setShape = new T.Shape();
-      const sc = 0.7;
-      b.p.forEach((q, i) => {
-        const sx = cx + (q[0] - cx) * sc;
-        const sy = cy + (q[1] - cy) * sc;
-        i ? setShape.lineTo(sx, sy) : setShape.moveTo(sx, sy);
-      });
-      const setGeo = tileUVs(new T.ExtrudeGeometry(setShape, { depth: b.h * 0.25, bevelEnabled: false }));
-      setGeo.rotateX(-Math.PI / 2);
-      setGeo.translate(0, gy + b.h * 0.75, 0);
-      roofGeos[v].push(setGeo);
-
-      // Roof feature, deterministic from OSM id so it is stable every load.
-      const rng = mulberry32(b.id || i + 1);
-      rng(); // warm-up
-      const choice = Math.floor(rng() * 3);
-      if (choice === 0) {
-        // Mast with red blinking light.
-        const mh = 5 + rng() * 10;
-        const mw = 0.5;
-        const mast = new T.BoxGeometry(mw, mh, mw);
-        mast.translate(cx, gy + b.h + mh / 2, -cy);
-        darkFeatureGeos.push(mast);
-        lightPos.push(cx, gy + b.h + mh, -cy);
-      } else if (choice === 1) {
-        // Plant room box.
-        const pw = 3 + rng() * 4, ph = 1.5 + rng() * 2, pd = 2 + rng() * 3;
-        const plant = new T.BoxGeometry(pw, ph, pd);
-        plant.translate(cx, gy + b.h + ph / 2, -cy);
-        darkFeatureGeos.push(plant);
-      } else {
-        // Glowing crown line around the setback perimeter.
-        const crownH = 0.5;
-        const ringPts = b.p.map(q => [q[0], q[1]]);
-        for (let k = 0; k < ringPts.length; k++) {
-          const q0 = ringPts[k], q1 = ringPts[(k + 1) % ringPts.length];
-          const dx = q1[0] - q0[0], dy = q1[1] - q0[1], L = Math.hypot(dx, dy) || 1;
-          const ux = dx / L, uy = dy / L;
-          const px = -uy, py = ux;
-          const thick = 0.35;
-          const seg = new T.BoxGeometry(L + thick * 2, crownH, thick * 2);
-          seg.translate((q0[0] + q1[0]) / 2, gy + b.h + crownH / 2, -(q0[1] + q1[1]) / 2);
-          seg.rotateY(Math.atan2(px, ux));
-          glowFeatureGeos.push(seg);
-        }
-      }
-    }
-  });
-
-  geos.forEach((list, v) => {
-    if (!list.length) return;
-    scene.add(new T.Mesh(mergeGeometries(list), facadeMaterial(v)));
-  });
-  roofGeos.forEach((list, v) => {
-    if (!list.length) return;
-    scene.add(new T.Mesh(mergeGeometries(list), facadeMaterial(v)));
-  });
-  if (edgeGeos.length) scene.add(new T.LineSegments(mergeGeometries(edgeGeos), edgeMat));
-  if (darkFeatureGeos.length) scene.add(new T.Mesh(mergeGeometries(darkFeatureGeos), roofMat));
-  if (glowFeatureGeos.length) scene.add(new T.Mesh(mergeGeometries(glowFeatureGeos), glowMat));
-
-  if (lightPos.length) {
-    const lg = new T.BufferGeometry();
-    lg.setAttribute('position', new T.Float32BufferAttribute(lightPos, 3));
-    const lm = new T.PointsMaterial({ color: 0xff0022, size: 2.5, sizeAttenuation: true });
-    const lights = new T.Points(lg, lm);
-    scene.add(lights);
-    let t = 0;
-    onTick(() => { t++; lm.size = (t % 30 < 15) ? 2.5 : 0.6; });
-    registerLight(lm, 1.5);
-  }
-
-  console.log(`[facades] building facade materials: ${facadeMaterialCount()} (variants used: ${used.size}, buildings: ${D.B.length}, limit 4)`);
-}
-
 // ---- collision (2D footprints) ----
 function bbox(poly) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; poly.forEach(q => { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); }); return [x0, y0, x1, y1]; }
 function inside(x, y, poly) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1]; if (((yi > y) != (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) c = !c; } return c; }
@@ -199,34 +47,104 @@ export function hitsBuilding(x, y) {
   return false;
 }
 
-// Spawn on a clear stretch of road, preferring points surrounded by buildings so the skyline is visible.
-export function findSpawn() {
-  const candidates = [];
+// ---- distance to the nearest drivable road edge (grid of segments, 40 m cells) ----
+const isWalk = r => /footway|path|steps|pedestrian/.test(r.t);
+let RG = null; const CELL = 40;
+function roadGrid() {
+  RG = new Map();
   for (const r of D.R) {
-    if (r.t.match(/footway|path|steps|pedestrian/)) continue;
+    if (isWalk(r)) continue;
+    const hw = roadWidth(r) / 2;
     for (let i = 0; i < r.p.length - 1; i++) {
-      const a = r.p[i], b = r.p[i + 1]; const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
-      let clear = true;
-      for (let d = 0; d <= 60; d += 4) if (hitsBuilding(a[0] + Math.cos(ang) * d, a[1] + Math.sin(ang) * d)) { clear = false; break; }
-      if (!clear) continue;
-      let score = 0;
-      for (const bb of D.B) {
-        const cx = bb.p.reduce((s, q) => s + q[0], 0) / bb.p.length;
-        const cy = bb.p.reduce((s, q) => s + q[1], 0) / bb.p.length;
-        const d = Math.hypot(cx - a[0], cy - a[1]);
-        if (d < 80) score += 1;
-      }
-      candidates.push({ score, x: a[0], y: a[1], a: ang });
+      const a = r.p[i], b = r.p[i + 1], seg = [a[0], a[1], b[0], b[1], hw, hw >= 3.5 ? 1 : 0];
+      const c0 = Math.floor(Math.min(a[0], b[0]) / CELL), c1 = Math.floor(Math.max(a[0], b[0]) / CELL);
+      const d0 = Math.floor(Math.min(a[1], b[1]) / CELL), d1 = Math.floor(Math.max(a[1], b[1]) / CELL);
+      for (let cx = c0; cx <= c1; cx++) for (let cy = d0; cy <= d1; cy++) { const k = cx * 100003 + cy; (RG.get(k) || RG.set(k, []).get(k)).push(seg); }
     }
   }
-  if (candidates.length) {
-    candidates.sort((a, b) => b.score - a.score);
-    return { x: candidates[0].x, y: candidates[0].y, a: candidates[0].a };
+}
+// metres from (x,y) to the nearest carriageway edge (negative = on the road); only roads within ~40 m are seen.
+// minHalf: ignore narrow lanes (service alleys) when 1.
+export function roadDist(x, y, skipNarrow = false) {
+  if (!RG) roadGrid();
+  const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL); let best = 99;
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+    const l = RG.get((cx + i) * 100003 + cy + j); if (!l) continue;
+    for (const s of l) {
+      if (skipNarrow && !s[5]) continue;
+      const dx = s[2] - s[0], dy = s[3] - s[1], L2 = dx * dx + dy * dy || 1;
+      let t = ((x - s[0]) * dx + (y - s[1]) * dy) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const d = Math.hypot(x - (s[0] + dx * t), y - (s[1] + dy * t)) - s[4];
+      if (d < best) best = d;
+    }
   }
-  return { x: D.R[0].p[0][0], y: D.R[0].p[0][1], a: 0 };
+  return best;
+}
+
+// No footprint may sit closer than the pavement edge (3 m) to a street (service alleys: just off the tarmac).
+// Offending footprints are shrunk toward their centre (down to 50 %), or dropped if they still do not clear.
+const PAVE = 3;
+function footprintClearance(p) {
+  let m = 99; const n = p.length;
+  for (let i = 0; i < n; i++) {
+    const a = p[i], b = p[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(1, Math.ceil(L / 2.5));
+    for (let j = 0; j < k; j++) {
+      const x = a[0] + (b[0] - a[0]) * j / k, y = a[1] + (b[1] - a[1]) * j / k;
+      const d = Math.min(roadDist(x, y, true) - PAVE, roadDist(x, y, false));
+      if (d < m) m = d;
+    }
+  }
+  return m;
+}
+export const trimStats = { shrunk: 0, dropped: 0 };
+function trimBuildings() {
+  const keep = [];
+  for (const b of D.B) {
+    if (footprintClearance(b.p) >= 0) { keep.push(b); continue; }
+    const cx = b.p.reduce((a, q) => a + q[0], 0) / b.p.length, cy = b.p.reduce((a, q) => a + q[1], 0) / b.p.length;
+    let ok = null;
+    for (const s of [0.9, 0.8, 0.7, 0.6, 0.5]) {
+      const p = b.p.map(q => [cx + (q[0] - cx) * s, cy + (q[1] - cy) * s]);
+      if (footprintClearance(p) >= 0) { ok = p; break; }
+    }
+    if (ok) { b.p = ok; keep.push(b); trimStats.shrunk++; } else trimStats.dropped++;
+  }
+  D.B.length = 0; keep.forEach(b => { b.bb = bbox(b.p); D.B.push(b); });
+  console.log(`[world] footprints clear of roads: ${D.B.length} kept, ${trimStats.shrunk} shrunk, ${trimStats.dropped} dropped`);
+}
+
+// Spawn: middle of the widest long straight primary/secondary road, facing along it, with >= 150 m clear ahead.
+export function findSpawn() {
+  let best = null;
+  for (const r of D.R) {
+    if (!/primary|secondary|trunk|tertiary/.test(r.t) || /link/.test(r.t)) continue;
+    const w = roadWidth(r), p = r.p;
+    let i = 0;
+    while (i < p.length - 1) {                       // straight run: consecutive segments within 10 degrees
+      let j = i + 1, len = Math.hypot(p[j][0] - p[i][0], p[j][1] - p[i][1]); const a0 = Math.atan2(p[j][1] - p[i][1], p[j][0] - p[i][0]);
+      while (j < p.length - 1) {
+        const a = Math.atan2(p[j + 1][1] - p[j][1], p[j + 1][0] - p[j][0]); let d = Math.abs(a - a0); d = Math.min(d, 6.2832 - d);
+        if (d > 0.17) break; len += Math.hypot(p[j + 1][0] - p[j][0], p[j + 1][1] - p[j][1]); j++;
+      }
+      if (len >= 160) {
+        const mx = (p[i][0] + p[j][0]) / 2, my = (p[i][1] + p[j][1]) / 2, ang = Math.atan2(p[j][1] - p[i][1], p[j][0] - p[i][0]);
+        const score = w * 1000 + Math.min(len, 600);
+        if (!best || score > best.score) best = { score, x: mx, y: my, a: ang, w, ow: r.ow === 'yes', len };
+      }
+      i = j;
+    }
+  }
+  if (!best) return { x: D.R[0].p[0][0], y: D.R[0].p[0][1], a: 0 };
+  const clearAhead = a => { for (let d = 4; d <= 150; d += 4) if (hitsBuilding(best.x + Math.cos(a) * d, best.y + Math.sin(a) * d)) return d; return 150; };
+  if (clearAhead(best.a + Math.PI) > clearAhead(best.a)) best.a += Math.PI;
+  const off = best.ow ? 0 : best.w / 4;               // drive on the right-hand lane
+  const sp = { x: best.x + Math.sin(best.a) * off, y: best.y - Math.cos(best.a) * off, a: best.a };
+  console.log(`[world] spawn on ${best.w} m road, straight run ${Math.round(best.len)} m, clear ahead ${clearAhead(best.a)} m`);
+  return sp;
 }
 
 // add every world feature here (one add... function per feature, called from buildWorld)
 export function buildWorld(scene) {
+  trimBuildings();                        // footprints first: ground raster and collision use the trimmed list
   buildGround(scene); addBuildings(scene); // ground.js: terrain, road surface, pavements, kerbs, paint
 }

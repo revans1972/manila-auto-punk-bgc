@@ -3,6 +3,7 @@ import * as T from '../vendor/three.module.min.js';
 import { addBuildings } from './buildings.js';
 import { registerTint } from './daycycle.js';
 import { buildGround } from './ground.js';
+import { addStreetProps } from './street-props.js';
 
 const tinted = (mat, c) => { registerTint(mat, c); return mat; }; // colour follows the hour (daycycle.js)
 const TG = window.BGC.elev;
@@ -147,4 +148,5 @@ export function findSpawn() {
 export function buildWorld(scene) {
   trimBuildings();                        // footprints first: ground raster and collision use the trimmed list
   buildGround(scene); addBuildings(scene); // ground.js: terrain, road surface, pavements, kerbs, paint
+  addStreetProps(scene);                  // lamps, trees, stops, bollards, bins, cables
 }

@@ -27,7 +27,7 @@ initCamera();
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 
 const build = document.querySelector('meta[name=build]')?.content || 'dev';
-const signCam = window.__signCam || null;
+const signCam = window.__signCam || window.__streetCam || null;
 window.__game = { ground, st, keys, renderer, scene, camera, build, setHour, lightsOn, dayState: time, signShot: !!signCam };
 if (signCam) { window.__game.signPos = signCam.pos; window.__game.signTarget = signCam.target; }
 Object.defineProperty(window.__game, 'time', { get: () => time.hour, enumerable: true }); // 0-24 h

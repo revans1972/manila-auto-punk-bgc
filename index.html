@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="build" content="20261228-161757"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<!doctype html><html><head><meta charset="utf-8"><meta name="build" content="20261228-162302"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Manila Auto Punk - BGC</title>
 <style>
 html,body{margin:0;height:100%;background:#07040f;overflow:hidden;font-family:sans-serif;color:#9ff}
@@ -20,8 +20,17 @@ canvas{display:block;touch-action:none}
 #speed{position:fixed;top:6px;right:8px;font-size:18px;background:#0008;padding:4px 8px;border-radius:4px}
 #clock{position:fixed;top:40px;right:8px;font-size:14px;background:#0008;padding:2px 8px;border-radius:4px}
 #credit{position:fixed;bottom:2px;right:8px;font-size:10px;color:#9aa}
+#swapb{position:fixed;top:100px;left:8px;width:48px;height:48px;box-sizing:border-box;background:#0008;border:2px solid #0ff8;border-radius:10px;color:#bff;text-align:center;line-height:44px;font-size:24px;user-select:none;-webkit-user-select:none;touch-action:manipulation;z-index:20}
+body.swapped #dpad{left:auto;right:max(14px,env(safe-area-inset-right,0px))}
+body.swapped #btns{right:auto;left:max(14px,env(safe-area-inset-left,0px))}
+body.swapped #gasb{right:auto;left:0}body.swapped #brkb{right:auto;left:104px}body.swapped #boostb{right:auto;left:4px}
 </style></head><body>
-<div id="hud">Manila Auto Punk - BGC. D-pad drives; GAS, BRAKE and BOOST on the right.</div>
+<script>(function(){var m=/[?&]controls=(swapped|normal)/.exec(location.search),v=m&&m[1];try{if(v)localStorage.setItem('controls',v);else v=localStorage.getItem('controls')}catch(e){}
+document.body.classList.toggle('swapped',v==='swapped');
+window.__swapControls=function(){var on=document.body.classList.toggle('swapped');try{localStorage.setItem('controls',on?'swapped':'normal')}catch(e){}return on}})()</script>
+<div id="swapb" title="Swap controls left/right">&#8644;</div>
+<script>(function(){var b=document.getElementById('swapb'),t=0;function go(e){e.preventDefault();var n=Date.now();if(n-t<300)return;t=n;window.__swapControls()}b.addEventListener('touchstart',go,{passive:false});b.addEventListener('mousedown',go)})()</script>
+<div id="hud">Manila Auto Punk - BGC. D-pad drives; GAS, BRAKE and BOOST buttons. Arrows button swaps sides.</div>
 <div id="dpad" class="pad"><div id="up">&#9650;</div><div id="down">&#9660;</div><div id="left">&#9664;</div><div id="right">&#9654;</div></div>
 <div id="btns" class="pad"><div id="boostb">BOOST</div><div id="gasb">GAS</div><div id="brkb">BRAKE</div></div>
 <div id="dmg">DAMAGE <span id="dmgn">0</span><div id="dmgbar"><div id="dmgfill"></div></div></div>

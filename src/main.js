@@ -51,7 +51,7 @@ addEventListener('resize', fit); addEventListener('orientationchange', () => { s
 
 const build = document.querySelector('meta[name=build]')?.content || 'dev';
 const signCam = window.__signCam || window.__streetCam || null;
-window.__game = { ground, st, keys, renderer, scene, camera, build, setHour, lightsOn, dayState: time, signShot: !!signCam };
+window.__game = { ground, st, keys, renderer, scene, camera, build, setHour, lightsOn, dayState: time, signShot: !!signCam, ROAD };
 if (signCam) { window.__game.signPos = signCam.pos; window.__game.signTarget = signCam.target; }
 Object.defineProperty(window.__game, 'wet', { get: () => weather.wet, set: v => { weather.wet = Math.max(0, Math.min(1, +v || 0)); weather.pinned = true; }, enumerable: true });
 Object.defineProperty(window.__game, 'quality', { get: () => Q.level, set: v => { Q.pinned = true; setQuality(v); }, enumerable: true });

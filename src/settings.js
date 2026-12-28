@@ -90,6 +90,9 @@ export const SETTINGS = {
     puddleThresholdDry: 1.05, puddleThresholdWet: 0.4,   // noise level that holds water (falls as wet rises)
     reflectGain: 1.35, reflectFilm: 0.2,   // mirror strength: puddles = 1, damp film = this share
     grainSlope: 0.5,                       // asphalt grain bump strength
+    // m22 surface life: broad tone drift, rubbered wheel-lane darkening, oil drips, patch contrast, sealed seams; pavement soot/damp streaks; kerb lip highlight; paint wear
+    toneVar: 0.85, tyreDark: 0.75, oil: 1.0, patchGain: 2.1, seam: 0.75, asphLift: 2.4, pavGrime: 0.38, pavStain: 0.3, kerbFace: 0.72, kerbLip: 1.45,
+    paintWear: 0.85, paintScuff: 0.6,
     pavementWetDark: 0.78, pavementWetRough: 0.5,
   },
   // ---- coloured light spill from neon / lamps onto the wet ground (m19) ----

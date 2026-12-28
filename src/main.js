@@ -5,6 +5,7 @@ import { st, createCar, step } from './car.js';
 import { createTraffic, updateTraffic } from './traffic.js';
 import { keys, initControls } from './controls.js';
 import { camera, initCamera, updateCamera } from './camera.js';
+import { initVehicleLook } from './vehicles.js';
 import { initDayCycle, updateDayCycle, state as time, setHour, lightsOn } from './daycycle.js';
 
 const renderer = new T.WebGLRenderer({ antialias: true });
@@ -15,6 +16,7 @@ document.body.appendChild(renderer.domElement);
 const scene = new T.Scene();
 initDayCycle(scene, camera); // sky, fog, sun/moon, lights: all driven by the clock (daycycle.js)
 
+initVehicleLook(renderer); // chrome environment + lamp/board day cycle for every vehicle
 buildWorld(scene);
 const spawn = findSpawn();
 createCar(scene, spawn);

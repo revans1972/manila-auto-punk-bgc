@@ -19,6 +19,7 @@ import { addParked } from './parked.js';
 import { initShadows, markShadows, updateShadows } from './shadows.js';
 import { initAir, updateAir, tickHaze } from './air.js';
 import { car } from './car.js';
+import { buildWalker, updateWalker, walker, exitCar, enterCar, doorDist } from './walker.js';
 import { initMap, updateMap, mapInfo, setDestination, openMap, closeMap } from './map.js';
 
 const renderer = new T.WebGLRenderer({ antialias: true });
@@ -34,7 +35,7 @@ await preloadVehicles(); // the Blender models are loaded once, before anything 
 initVehicleLook(renderer); scene.environment = ENV.tex; // chrome environment + lamp/board day cycle for every vehicle
 buildWorld(scene);
 const spawn = findSpawn();
-createCar(scene, spawn);
+createCar(scene, spawn); buildWalker(scene);
 createTraffic(scene, spawn);
 buildStreaks(scene); // fake wet-road light streaks (medium/low), after every light source is registered
 initControls(); initMap(); // big map + mini-map + route (map.js)
@@ -55,12 +56,14 @@ window.__game.renderOnce = () => { renderFrame(time.hour, weather.wet, time.ligh
 window.__game.map = { info: mapInfo, setDestination, openMap, closeMap }; window.__game.traffic = trafficDbg; window.__game.qualityInfo = Q; window.__game.post = postDbg.dbg; window.__game.air = airDbg.dbg;
 Object.defineProperty(window.__game, 'time', { get: () => time.hour, enumerable: true }); // 0-24 h
 
+const NOKEYS = { up: false, down: false, left: false, right: false, gas: false, brake: false, boost: false };
+window.__game.walker = walker; window.__game.exitCar = exitCar; window.__game.enterCar = enterCar; window.__game.doorDist = doorDist;
 const PX = new Uint8Array(4);
 const cityGlow = new T.Color();
 let prev = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
-  step(dt, keys); updateTraffic(dt); updateCamera(); updateMap(now);
+  step(dt, walker.on ? NOKEYS : keys); updateWalker(dt, keys); updateTraffic(dt); updateCamera(); updateMap(now);
   updateWeather(dt, camera, time.fogColor, time.lights); updateDayCycle(dt); qualityTick(now, weather.wet);
   ROAD.u.uWet.value = weather.wet; ROAD.u.uTime.value += dt; ROAD.u.uSky.value.copy(time.fogColor).add(cityGlow.setRGB(0.3, 0.14, 0.22).multiplyScalar(time.lights));
   updateReflect(camera, weather.wet, time.lights, ROAD.u, ROAD.u.uTime.value, ground(st.x, st.y));

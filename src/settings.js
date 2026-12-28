@@ -187,6 +187,13 @@ export const SETTINGS = {
     wetSat: 0.12, wetCool: 0.012,              // rain: less colour, a cooler cast
   },
   // ---- driving feel (card m07): speeds are real metres per second; km/h on screen = m/s x 3.6 ----
+  // ---- on foot (card m14) ----
+  walk: {
+    speed: 1.5, backSpeed: 1.0, turnRate: 2.2, stride: 1.4, radius: 0.3,   // m/s, rad/s, metres per full leg cycle, body radius for walls
+    enterRange: 3, exitGap: 0.9, exitSide: 0.5,                              // ENTER shows within this many metres of the rear door; where the person steps out
+    cam: { dist: 3.6, high: 1.9, look: 1.2, fov: 52, follow: 8 },            // third person, lower and closer than the drive camera
+    camLand: { dist: 3.2, high: 1.7, look: 1.2, fov: 40 },
+  },
   drive: {
     accel: 10, vmax: 25,            // 25 m/s = 90 km/h: fast on a city street, 3 s of gas moves about 43 m
     boostAccel: 14, boostVmax: 36,  // boost adds this much acceleration and lifts the cap to 130 km/h

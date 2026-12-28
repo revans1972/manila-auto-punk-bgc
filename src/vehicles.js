@@ -121,10 +121,26 @@ export function initVehicleLook(renderer) {
 function setEnv(k) { for (const m of [VM.matte, VM.chrome, VM.glass, VM.metal, ...PAINTED, ...LIVERY]) { m.envMap = ENV.tex; m.envMapIntensity = k * (m === VM.chrome ? 1.3 : 1); } }
 
 const poolTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, 'rgba(255,240,200,0.9)'); gr.addColorStop(0.5, 'rgba(255,225,160,0.35)'); gr.addColorStop(1, 'rgba(255,220,150,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new T.CanvasTexture(c); })();
-const POOL = new T.MeshBasicMaterial({ map: poolTex, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, fog: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+const POOL = new T.MeshBasicMaterial({ map: poolTex, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, fog: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
 const POOL_GEO = new T.PlaneGeometry(6, 11).rotateX(-Math.PI / 2).translate(0, 0.07, -8.5);
 const shadowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 6, 64, 64, 62); gr.addColorStop(0, 'rgba(0,0,0,0.75)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.42)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new T.CanvasTexture(c); })();
 export const SHADOW = new T.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+
+// ---- contact shadow (m25): ONE merged mesh per model = the broad soft under-body blob + a tight dark patch under every tyre.
+// Tyre patches come from the model itself: the lowest vertices of the matte (rubber) part, clustered on a 0.6 m grid, so
+// every vehicle (jeepney, tricycle, 3 cars) gets patches exactly where rubber meets asphalt. Same SHADOW material, so no extra draw call.
+const SHADOW_GEO = new Map();
+function shadowGeo(M, key) {
+  let g = SHADOW_GEO.get(key); if (g) return g;
+  const { size, box } = M, quads = [], q = (cx, cz, w, l) => quads.push(new T.PlaneGeometry(w, l).rotateX(-Math.PI / 2).translate(cx, 0.04, cz));
+  q((box.min.x + box.max.x) / 2, (box.min.z + box.max.z) / 2, size.width * 1.3, size.length * 1.25);
+  const m = M.parts.matte; if (m) {
+    const a = m.attributes.position, y0 = box.min.y + 0.07, cell = new Map();
+    for (let i = 0; i < a.count; i++) if (a.getY(i) < y0) { const k = Math.round(a.getX(i) / 0.6) + ',' + Math.round(a.getZ(i) / 0.6); const c = cell.get(k) || { x: 0, z: 0, n: 0, x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 }; c.x += a.getX(i); c.z += a.getZ(i); c.n++; c.x0 = Math.min(c.x0, a.getX(i)); c.x1 = Math.max(c.x1, a.getX(i)); c.z0 = Math.min(c.z0, a.getZ(i)); c.z1 = Math.max(c.z1, a.getZ(i)); cell.set(k, c); }
+    for (const c of cell.values()) if (c.n >= 3) q(c.x / c.n, c.z / c.n, Math.max(0.5, c.x1 - c.x0 + 0.35), Math.max(1.0, c.z1 - c.z0 + 0.9));
+  }
+  g = mergeGeometries(quads, false); SHADOW_GEO.set(key, g); return g;
+}
 let envK = 0.8;
 function tickVehicles(d) {
   const L = d.lights;
@@ -135,7 +151,26 @@ function tickVehicles(d) {
   SHADOW.opacity = (1 - 0.35 * L) * (Q.cfg.shadowMap ? 0.3 : 1);   // real sun shadows on: the soft blob under the car is only a hint of contact
   const k = 0.85 - 0.5 * L; if (Math.abs(k - envK) > 0.02) { envK = k; setEnv(k); }   // reflections fade as the city darkens
 }
-export function addHeadlightPool(grp) { const m = new T.Mesh(POOL_GEO, POOL); m.name = 'pool'; m.renderOrder = 5; m.frustumCulled = false; grp.add(m); return m; }
+// ---- headlight beams (m25): light = warm tungsten-white (1,.94,.78) from two lamps at bumper height, one lamp each side.
+// Each beam is a thin open cone (lamp 0.1 m -> 2.4 m wide at 15 m, dipped to just above the road) in the SAME mesh and material as the
+// ground pool, so it costs no extra draw call. Vertex colour fades it from 0.22 at the lamp to 0 at the far end; POOL.opacity
+// (day cycle) switches it on at dusk. Seen through haze from behind or from the side it reads as a soft volume of light in the air.
+const BEAM_GEO = new Map();
+function beamGeo(length, width) {
+  const key = length.toFixed(1) + 'x' + width.toFixed(1); let g = BEAM_GEO.get(key); if (g) return g;
+  const parts = [POOL_GEO.clone().setAttribute('color', new T.BufferAttribute(new Float32Array(POOL_GEO.attributes.position.count * 3).fill(1), 3))];
+  const SEG = 8, z0 = -length / 2 + 0.1, z1 = z0 - 15, y0 = 0.82, y1 = 0.25, r0 = 0.1, r1 = 1.2;
+  for (const sx of [-1, 1]) {
+    const pos = [], col = [], uv = [], idx = [], x = sx * width * 0.3;
+    for (let k = 0; k <= 1; k++) for (let i = 0; i < SEG; i++) { const a = i / SEG * Math.PI * 2, r = k ? r1 : r0, f = k ? 0 : 0.22;
+      pos.push(x + Math.cos(a) * r * (k ? 1 : 1), (k ? y1 : y0) + Math.sin(a) * r * (k ? 0.45 : 1), k ? z1 : z0); col.push(f, f, f); uv.push(0.5, 0.5); }
+    for (let i = 0; i < SEG; i++) { const j = (i + 1) % SEG; idx.push(i, j, SEG + i, j, SEG + j, SEG + i); }
+    const c = new T.BufferGeometry(); c.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); c.setAttribute('normal', new T.Float32BufferAttribute(new Array(pos.length).fill(0), 3));
+    c.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); c.setAttribute('color', new T.Float32BufferAttribute(col, 3)); c.setIndex(idx); parts.push(c);
+  }
+  g = mergeGeometries(parts, false); BEAM_GEO.set(key, g); return g;
+}
+export function addHeadlightPool(grp) { const u = grp.userData || {}, m = new T.Mesh(u.length ? beamGeo(u.length, u.width || 2.2) : POOL_GEO, POOL); m.name = 'pool'; m.renderOrder = 5; m.frustumCulled = false; grp.add(m); return m; }
 
 // ---------------------------------------------------------------- building one vehicle
 const CACHE = new Map();   // per livery: shared paint materials
@@ -157,8 +192,8 @@ function build(kind, o, lo) {
     const m = new T.Mesh(M.parts[k], mats[k] || VM[k] || VM.matte); m.name = k; if (k === 'glass') m.renderOrder = 2; grp.add(m);
   }
   // soft contact shadow: a dark blob decal under the vehicle
-  const { size, box } = M, sh = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), SHADOW);
-  sh.scale.set(size.width * 1.35, 1, size.length * 1.3); sh.position.set((box.min.x + box.max.x) / 2, 0.04, (box.min.z + box.max.z) / 2); sh.renderOrder = 1; sh.name = 'shadow'; grp.add(sh);
+  const { size, box } = M, sh = new T.Mesh(shadowGeo(M, M), SHADOW);
+  sh.renderOrder = 1; sh.name = 'shadow'; grp.add(sh);
   grp.userData = { kind, length: size.length, width: size.width, height: size.height, name: o.name };
   return grp;
 }
@@ -177,8 +212,8 @@ export function makeCar(o, lo = true) {
   for (const k in M.parts) {
     const m = new T.Mesh(M.parts[k], k === 'paint_a' ? carPaint(((o.paint || 0) % CAR_PAINTS.length + CAR_PAINTS.length) % CAR_PAINTS.length) : VM[k] || VM.matte); m.name = k; if (k === 'glass') m.renderOrder = 2; if (k === 'tail') tail = m; grp.add(m);
   }
-  const { size, box } = M, sh = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), SHADOW);
-  sh.scale.set(size.width * 1.35, 1, size.length * 1.3); sh.position.set((box.min.x + box.max.x) / 2, 0.04, (box.min.z + box.max.z) / 2); sh.renderOrder = 1; sh.name = 'shadow'; grp.add(sh);
+  const { size, box } = M, sh = new T.Mesh(shadowGeo(M, M), SHADOW);
+  sh.renderOrder = 1; sh.name = 'shadow'; grp.add(sh);
   let braking = false;
   grp.userData = { kind: 'car', model: o.kind, length: size.length, width: size.width, height: size.height, name: o.name || o.kind, setBrake: (b) => { if (b !== braking && tail) { braking = b; tail.material = b ? VM.tailBrake : VM.tail; } } };
   return grp;

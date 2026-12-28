@@ -16,13 +16,27 @@ export function ground(x, y) { // x east, y north, metres from centre; bilinear 
   return (g[j][i] * (1 - u) + g[j][i + 1] * u) * (1 - v) + (g[j + 1][i] * (1 - u) + g[j + 1][i + 1] * u) * v;
 }
 
-// carriageway width in metres by OSM class (was 4/7/10: too narrow for the big roads)
+// carriageway width in metres by OSM class. A lane must fit a 2.6 m jeepney with a
+// small clearance, so if `lanes` is tagged we grow the width until every lane is at
+// least 2.9 m wide.
 export function roadWidth(r) {
-  if (r.t.match(/motorway|trunk|primary/)) return 14;
-  if (r.t.match(/secondary/)) return 11;
-  if (r.t.match(/tertiary/)) return 9;
-  if (r.t.match(/service|track|path|footway|pedestrian|steps/)) return 4;
-  return 7; // residential, unclassified, living_street
+  const base = (() => {
+    if (r.t.match(/motorway|trunk|primary/)) return 14;
+    if (r.t.match(/secondary/)) return 11;
+    if (r.t.match(/tertiary/)) return 10;
+    if (r.t.match(/service|track|path|footway|pedestrian|steps/)) return 4;
+    return 8; // residential, unclassified, living_street
+  })();
+  if (r.ln) {
+    const need = Math.max(1, parseInt(r.ln, 10) || 2) * 2.9;
+    return Math.max(base, need);
+  }
+  return base;
+}
+
+export function laneCount(r, w) {
+  if (r.ln) return Math.max(1, parseInt(r.ln, 10) || 2);
+  return w >= 11 ? 4 : 2;
 }
 
 // Merge BufferGeometries that all share the same set of attributes. Handles indexed and non-indexed input.

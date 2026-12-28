@@ -5,7 +5,7 @@
 //   The raster is built in code at load: no image files.  surfaceAt(x,y) tells the car what it is on.
 import * as T from '../vendor/three.module.min.js';
 import { registerTint, registerLight } from './daycycle.js';
-import { ground, D, roadWidth } from './world.js';
+import { ground, D, roadWidth, laneCount } from './world.js';
 
 const RES = 0.5, PX = 1 / RES;
 const X0 = -400, X1 = 800, Y0 = -1100, Y1 = 200;          // raster window, metres from centre (y north)
@@ -95,8 +95,8 @@ function buildRaster() {
   // pass A2: wheel tracks only, cleared inside junction mouths so no ghost lines cross a junction
   x = mkCtx();
   roads.forEach(r => {
-    const w = roadWidth(r); if (isWalk(r) || w < 7) return;
-    const lanes = w >= 11 ? 4 : 2, lw = w / lanes, pts = resample(r.p);
+    const w = roadWidth(r); if (isWalk(r) || w < 5) return;
+    const lanes = laneCount(r, w), lw = w / lanes, pts = resample(r.p);
     for (let k = 0; k < lanes; k++) {
       const c = (k + 0.5) * lw - w / 2;
       strokeLine(x, offsetLine(pts, c - 0.85), 0.7, '#00f', 'butt');
@@ -338,20 +338,20 @@ function addKerbs(scene, field) {
     }
   });
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3));
-  const mat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, side: T.DoubleSide }); registerTint(mat, 0xe4e0d6); mat.emissive.set(0xbbbbaa); registerLight(mat, 0.5);
+  const mat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, metalness: 0, side: T.DoubleSide }); registerTint(mat, 0xe4e0d6); mat.emissive.set(0xbbbbaa); registerLight(mat, 0.55);
   scene.add(new T.Mesh(g, mat));
   console.log(`[ground] kerbs: ${loops.length} loops, ${segs} pieces, ${pos.length / 9} tris, ${Math.round(performance.now() - t0)} ms`);
 }
 
 // ---------- road paint ----------
-const WHITE = new T.Color(0xeeece4), YELLOW = new T.Color(0xf0b814);
+const WHITE = new T.Color(0xffffff), YELLOW = new T.Color(0xffcc00);
 function addPaint(scene) {
   const t0 = performance.now(), pos = [], col = [];
   const quad = (cx, cy, ux, uy, len, wid, h, c) => { // centred quad: length along (ux,uy), width across, height h above ground
     const vx = -uy, vy = ux, hl = len / 2, hw = wid / 2;
     const P = [[cx - ux * hl - vx * hw, cy - uy * hl - vy * hw], [cx + ux * hl - vx * hw, cy + uy * hl - vy * hw], [cx + ux * hl + vx * hw, cy + uy * hl + vy * hw], [cx - ux * hl + vx * hw, cy - uy * hl + vy * hw]];
-    // ccw seen from above (y north): P0 P1 P2, P0 P2 P3
-    for (const k of [0, 1, 2, 0, 2, 3]) { pos.push(P[k][0], ground(P[k][0], P[k][1]) + h, -P[k][1]); col.push(c.r, c.g, c.b); }
+    // quads are horizontal; material is DoubleSide so winding does not matter
+    for (const k of [0, 3, 2, 0, 2, 1]) { pos.push(P[k][0], ground(P[k][0], P[k][1]) + h, -P[k][1]); col.push(c.r, c.g, c.b); }
   };
   // junction nodes: every point where 3+ carriageway arms meet
   const nodes = new Map(), key = (q) => q[0] + ',' + q[1];
@@ -377,7 +377,7 @@ function addPaint(scene) {
     if (n.arms.length < 3) return;
     const half = Math.max(...n.arms.map(a => a.o.w)) / 2, Rj = half + 2.5;
     J.push({ n, Rj });
-    n.arms.forEach(a => { const s = a.o.cum[a.i]; if (!cut.has(a.o)) cut.set(a.o, []); cut.get(a.o).push([s - Rj - 6, s + Rj + 6]); });
+    n.arms.forEach(a => { const s = a.o.cum[a.i]; if (!cut.has(a.o)) cut.set(a.o, []); cut.get(a.o).push([s - Rj - 1.5, s + Rj + 1.5]); });
   });
   // strip paint along a road in the open intervals only
   const runs = (o) => {
@@ -392,11 +392,33 @@ function addPaint(scene) {
     for (let s = s0; s < s1; s += dash + gap) emit(s, Math.min(s1, s + dash));
   };
   road.forEach(o => {
-    if (o.w < 7) return;
+    const lanes = o.w < 5 ? 1 : laneCount(o.r, o.w);
+    const lw = o.w / lanes, oneway = o.r.ow === 'yes';
     runs(o).forEach(([s0, s1]) => {
-      if (o.w >= 9) { stripe(o, s0, s1, 0.13, 0.12, 0.05, YELLOW); stripe(o, s0, s1, -0.13, 0.12, 0.05, YELLOW); } else stripe(o, s0, s1, 0, 0.15, 0.05, YELLOW);
-      stripe(o, s0, s1, o.w / 2 - 0.45, 0.15, 0.05, WHITE); stripe(o, s0, s1, -o.w / 2 + 0.45, 0.15, 0.05, WHITE);
-      if (o.w >= 11) { stripe(o, s0, s1, o.w / 4, 0.15, 0.05, WHITE, 3, 6); stripe(o, s0, s1, -o.w / 4, 0.15, 0.05, WHITE, 3, 6); }
+      const EDGE_W = 0.30, LANE_W = 0.35, CENTRE_W = 0.35, EDGE_IN = 0.12, PAINT_H = 0.08;
+      // solid white edge lines
+      stripe(o, s0, s1, o.w / 2 - EDGE_IN, EDGE_W, PAINT_H, WHITE);
+      stripe(o, s0, s1, -o.w / 2 + EDGE_IN, EDGE_W, PAINT_H, WHITE);
+      if (o.w < 5) {
+        // narrow service/link roads: centre line only if two-way
+        if (!oneway) stripe(o, s0, s1, 0, CENTRE_W, PAINT_H, YELLOW);
+        return;
+      }
+      // yellow centre line for two-way traffic
+      if (!oneway) {
+        if (lanes >= 4) {
+          stripe(o, s0, s1, 0.18, CENTRE_W, PAINT_H, YELLOW);
+          stripe(o, s0, s1, -0.18, CENTRE_W, PAINT_H, YELLOW);
+        } else {
+          stripe(o, s0, s1, 0, CENTRE_W, PAINT_H, YELLOW);
+        }
+      }
+      // dashed white lane dividers (skip the centre line on two-way roads)
+      for (let k = 1; k < lanes; k++) {
+        const off = k * lw - o.w / 2;
+        if (!oneway && Math.abs(off) < 0.01) continue;
+        stripe(o, s0, s1, off, LANE_W, PAINT_H, WHITE, 3, 6);
+      }
     });
   });
   // stop lines + zebra crossings on the arms of each junction
@@ -409,17 +431,16 @@ function addPaint(scene) {
       const arm = (d) => { const [x, y, dx, dy] = at(o, s + sg * d); return [x, y, dx * sg, dy * sg]; };   // direction pointing away from the junction
       // zebra: stripes along the road direction, 3 m long, across the full carriageway
       const zc = arm(Rj + 2.4);
-      for (let l = -o.w / 2 + 0.9; l <= o.w / 2 - 0.8; l += 1.0) quad(zc[0] - zc[3] * l, zc[1] + zc[2] * l, zc[2], zc[3], 3, 0.5, 0.05, WHITE);
-      if (o.w === minw) { // stop line on the arriving (right-hand) half
-        const sc = arm(Rj + 4.3), ax = sc[2], ay = sc[3], lat = o.w / 4 - 0.05;                                // right of travel toward the junction = (-ay, ax)
-        quad(sc[0] + (-ay) * lat, sc[1] + ax * lat, -ay, ax, o.w / 2 - 0.5, 0.5, 0.05, WHITE);
-      }
+      for (let l = -o.w / 2 + 0.9; l <= o.w / 2 - 0.8; l += 1.0) quad(zc[0] - zc[3] * l, zc[1] + zc[2] * l, zc[2], zc[3], 3, 0.55, 0.08, WHITE);
+      // stop line across the full carriageway just before the crossing
+      const sc = arm(Rj + 4.3), ax = sc[2], ay = sc[3];
+      quad(sc[0], sc[1], -ay, ax, o.w - 0.6, 0.55, 0.08, WHITE);
     });
   });
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
   const nrm = new Float32Array(pos.length); for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1; g.setAttribute('normal', new T.BufferAttribute(nrm, 3));
-  const mat = new T.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  registerTint(mat, 0xffffff); mat.emissive.set(0xc8c8c0); registerLight(mat, 0.4);
+  const mat = new T.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.45, metalness: 0, side: T.DoubleSide });
+  mat.emissive.set(0xffffff); registerLight(mat, 0.60);
   scene.add(new T.Mesh(g, mat));
   console.log(`[ground] paint: ${J.length} junctions, ${pos.length / 9} tris, ${Math.round(performance.now() - t0)} ms`);
 }

@@ -123,6 +123,8 @@ export const SETTINGS = {
     treeClear: 6.5,              // metres: street trees closer than this to a kit shop bay are left out (they hid the shop fronts)
     minEdge: 6.2,                // shorter edges keep the photo wall
     towerFrom: 22.4,             // buildings taller than this keep the photo surface above the kit floors
+    photoTint: 0.5, photoDay: 1.0, photoRef: 0.6,   // photo walls: how much of the time-of-day colour tints them, overall brightness
+    decoShare: 0.5, trimTint: 0.85,   // share of photo windows that get a balcony / air-con / hood; trim colour = photo average x this
     balconyShare: 0.22,          // share of upper bays that are balcony pieces (rest are plain window bays)
     canopyShare: 0.4,            // share of shop bays with the canopy design (rest have the striped awning)
     litWindows: 0.5,             // share of windows lit at night (stable per window)

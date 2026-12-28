@@ -22,6 +22,7 @@ import { ground, roadDist } from './world.js';
 import { makeShadowProxy } from './shadows.js';
 import { plasterTexture, fabricTexture, loadPhotoAtlases } from './surfaces.js';
 import { TEX } from './photo.js';
+import { PHOTOWIN } from './photowin.js';
 
 const KS = SETTINGS.kit, SL = SETTINGS.slice;
 const FILES = { awning: 'kit_shop_awning', canopy: 'kit_shop_canopy', balcony: 'kit_upper_balcony', windows: 'kit_upper_windows', roof: 'kit_roof' };
@@ -92,7 +93,7 @@ function preparePiece(gltf, pname) {
     parts.push({ name, kind: kindOf(name), geo: g, col: (kindOf(name) === GLOW && mat.emissive.getHex() ? mat.emissive : mat.color).toArray() });
   });
   // window components (each pane lights on its own): per mesh. hi = full detail, mid = without frames, trims, plants
-  const accs = { hi: new Acc(), mid: new Acc(), ph: new Acc() }, drops = { hi: KS.hiDrop, mid: [...KS.hiDrop, ...KS.midDrop], ph: [...KS.hiDrop, ...KS.midDrop, ...(pname === 'windows' ? ['window', 'trim', 'frame'] : pname === 'balcony' ? ['window'] : [])] };   // ph: upper floors over a photo facade: no kit windows (the photo has them), only what sticks out
+  const accs = { hi: new Acc(), mid: new Acc(), ph: new Acc() }, drops = { hi: KS.hiDrop, mid: [...KS.hiDrop, ...KS.midDrop], ph: [...KS.hiDrop, ...KS.midDrop, ...(pname === 'windows' ? ['window', 'trim', 'frame', 'awn_a', 'awn_b'] : pname === 'balcony' ? ['window'] : [])] };   // ph: upper floors over a photo facade: no kit windows (the photo has them), only what sticks out
   const winComps = [];
   for (const p of parts) {
     const pos = p.geo.attributes.position, nor = p.geo.attributes.normal, uv = p.geo.attributes.uv, idx = p.geo.index.array;
@@ -160,8 +161,50 @@ const POTS = (() => {
 })();
 const SKIRT = (() => { const a = new Acc(); a.quadXY(-3, -0.95, 3, 0.08, 0, WALL2, [1, 1, 1], 0); const p = a.done(); return { hi: p, mid: p, ph: p, lo: p, lop: p }; })();
 
+// ------------------------------------------------------------------------------------------------ photo-aligned relief
+// Balconies, air-cons and window hoods are put where the PHOTO has its windows: PHOTOWIN (game/src/photowin.js, measured from the pictures by check/measure_tex.py)
+// gives the window columns (fractions of the tile width) and the window-centre phase inside a floor. The shader maps the wall left to right as seen from the street
+// (u = U0 - x for a bay at local x), mirrored every second tile, so the same arithmetic gives the window positions here.
+const srgb = c => new T.Color().setRGB(c[0] / 255, c[1] / 255, c[2] / 255, T.SRGBColorSpace).toArray();
+function boxD(a, [x0, x1, y0, y1, z0, z1], col) {          // box with an underside, faces -z (front), up, down, left, right
+  a.box([x0, x1, y0, y1, z0, z1], SOLID, col);
+  a.quadQ([x0, y0, z0], [x0, y0, z1], [x1, y0, z1], [x1, y0, z0], [0, -1, 0], SOLID, col, 0);
+}
+function decoPiece(it, ph, floor, tint) {
+  const wm = ph.wm, hm = ph.hm, tf = Math.floor(floor * 3.2 / hm), odd = (tf & 1) === 1, fb0 = 1 - ph.phase, fb = odd ? 1 - fb0 : fb0;   // window centre, fraction of a floor above its floor line
+  const U0 = -it.c * it.x + it.s * it.z + it.uo, yc = fb * KS.floorHeight, hs = hash01(it.seed, 77);
+  const full = new Acc(), slabs = new Acc(), conc = tint.map(v => v * 0.82), dark = [0.1, 0.1, 0.11], grey = [0.5, 0.52, 0.53].map((v, i) => v * 0.5 + tint[i] * 0.5), hood = tint.map(v => v * 0.6);
+  let any = false;
+  const nmin = Math.floor((U0 - 2.5) / wm / 2) - 1, nmax = Math.ceil((U0 + 2.5) / wm / 2) + 1;
+  for (const fc of ph.cols) for (let n = nmin; n <= nmax; n++) for (const sg of [1, -1]) {
+    const u = (sg * fc + 2 * n) * wm, x = U0 - u; if (Math.abs(x) > 2.45) continue;
+    const r = hash01(it.seed + Math.round(x * 10), 91 + floor);
+    if (r > KS.decoShare) continue; any = true;
+    const k = r / KS.decoShare, hw = 0.55;
+    if (k < 0.3) {          // balcony: slab, front parapet, top rail on two end posts
+      const y0 = yc - 1.05, w = 0.95, d = 0.85;
+      boxD(full, [x - w, x + w, y0, y0 + 0.12, -d, 0], conc); boxD(slabs, [x - w, x + w, y0, y0 + 0.12, -d, 0], conc);
+      boxD(full, [x - w, x + w, y0 + 0.12, y0 + 0.55, -d, -d + 0.07], conc);
+      boxD(full, [x - w, x - w + 0.07, y0 + 0.12, y0 + 1.0, -d, -d + 0.07], dark); boxD(full, [x + w - 0.07, x + w, y0 + 0.12, y0 + 1.0, -d, -d + 0.07], dark); boxD(full, [x - w, x + w, y0 + 0.95, y0 + 1.0, -d, -d + 0.07], dark);
+      boxD(full, [x - w, x - w + 0.06, y0 + 0.12, y0 + 0.55, -d, 0], conc); boxD(full, [x + w - 0.06, x + w, y0 + 0.12, y0 + 0.55, -d, 0], conc);
+    } else if (k < 0.65) {  // window air-con: box under the sill with a darker grille
+      const y0 = yc - 0.95, w = 0.38 + hs * 0.08;
+      boxD(full, [x - w, x + w, y0, y0 + 0.5, -0.42, 0], grey); full.quadXY(x - w + 0.06, y0 + 0.08, x + w - 0.06, y0 + 0.42, -0.425, SOLID, dark, 0);
+      boxD(slabs, [x - w, x + w, y0, y0 + 0.5, -0.42, 0], grey);
+    } else {                // hood over the window: sloping shade
+      const y0 = yc + 0.62, w = 0.75;
+      full.quadQ([x - w, y0 + 0.28, 0], [x + w, y0 + 0.28, 0], [x + w, y0, -0.55], [x - w, y0, -0.55], [0, 0.6, -0.8], SOLID, hood, 0);
+      full.quadQ([x - w, y0, -0.55], [x + w, y0, -0.55], [x + w, y0 + 0.28, 0], [x - w, y0 + 0.28, 0], [0, -0.6, 0.8], SOLID, hood, 0);
+      full.quadQ([x - w, y0, -0.55], [x - w, y0 + 0.28, 0], [x - w, y0, 0], [x - w, y0, 0], [-1, 0, 0], SOLID, hood, 0);
+    }
+  }
+  if (!any) return null;
+  const F = full.done(), S = slabs.done(); return { hi: F, mid: F, ph: F, lo: S, lop: S };
+}
+let decoN = 0;
+
 let preloaded = null, ATLAS = null;
-const UPPER = ['old1', 'old2', 'old3', 'old4', 'mid1', 'mid4'], SHOPS = ['shop1', 'shop3', 'shop5'];   // photo facades used on the slice (game/tex)
+const UPPER = ['condo2', 'condo3', 'condo8', 'old1', 'old2', 'old3', 'mid1', 'mid4'], SHOPS = ['shop1', 'shop3', 'shop5'];   // photo facades used on the slice (game/tex)
 export async function preloadKit() {
   if (preloaded) return preloaded;
   const loader = new GLTFLoader();
@@ -211,7 +254,7 @@ export function planKit(id, poly, h) {
   const tower = h > KS.towerFrom, kitTop = KS.groundHeight + floors * KS.floorHeight;
   const rng = mulberry32(Math.imul(id | 0 || 1, 2246822519) ^ 0xC0FFEE);
   const wallC = lin(KS.walls[Math.floor(rng() * KS.walls.length)]), awnC = lin(KS.awnings[Math.floor(rng() * KS.awnings.length)]);
-  const seed = (id | 0) * 31 + 7, upI = Math.floor(rng() * UPPER.length), shI = Math.floor(rng() * SHOPS.length), uOff = rng() * 40;   // which photo this building wears, and where along it the wall starts
+  const seed = (id | 0) * 31 + 7, upI = Math.floor(rng() * UPPER.length), PW = PHOTOWIN[UPPER[upI]], tint = srgb(PW.avg).map(v => v * KS.trimTint), shI = Math.floor(rng() * SHOPS.length), uOff = rng() * 40;   // which photo this building wears, and where along it the wall starts
   for (let i = 0; i < n; i++) {
     const A = poly[i], B = poly[(i + 1) % n], dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy);
     if (L < KS.minEdge) continue;
@@ -222,14 +265,18 @@ export function planKit(id, poly, h) {
     const ux = dx / L, uy = dy / L, off0 = (L - nb * KS.bayWidth) / 2, th = Math.atan2(-nx, ny), cs = Math.cos(th), sn = Math.sin(th);
     for (let k = 0; k < nb; k++) {
       const t = off0 + KS.bayWidth * (k + 0.5), px = A[0] + ux * t, py = A[1] + uy * t, gy = ground(px, py) - 0.05, wx = px, wz = -py;
-      const ch = chunkOf(wx, wz), colBalc = rng() < KS.balconyShare, bs = seed * 131 + i * 17 + k;
-      const add = (piece, y, extra) => ch.items.push({ piece, x: wx, y, z: wz, c: cs, s: sn, gy, up: upI, sh: shI, uo: uOff, wall: wallC, awn: awnC, seed: bs * 13 + Math.round(y * 10), ...extra });
+      const ch = chunkOf(wx, wz), bs = seed * 131 + i * 17 + k;
+      const add = (piece, y, extra) => ch.items.push({ piece, x: wx, y, z: wz, c: cs, s: sn, gy, tint, up: upI, sh: shI, uo: uOff, wall: wallC, awn: awnC, seed: bs * 13 + Math.round(y * 10), ...extra });
       add('skirt', gy, { floor: -1 });
       add(rng() < KS.canopyShare ? 'canopy' : 'awning', gy, { floor: -1, sign: Math.floor(rng() * SIGN_UV.length), shop: hash01(bs, 1) < KS.litShops });
       if (hash01(bs, 5) < KS.bladeShare) add('blade', gy + KS.bladeHeight, { floor: -1, sign: Math.floor(hash01(bs, 6) * ROOF_UV.length), roofSign: true });
       if (hash01(bs, 7) < KS.potShare) add('pots', gy, { floor: -1 });
       aoBays.push([wx, gy, wz, cs, sn]);
-      for (let f = 0; f < floors; f++) add(colBalc ? 'balcony' : 'windows', gy + KS.groundHeight + f * KS.floorHeight, { floor: f });
+      for (let f = 0; f < floors; f++) {
+        const yy = gy + KS.groundHeight + f * KS.floorHeight; add('windows', yy, { floor: f });
+        const dp = decoPiece({ c: cs, s: sn, x: wx, z: wz, uo: uOff, seed: bs * 13 + Math.round(yy * 10) }, PW, f, tint);
+        if (dp) { const key = 'deco' + (decoN++); PIECE[key] = dp; add(key, yy, { floor: f, tint }); }
+      }
       if (!tower) add('roof', gy + kitTop, { floor: 99, sign: Math.floor(rng() * ROOF_UV.length), roofSign: true });
       bayPts.push([px, py]); stats.bays++;
     }
@@ -247,7 +294,7 @@ export function planKit(id, poly, h) {
 }
 
 // ------------------------------------------------------------------------------------------------ material
-let MAT = null, UK = { value: new T.Vector2(0, 0.2) };
+let MAT = null, UK = { value: new T.Vector2(0, 0.2) }, UTONE = { value: new T.Vector3(1, 1, 1) };
 const SURF = SETTINGS.surface;
 // Wall surface: plaster tone + stains + rain streaks + dirt at the base, drawn from a small tiling texture sampled by WORLD position
 // (so every bay matches its neighbours), corrugated roll-down shutters, woven awning cloth, and a little bump on the plaster.
@@ -255,20 +302,21 @@ function kitMaterial(tex) {
   const plaster = plasterTexture(), fabric = fabricTexture();
   const m = new T.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, map: tex, roughness: KS.roughness, metalness: 0, bumpMap: plaster, bumpScale: SURF.bump });
   const wh = n => { const e = TEX.find(t => t.name === n); return e ? new T.Vector2(e.wm, e.hm) : new T.Vector2(12, 9.6); };
-  const U = { tUp: { value: ATLAS.upDay }, tUpL: { value: ATLAS.upLight }, tSh: { value: ATLAS.shDay }, tShL: { value: ATLAS.shLight }, uUpWH: { value: UPPER.map(wh) }, uShWH: { value: SHOPS.map(wh) }, uPh: { value: new T.Vector4(SURF.photoGain, SURF.photoLight, KS.groundHeight, 0) }, uKit: UK, tPlaster: { value: plaster }, tFabric: { value: fabric }, uSurf: { value: new T.Vector4(SURF.plasterScale, SURF.stain, SURF.streak, SURF.baseDirt) }, uSurf2: { value: new T.Vector4(SURF.baseHeight, SURF.weaveScale, SURF.shutterPitch, SURF.grain) } };
+  const U = { tUp: { value: ATLAS.upDay }, tUpL: { value: ATLAS.upLight }, tSh: { value: ATLAS.shDay }, tShL: { value: ATLAS.shLight }, uUpWH: { value: [...Array(12).keys()].map(i => wh(UPPER[i % UPPER.length])) }, uShWH: { value: SHOPS.map(wh) }, uPh: { value: new T.Vector4(SURF.photoGain, SURF.photoLight, KS.groundHeight, 3.2 / KS.floorHeight) }, uKit: UK, uTone: UTONE, tPlaster: { value: plaster }, tFabric: { value: fabric }, uSurf: { value: new T.Vector4(SURF.plasterScale, SURF.stain, SURF.streak, SURF.baseDirt) }, uSurf2: { value: new T.Vector4(SURF.baseHeight, SURF.weaveScale, SURF.shutterPitch, SURF.grain) } };
   const bump = T.ShaderChunk.bumpmap_pars_fragment.replaceAll('vBumpMapUv', 'kitUV()').replaceAll('texture2D( bumpMap, ', 'kitBump( ').replace('vec2 dHdxy_fwd()', 'vec4 kitBump( vec2 p ) { return vec4( texture2D( bumpMap, p ).a * kitMask() ); } vec2 dHdxy_fwd()');
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aEmit; attribute vec2 aG; attribute vec3 aP; varying vec4 vEmit; varying vec3 vKW, vKN, vKP; varying vec2 vKG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEmit = aEmit; vKG = aG; vKP = aP; vKW = ( modelMatrix * vec4( position, 1.0 ) ).xyz; vKN = normalize( mat3( modelMatrix ) * normal );');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec4 vEmit; varying vec3 vKW, vKN, vKP; varying vec2 vKG; uniform vec2 uKit; uniform sampler2D tUp, tUpL, tSh, tShL; uniform vec2 uUpWH[6], uShWH[3]; uniform vec4 uPh; vec3 phE = vec3( 0.0 ); uniform sampler2D tPlaster, tFabric; uniform vec4 uSurf, uSurf2;
+      varying vec4 vEmit; varying vec3 vKW, vKN, vKP; varying vec2 vKG; uniform vec2 uKit; uniform vec3 uTone; uniform sampler2D tUp, tUpL, tSh, tShL; uniform vec2 uUpWH[12], uShWH[3]; uniform vec4 uPh; vec3 phE = vec3( 0.0 ); uniform sampler2D tPlaster, tFabric; uniform vec4 uSurf, uSurf2;
       // photo facade: wall coordinates in metres -> one cell of the atlas, mirrored so there are no seams; the light atlas lights the real windows at night
       vec3 photoAlbedo( float kk ) {
         vec3 n = normalize( vKN ); bool shop = kk > 10.5; int ci = int( shop ? vKP.y + 0.5 : vKP.x + 0.5 );
         vec2 wh = shop ? uShWH[ci] : uUpWH[ci];
-        vec2 uvw = vec2( ( abs( n.x ) > abs( n.z ) ? vKW.z : vKW.x ) + vKP.z, shop ? vKG.y : vKG.y - uPh.z ) / wh;
+        vec2 tg = normalize( vec2( n.z, -n.x ) + 1e-5 );   // along the wall, left to right as seen from the street: the picture is never mirrored
+        vec2 uvw = vec2( dot( vKW.xz, tg ) + vKP.z, shop ? vKG.y : ( vKG.y - uPh.z ) * uPh.w ) / wh;
         vec2 m = clamp( abs( mod( uvw + 1.0, 2.0 ) - 1.0 ), 0.004, 0.996 );
-        vec4 rc = shop ? vec4( 0.0, float( ci ) * 0.33333, 1.0, 0.33333 ) : vec4( mod( float( ci ), 3.0 ) / 3.0, floor( float( ci ) / 3.0 ) * 0.5, 0.33333, 0.5 );
+        vec4 rc = shop ? vec4( 0.0, ( 2.0 - float( ci ) ) * 0.33333, 1.0, 0.33333 ) : vec4( mod( float( ci ), 4.0 ) * 0.25, ( 2.0 - floor( float( ci ) / 4.0 ) ) * 0.33333, 0.25, 0.33333 );   // textures are flipY: canvas row 0 is the TOP third of v
         vec2 uv = rc.xy + m * rc.zw, dx = dFdx( uvw ) * rc.zw, dy = dFdy( uvw ) * rc.zw; vec3 c;
         if ( shop ) { c = textureGrad( tSh, uv, dx, dy ).rgb; phE = textureGrad( tShL, uv, dx, dy ).rgb; } else { c = textureGrad( tUp, uv, dx, dy ).rgb; phE = textureGrad( tUpL, uv, dx, dy ).rgb; }
         return c;
@@ -280,6 +328,7 @@ function kitMaterial(tex) {
         diffuseColor.rgb *= mix( vec3( 1.0 ), kitTex.rgb, vEmit.w );
         float kK = vKG.x, kH = vKG.y;
         float kWall = step( 0.5, kK ) * step( kK, 2.5 ), kAwn = step( 2.5, kK ) * step( kK, 3.5 ) + step( 8.5, kK ) * step( kK, 9.5 ), kPh = step( 9.5, kK ), kShut = step( 7.5, kK ) * step( kK, 8.5 ), kSolid = 1.0 - step( 0.5, kK );
+        diffuseColor.rgb = mix( diffuseColor.rgb, uTone, step( 9.5, kK ) );   // photo walls keep the photo's own brightness; only a light time-of-day tint (the paint palette would darken them to a third)
         vec2 pu = kitUV(); vec4 pl = texture2D( tPlaster, pu ), pl2 = texture2D( tPlaster, pu * 3.7 + 0.31 );
         float dirt = ( 1.0 - smoothstep( 0.0, uSurf2.x, kH ) ) * ( 0.55 + 0.9 * pl2.g ) * uSurf.w;   // damp and splash at the foot of every wall
         float stain = pl.g * uSurf.y, streak = pl.b * smoothstep( 1.2, 3.5, kH ) * uSurf.z;
@@ -290,18 +339,19 @@ function kitMaterial(tex) {
         vec3 mulS = vec3( 0.55 + 0.7 * cr ) * mix( vec3( 1.0 ), vec3( 0.9, 0.62, 0.45 ), rustK * 0.5 );
         vec3 mulO = vec3( 1.0 - uSurf2.w + pl2.a * uSurf2.w * 2.0 ) * mix( vec3( 1.0 ), vec3( 0.75 ), pl.g * 0.5 );
         vec3 phC = kPh > 0.5 ? photoAlbedo( kK ) * uPh.x : vec3( 1.0 );
-        vec3 mulP = phC * mix( vec3( 1.0 ), vec3( 0.8, 0.77, 0.74 ), clamp( stain * 0.5, 0.0, 1.0 ) ) * mix( vec3( 1.0 ), vec3( 0.82 ), streak * 0.5 );
+        vec3 mulP = phC * mix( vec3( 1.0 ), vec3( 0.9, 0.88, 0.86 ), clamp( stain * 0.25, 0.0, 1.0 ) ) * mix( vec3( 1.0 ), vec3( 0.9 ), streak * 0.4 );
         diffuseColor.rgb *= ( kPh * mulP + kWall * mulW + kAwn * mulA + kShut * mulS + kSolid * mulO + ( 1.0 - kWall - kAwn - kShut - kSolid - kPh ) ) * mix( vec3( 1.0 ), dirtC, 1.0 - step( 3.5, kK ) * step( kK, 7.5 ) );`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         float kWin = step( 3.5, kK ) * step( kK, 5.5 );
         roughnessFactor = clamp( roughnessFactor + kWall * ( pl2.a - 0.5 ) * 0.25 - kShut * 0.3 + kAwn * 0.1 - kWin * 0.6, 0.12, 1.0 );`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
         metalnessFactor = mix( metalnessFactor, 0.5, kWin );   // window glass picks up sky / room reflections from the environment map`)
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vEmit.rgb * uKit.x + kitTex.rgb * vEmit.w * uKit.y + phE * uKit.x * uPh.y;');
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vEmit.rgb * uKit.x + kitTex.rgb * vEmit.w * uKit.y + phE * uKit.x * uKit.x * uPh.y;');
   };
   onTick(st => {
     const lum = st.facadeColor.r * 0.3 + st.facadeColor.g * 0.5 + st.facadeColor.b * 0.2;
     m.color.setRGB(lum, lum, lum).lerp(st.facadeColor, KS.tintShare).multiplyScalar(KS.dayGain);   // palette tint, but the wall colours stay warm
+    { const c = m.color, mean = (c.r + c.g + c.b) / 3 || 1e-3, k = Math.min(KS.photoDay, mean / KS.photoRef * KS.photoDay); UTONE.value.set(1 + (c.r / mean - 1) * KS.photoTint, 1 + (c.g / mean - 1) * KS.photoTint, 1 + (c.b / mean - 1) * KS.photoTint).multiplyScalar(k); }   // photo walls: brightness follows the time of day (same curve the paint palette used), colour only lightly tinted
     UK.value.set(st.lights, KS.signDay + (KS.signNight - KS.signDay) * st.lights);
     m.roughness = KS.roughness - 0.3 * weather.wet;
   });
@@ -339,6 +389,7 @@ function bake(ch, mode) {
       const nx = P.nor[i * 3], ny = P.nor[i * 3 + 1], nz = P.nor[i * 3 + 2]; nor[v * 3] = c * nx + s * nz; nor[v * 3 + 1] = ny; nor[v * 3 + 2] = -s * nx + c * nz;
       let u0 = P.uv[i * 2], u1 = P.uv[i * 2 + 1]; const k = P.kind[i], sc = P.col.subarray(i * 3, i * 3 + 3);
       let r = sc[0], g = sc[1], b = sc[2], er = 0, eg = 0, eb = 0, ew = 0, kc = k;
+      if (k === SOLID && it.tint && it.piece.charCodeAt(0) !== 100) { const lm = r * 0.3 + g * 0.5 + b * 0.2; if (lm > 0.12) { const tl = it.tint[0] * 0.3 + it.tint[1] * 0.5 + it.tint[2] * 0.2 || 1, q = lm / tl * 0.6; r = r * 0.4 + it.tint[0] * q; g = g * 0.4 + it.tint[1] * q; b = b * 0.4 + it.tint[2] * q; } }   // trim takes the photo's colour
       if (k === WALL) { r = g = b = 1; kc = it.floor === -1 ? PSHOP : PUP; }   // photo facade: the picture carries the colour
       else if (k === WALL2) { r = it.wall[0] * 0.6; g = it.wall[1] * 0.6; b = it.wall[2] * 0.6; }
       else if (k === AWN) { r = it.awn[0]; g = it.awn[1]; b = it.awn[2]; }

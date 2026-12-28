@@ -54,6 +54,6 @@ export async function loadPhotoAtlases(upper, shop) {
     ims.forEach((im, i) => g.drawImage(im, (i % cols) * cw, Math.floor(i / cols) * ch, cw, ch));
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.flipY = true; return t;
   };
-  const [ud, ul, sd, sl] = await Promise.all([build(upper, '', 3, 2, 512, 512), build(upper, '_light', 3, 2, 512, 512), build(shop, '', 1, 3, 1024, 341), build(shop, '_light', 1, 3, 1024, 341)]);
+  const [ud, ul, sd, sl] = await Promise.all([build(upper, '', 4, 3, 512, 512), build(upper, '_light', 4, 3, 512, 512), build(shop, '', 1, 3, 1024, 341), build(shop, '_light', 1, 3, 1024, 341)]);
   return { upDay: ud, upLight: ul, shDay: sd, shLight: sl };
 }

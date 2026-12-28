@@ -9,7 +9,7 @@ function bindHold(el, name) {
 }
 
 export function initControls() {
-  ['up', 'down', 'left', 'right'].forEach(n => bindHold(document.getElementById(n), n));
+  ['left', 'right'].forEach(n => bindHold(document.getElementById(n), n));
   bindHold(document.getElementById('gasb'), 'gas'); bindHold(document.getElementById('brkb'), 'brake'); bindHold(document.getElementById('boostb'), 'boost');
   const map = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', ' ': 'brake', b: 'boost', B: 'boost', Shift: 'boost' };
   addEventListener('keydown', e => { if (map[e.key]) keys[map[e.key]] = true; });

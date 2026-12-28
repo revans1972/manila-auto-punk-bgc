@@ -92,6 +92,7 @@ export const SETTINGS = {
     litWindows: 0.5,             // share of windows lit at night (stable per window)
     litShops: 0.8,               // share of shop glass lit at night
     hiRadius: 14, midRadius: 28, // metres from the camera: cells inside hiRadius get the full Blender detail on the lowest `hiFloors` floors,
+    landScale: 1, landHiScale: 1, landNearR: 14, farCutLand: 260,              // sideways view shows more street at once: detail radii shrink by this factor to stay inside the triangle budget
     hiFloors: 1,                 // cells inside midRadius the pieces without frames/trims/plants, further cells a light version (a few hundred tris per bay)
     bakesPerTick: 3,             // cells re-built per tick (spreads the work)
     hiDrop: ['shutter', 'chrome'],                      // parts always left out (triangle budget)
@@ -144,6 +145,7 @@ export const SETTINGS = {
     damagePerMs: 2.2,               // damage points per m/s of impact speed (0-100 total)
     shakeMax: 0.9, shakeDecay: 2.6, shakeMetres: 0.55, // camera shake: strength 0-1, decay per second, offset at strength 1
     cam: { dist: 11.5, high: 4.6, look: 1.7, follow: 7, pullBack: 0.07, fovBase: 58, fovPerMs: 0.45, fovMax: 20, fovBoost: 9, lean: 0.045 },
+    camLand: { dist: 10.2, high: 3.6, look: 1.3, fovBase: 42 },   // phone held sideways (wide view): closer, lower, narrower lens = more street, less sky and roof
   },
   // ---- traffic (card m08): moving vehicles on the OSM road graph; everything tunable here ----
   traffic: {

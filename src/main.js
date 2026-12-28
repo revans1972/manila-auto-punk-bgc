@@ -39,7 +39,8 @@ initControls(); initMap(); // big map + mini-map + route (map.js)
 initCamera();
 initAir(scene, camera, car); initPost(renderer, scene, camera); // light in the air, then bloom + grading (quality-gated)
 
-addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight);  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+const fit = () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
+addEventListener('resize', fit); addEventListener('orientationchange', () => { setTimeout(fit, 150); setTimeout(fit, 500); }); // rotate live, no reload
 
 const build = document.querySelector('meta[name=build]')?.content || 'dev';
 const signCam = window.__signCam || window.__streetCam || null;

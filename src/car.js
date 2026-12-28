@@ -53,7 +53,7 @@ const $ = id => document.getElementById(id);
 let elSpeed, elBoost, elDmg, elDmgN;
 
 export function step(dt, keys) {
-  const throttle = keys.up || keys.gas, reverse = keys.down, brake = keys.brake;
+  const throttle = keys.up || keys.gas, reverse = keys.down || (keys.brake && st.v < 0.5), brake = keys.brake;
   const steer = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
   // boost: fires on press when charged, runs boostTime, then recharges for boostRecharge
   if (keys.boost && st.boostT <= 0 && st.boostCd <= 0) { st.boostT = D.boostTime; }
@@ -65,7 +65,7 @@ export function step(dt, keys) {
   const accel = SLOW ? 6 : D.accel + (boosting ? D.boostAccel : 0), rev = SLOW ? 4 : D.reverseAccel;
   const vmax = SLOW ? 5 : (boosting ? D.boostVmax : D.vmax), vmin = SLOW ? -2 : D.vmin;
   if (throttle || boosting) st.v += accel * dt; else if (reverse) st.v -= rev * dt; else st.v *= Math.pow(0.74, dt);
-  if (brake) st.v *= Math.pow(0.85, dt * 60);
+  if (brake && st.v > 0.5) st.v *= Math.pow(0.85, dt * 60);
   if (st.v > vmax) st.v = boosting || throttle && st.v - 20 * dt < vmax ? vmax : Math.max(vmax, st.v - 20 * dt); // hard cap while boosting, otherwise ease down from boost speed
   st.v = Math.max(vmin, st.v);
   if (surfaceAt(st.x, st.y) === 0) { st.v *= Math.pow(0.3, dt); st.v = Math.max(-5, Math.min(13, st.v)); } // off road and pavement: dirt plot, slow down

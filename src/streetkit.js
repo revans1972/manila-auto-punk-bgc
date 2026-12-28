@@ -279,16 +279,18 @@ export function buildKit(scene) {
   let frame = 0;
   onTick(() => {
     if ((frame++ & 1) !== 0) return;
-    const cam = camera.position; let baked = 0; const tri = { near: 0, mid: 0, far: 0 }, num = { near: 0, mid: 0, far: 0 };
+    const cam = camera.position, land = innerWidth > innerHeight * 1.1, rs = land ? KS.landScale : 1, rh = land ? KS.landHiScale : 1; let baked = 0; const tri = { near: 0, mid: 0, far: 0 }, num = { near: 0, mid: 0, far: 0 };
     for (const ch of chunks) {
       const bs = ch.geo.far.boundingSphere, d = Math.hypot(cam.x - bs.center.x, cam.z - bs.center.z) - bs.radius, m = ch.mode, h = 5;   // h: hysteresis, metres
-      const want = d < KS.hiRadius + (m === 'near' ? h : 0) ? 'near' : d < KS.midRadius + (m !== 'far' ? h : 0) ? 'mid' : 'far';
+      let want = d < KS.hiRadius * rh + (m === 'near' ? h : 0) ? 'near' : d < KS.midRadius * rs + (m !== 'far' ? h : 0) ? 'mid' : 'far';
+      if (land && want === 'near' && Math.hypot(cam.x - bs.center.x, cam.z - bs.center.z) > KS.landNearR) want = 'mid';   // sideways view: the full-detail tier would blow the triangle budget
       if (want !== m && (want === 'far' || baked < KS.bakesPerTick)) {
         if (want !== 'far') { ch.geo[want] = ch.geo[want] || (baked++, bake(ch, want)); }
         ch.mesh.geometry = ch.geo[want];
         for (const k of ['near', 'mid']) if (k !== want && ch.geo[k]) { ch.geo[k].dispose(); ch.geo[k] = null; }
         ch.mode = want;
       }
+      ch.mesh.visible = !(land && ch.mode === 'far' && d > KS.farCutLand);   // sideways: the wide view sees far more cells, so the light version stops at farCutLand
       const g = ch.mesh.geometry; tri[ch.mode] += g.index.count / 3; num[ch.mode]++;
     }
     stats.cells = num; stats.tris = tri;

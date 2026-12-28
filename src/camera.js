@@ -5,7 +5,8 @@ import { st, car } from './car.js';
 import { ground, hitsBuilding } from './world.js';
 import { SETTINGS } from './settings.js';
 
-const C = SETTINGS.drive.cam;
+const C0 = SETTINGS.drive.cam, CL = { ...C0, ...SETTINGS.drive.camLand };
+let C = C0;
 export const camera = new T.PerspectiveCamera(C.fovBase, innerWidth / innerHeight, 0.5, 3000);
 const pos = new T.Vector3(), tgt = new T.Vector3(), left = new T.Vector3(), look = new T.Vector3();
 let started = false, roll = 0, last = performance.now();
@@ -19,6 +20,7 @@ export function initCamera() {
 const solid = v => hitsBuilding(v.x, -v.z);
 
 export function updateCamera() {
+  C = innerWidth > innerHeight * 1.1 ? CL : C0; // sideways: wide-view settings, switches live on rotation
   const g = window.__game;
   const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (g && g.freeCam) return; // check scripts park the camera themselves

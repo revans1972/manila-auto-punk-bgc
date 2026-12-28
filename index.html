@@ -1,41 +1,54 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="build" content="20261228-163327"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<!doctype html><html><head><meta charset="utf-8"><meta name="build" content="20261228-170109"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Manila Auto Punk - BGC</title>
 <style>
 html,body{margin:0;height:100%;background:#07040f;overflow:hidden;font-family:sans-serif;color:#9ff}
 canvas{display:block;touch-action:none}
-#hud{position:fixed;top:6px;left:8px;max-width:calc(100% - 130px);font-size:13px;background:#0008;padding:4px 6px;border-radius:4px}
-.pad{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 30px)} /* 30 px clear of the phone's home bar */
-#dpad{left:max(14px,env(safe-area-inset-left,0px));width:176px;height:176px}
-#dpad div{position:absolute;width:58px;height:58px;background:#0ff2;border:2px solid #0ff8;border-radius:12px;color:#fff;text-align:center;line-height:58px;font-size:22px;user-select:none;-webkit-user-select:none;touch-action:none}
-#up{left:59px;top:0}#down{left:59px;bottom:0}#left{left:0;top:59px}#right{right:0;top:59px}
-#btns{right:max(14px,env(safe-area-inset-right,0px));width:176px;height:200px}
-#btns div{position:absolute;border-radius:50%;background:#f0f2;border:2px solid #f0fa;color:#fff;text-align:center;font-weight:bold;user-select:none;-webkit-user-select:none;touch-action:none}
-#gasb{right:0;bottom:0;width:96px;height:96px;line-height:96px;font-size:20px}
-#brkb{right:104px;bottom:6px;width:72px;height:72px;line-height:72px;font-size:16px;background:#f802!important;border-color:#f08!important}
-#boostb{right:4px;bottom:106px;width:88px;height:88px;line-height:88px;font-size:17px;overflow:hidden;border-color:#0ff!important;background:linear-gradient(to top,#0ff6 var(--f,100%),#0ff1 var(--f,100%))!important;color:#bff}
+#hud{position:fixed;top:6px;left:calc(max(8px,env(safe-area-inset-left,0px)) + 44px);max-width:calc(100% - 190px);font-size:12px;background:#0008;padding:4px 6px;border-radius:4px;transition:opacity .6s;pointer-events:none}
+#hud.gone,#turnhint.gone{opacity:0}
+#turnhint{position:fixed;left:50%;top:38%;transform:translateX(-50%);display:none;font-size:13px;background:#000a;border:1px solid #0ff8;border-radius:14px;padding:6px 12px;color:#bff;white-space:nowrap;transition:opacity .6s;pointer-events:none;z-index:15}
+body.port #turnhint.on{display:block}
+:root{--u:48px}
+.pad{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 22px);opacity:.72}
+body.land .pad{bottom:calc(env(safe-area-inset-bottom,0px) + 10px)}
+#dpad{left:max(12px,env(safe-area-inset-left,0px));width:calc(var(--u)*2.25);height:var(--u)}
+#dpad div{position:absolute;top:0;width:var(--u);height:var(--u);box-sizing:border-box;background:#0ff2;border:2px solid #0ff8;border-radius:calc(var(--u)*.26);color:#fff;text-align:center;line-height:calc(var(--u) - 4px);font-size:calc(var(--u)*.42);user-select:none;-webkit-user-select:none;touch-action:none}
+#left{left:0}#right{right:0}
+#btns{right:max(12px,env(safe-area-inset-right,0px));width:calc(var(--u)*2.4);height:calc(var(--u)*2.4)}
+#btns div{position:absolute;box-sizing:border-box;border-radius:50%;background:#f0f2;border:2px solid #f0fa;color:#fff;text-align:center;font-weight:bold;user-select:none;-webkit-user-select:none;touch-action:none}
+#gasb{right:0;bottom:0;width:calc(var(--u)*1.3);height:calc(var(--u)*1.3);line-height:calc(var(--u)*1.3 - 4px);font-size:calc(var(--u)*.3)}
+#brkb{right:calc(var(--u)*1.4);bottom:0;width:var(--u);height:var(--u);line-height:calc(var(--u) - 4px);font-size:calc(var(--u)*.215);background:#f802!important;border-color:#f08!important}
+#boostb{right:calc(var(--u)*.15);bottom:calc(var(--u)*1.4);width:var(--u);height:var(--u);line-height:calc(var(--u) - 4px);font-size:calc(var(--u)*.2);overflow:hidden;border-color:#0ff!important;background:linear-gradient(to top,#0ff6 var(--f,100%),#0ff1 var(--f,100%))!important;color:#bff}
 #boostb.ready{box-shadow:0 0 14px #0ff9}
 #boostb.on{background:linear-gradient(to top,#f4f var(--f,100%),#f4f3 var(--f,100%))!important;border-color:#fff!important;box-shadow:0 0 22px #f4f;color:#fff}
-#dmg{position:fixed;top:64px;left:8px;width:120px;font-size:11px;background:#0008;padding:3px 6px;border-radius:4px}
-#dmgbar{height:7px;background:#fff2;border-radius:4px;margin-top:2px;overflow:hidden}#dmgfill{height:100%;width:0;background:#3e8;border-radius:4px}
-#speed{position:fixed;top:6px;right:8px;font-size:18px;background:#0008;padding:4px 8px;border-radius:4px}
-#clock{position:fixed;top:40px;right:8px;font-size:14px;background:#0008;padding:2px 8px;border-radius:4px}
-#credit{position:fixed;bottom:2px;right:8px;font-size:10px;color:#9aa}
-#swapb{position:fixed;top:100px;left:8px;width:48px;height:48px;box-sizing:border-box;background:#0008;border:2px solid #0ff8;border-radius:10px;color:#bff;text-align:center;line-height:44px;font-size:24px;user-select:none;-webkit-user-select:none;touch-action:manipulation;z-index:20}
-body.swapped #dpad{left:auto;right:max(14px,env(safe-area-inset-right,0px))}
-body.swapped #btns{right:auto;left:max(14px,env(safe-area-inset-left,0px))}
-body.swapped #gasb{right:auto;left:0}body.swapped #brkb{right:auto;left:104px}body.swapped #boostb{right:auto;left:4px}
+#dmg{position:fixed;top:48px;left:max(8px,env(safe-area-inset-left,0px));width:84px;font-size:10px;background:#0008;padding:2px 5px;border-radius:4px}
+#dmgbar{height:5px;background:#fff2;border-radius:4px;margin-top:2px;overflow:hidden}#dmgfill{height:100%;width:0;background:#3e8;border-radius:4px}
+#speed{position:fixed;top:5px;right:max(8px,env(safe-area-inset-right,0px));font-size:13px;background:#0008;padding:2px 6px;border-radius:4px}
+#clock{position:fixed;top:27px;right:max(8px,env(safe-area-inset-right,0px));font-size:11px;background:#0008;padding:1px 6px;border-radius:4px}
+body #mapbtn{top:48px;right:max(8px,env(safe-area-inset-right,0px));width:46px;height:32px;line-height:28px;font-size:12px;border-radius:8px}
+body #mini{bottom:16px}body #minilab{bottom:58px}
+body.land #mini{transform:scale(.75);transform-origin:50% 100%}body.land #minilab{bottom:45px}
+#credit{position:fixed;bottom:2px;left:50%;transform:translateX(-50%);font-size:9px;color:#9aa;white-space:nowrap;pointer-events:none}
+#swapb{position:fixed;top:6px;left:max(8px,env(safe-area-inset-left,0px));width:36px;height:36px;box-sizing:border-box;background:#0008;border:2px solid #0ff8;border-radius:9px;color:#bff;text-align:center;line-height:32px;font-size:19px;user-select:none;-webkit-user-select:none;touch-action:manipulation;z-index:20}
+body.swapped #dpad{left:auto;right:max(12px,env(safe-area-inset-right,0px))}
+body.swapped #btns{right:auto;left:max(12px,env(safe-area-inset-left,0px))}
+body.swapped #gasb{right:auto;left:0}body.swapped #brkb{right:auto;left:calc(var(--u)*1.4)}body.swapped #boostb{right:auto;left:calc(var(--u)*.15)}
 </style></head><body>
 <script>(function(){var m=/[?&]controls=(swapped|normal)/.exec(location.search),v=m&&m[1];try{if(v)localStorage.setItem('controls',v);else v=localStorage.getItem('controls')}catch(e){}
 document.body.classList.toggle('swapped',v==='swapped');
 window.__swapControls=function(){var on=document.body.classList.toggle('swapped');try{localStorage.setItem('controls',on?'swapped':'normal')}catch(e){}return on}})()</script>
 <div id="swapb" title="Swap controls left/right">&#8644;</div>
 <script>(function(){var b=document.getElementById('swapb'),t=0;function go(e){e.preventDefault();var n=Date.now();if(n-t<300)return;t=n;window.__swapControls()}b.addEventListener('touchstart',go,{passive:false});b.addEventListener('mousedown',go)})()</script>
-<div id="hud">Manila Auto Punk - BGC. D-pad drives; GAS, BRAKE and BOOST buttons. Arrows button swaps sides.</div>
-<div id="dpad" class="pad"><div id="up">&#9650;</div><div id="down">&#9660;</div><div id="left">&#9664;</div><div id="right">&#9654;</div></div>
+<div id="hud">Manila Auto Punk - BGC. Steer with the arrows; GAS to go, BRAKE (reverses when stopped), BOOST. The arrows button top-left swaps sides.</div><div id="turnhint">&#8635; Turn your phone sideways for the wide view</div>
+<div id="dpad" class="pad"><div id="left">&#9664;</div><div id="right">&#9654;</div></div>
 <div id="btns" class="pad"><div id="boostb">BOOST</div><div id="gasb">GAS</div><div id="brkb">BRAKE</div></div>
 <div id="dmg">DAMAGE <span id="dmgn">0</span><div id="dmgbar"><div id="dmgfill"></div></div></div>
 <div id="speed">0 km/h</div>
 <div id="clock">--:--</div>
+<script>(function(){var d=document,h=d.getElementById('hud'),t=d.getElementById('turnhint');
+function fit(){var w=innerWidth,H=innerHeight,sh=Math.min(w,H),land=w>H*1.1;d.documentElement.style.setProperty('--u',Math.max(44,Math.round(sh*.12))+'px');d.body.classList.toggle('land',land);d.body.classList.toggle('port',!land)}
+fit();addEventListener('resize',fit);addEventListener('orientationchange',function(){setTimeout(fit,150);setTimeout(fit,500)});
+if(d.body.classList.contains('port')){t.classList.add('on');setTimeout(function(){t.classList.add('gone')},3000);setTimeout(function(){t.classList.remove('on')},3700)}
+setTimeout(function(){h.classList.add('gone')},4000)})()</script>
 <div id="credit">Map data (c) OpenStreetMap contributors</div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <script src="data/elevation.js"></script>

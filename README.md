@@ -8,7 +8,14 @@ Everything runs from plain files: no build step, no CDN. `index.html` loads the 
 
 **data/elevation.js** - `window.BGC.elev = {S, N, g}`: a 41x41 grid of ground heights in metres, 60 m apart, centred on BGC. Used only through `ground(x, y)` in world.js.
 
-**data/city.js** - `window.BGC.city = {B, R, P}`: B = buildings `{p: footprint [[x,y]...], h: height m, est: true if height was guessed}`, R = roads `{t: OSM highway type, p: [[x,y]...]}`, P = park polygons. Units are metres from the map centre, x = east, y = north. In three.js space this becomes (x, height, -y): **world z = -y**. Do not hand-edit; regenerate from `data/*.json` if needed.
+**data/city.js** - `window.BGC.city = {B, R, P}`: B = buildings `{p: footprint [[x,y]...], h: height m, est: true if height was guessed, id: OSM way id, t: building type, l: levels when tagged}`, R = roads `{t: OSM highway type, p: [[x,y]...]}`, P = park polygons. Units are metres from the map centre, x = east, y = north. In three.js space this becomes (x, height, -y): **world z = -y**. Do not hand-edit; regenerate with `py -3.12 data/build_city.py`. Buildings come from `data/bgc-geom.json` (OpenStreetMap contributors).
+
+### Building height rule (card m03)
+Only OSM `height` tags are kept as-is (`est: false`). If a building has no `height` but has `building:levels`, height = `levels * 3.2 m`. Otherwise the height is estimated deterministically from the OSM way id seed, the footprint area, and the building type:
+- tower types (`apartments`, `hotel`, `office`, `commercial`, `government`, `civic`): big footprint (>1200 m²) 80-220 m, mid (400-1200 m²) 30-80 m, small (<400 m²) 6-20 m.
+- mid types (`retail`, `yes`, `construction`, `residential`): big (>1500 m²) 40-90 m, mid (500-1500 m²) 18-50 m, small (<500 m²) 6-20 m.
+- others (`house`, `roof`, etc.): larger 12-25 m, smaller 4-12 m.
+Tall towers (>=60 m) also get a setback top and one of three roof features: a mast with a red blinking light, a plant room box, or a glowing crown line. Geometry is merged per material so draw calls stay within budget.
 
 **src/world.js** - everything static: `ground(x,y)` height lookup, `buildWorld(scene)` which calls one `addXxx(scene)` per feature (addGround, addParks, addRoads, addPavements, addBuildings), plus `hitsBuilding(x,y)` collision and `findSpawn()`. **To add a world feature** (street lamps, lane paint, signs, trees): write `function addLamps(scene) {...}` in world.js (or a new `src/lamps.js` exporting it), loop over `D.R` / `D.B`, merge many small shapes into few meshes (draw-call budget is 400, triangles 400,000), and call it from `buildWorld`. Lights/sky/fog live in main.js.
 

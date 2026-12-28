@@ -132,10 +132,27 @@ function collectHide() {
   scene0.traverse(o => { if (o.userData && o.userData.noReflect || o.name === 'pool') hideList.push(o); });
 }
 
+// nearest coloured light sources spill light on the wet ground (8 slots in the ground shader)
+let spillT = 0; const spillTmp = [];
+function updateSpill(camera, wet, lights, uniforms) {
+  const S = SETTINGS.spill; uniforms.uSpillK.value = wet > 0.03 ? S.gain * lights : 0;
+  if (uniforms.uSpillK.value <= 0) return;
+  const now = performance.now(); if (now - spillT < 250) return; spillT = now;
+  const cx = camera.position.x, cz = camera.position.z; spillTmp.length = 0;
+  for (const q of glows) { if (q[8] < 0.3) continue; const dx = q[0] - cx, dz = q[2] - cz, d2 = dx * dx + dz * dz; if (d2 < S.maxDist * S.maxDist) spillTmp.push([d2 - 40 * (q[5] + q[6] + q[7]) * q[8], q]); }
+  spillTmp.sort((a, b) => a[0] - b[0]);
+  for (let i = 0; i < 8; i++) {
+    const q = spillTmp[i] && spillTmp[i][1], P = uniforms.uSpillP.value[i], C = uniforms.uSpillC.value[i];
+    if (!q) { C.set(0, 0, 0); continue; }
+    P.set(q[0], -q[2], S.radius * (0.7 + 0.1 * Math.min(q[4], 6)), 0); C.set(q[5] * q[8], q[6] * q[8], q[7] * q[8]).multiplyScalar(S.colourGain);
+  }
+}
+
 /** Run before the main render each frame. uniforms = the mirror uniforms used by the ground shader. */
 export function updateReflect(camera, wet, lights, uniforms, time, carY) {
   const planar = Q.cfg.planar && wet > 0.03;
   uniforms.uRefl.value = planar ? 1 : 0;
+  updateSpill(camera, wet, lights, uniforms);
   if (streakMesh) {
     const show = !Q.cfg.planar && Q.cfg.streaks && wet > 0.03;
     streakMesh.visible = show;

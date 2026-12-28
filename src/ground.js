@@ -11,7 +11,7 @@ import { SETTINGS } from './settings.js';
 
 // Handles other modules need (reflect.js, main.js): raster window, textures, shader uniforms, objects hidden in the mirror pass.
 export const ROAD = { X0: -400, X1: 800, Y0: -1100, Y1: 200, classTex: null, patchTex: null, meshes: [],
-  u: { uWet: { value: 0 }, uTime: { value: 0 }, tReflect: { value: null }, uReflMat: { value: new T.Matrix4() }, uPlaneY: { value: 0 }, uRefl: { value: 0 }, uSky: { value: new T.Color(0x888888) } } };
+  u: { uWet: { value: 0 }, uTime: { value: 0 }, tReflect: { value: null }, uReflMat: { value: new T.Matrix4() }, uPlaneY: { value: 0 }, uRefl: { value: 0 }, uSky: { value: new T.Color(0x888888) }, uSpillP: { value: Array.from({ length: 8 }, () => new T.Vector4(0, 0, 1, 0)) }, uSpillC: { value: Array.from({ length: 8 }, () => new T.Vector3()) }, uSpillK: { value: 0 } } };
 
 const RES = 0.5, PX = 1 / RES;
 const X0 = -400, X1 = 800, Y0 = -1100, Y1 = 200;          // raster window, metres from centre (y north)
@@ -207,7 +207,7 @@ function groundMaterial(tex) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vW; varying vec2 vWP;
       uniform sampler2D tDetail, tPatch, tNorm, tReflect;
-      uniform float uWet, uTime, uPlaneY, uRefl; uniform mat4 uReflMat; uniform vec3 uSky; uniform vec4 uRoad, uDark, uGlossK, uPave; uniform float uPaveFade;
+      uniform float uWet, uTime, uPlaneY, uRefl, uSpillK; uniform vec4 uSpillP[8]; uniform vec3 uSpillC[8]; uniform mat4 uReflMat; uniform vec3 uSky; uniform vec4 uRoad, uDark, uGlossK, uPave; uniform float uPaveFade;
       float hash21( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
       float wA, wV, wG, track, puddle;`)
       .replace('#include <map_fragment>', `
@@ -267,7 +267,7 @@ function groundMaterial(tex) {
           float ndv = clamp( Vw.y, 0.0, 1.0 );
           float fres = mix( 0.42, 1.0, pow( 1.0 - ndv, 2.5 ) );
           float pm = puddle / max( wA * uWet, 0.001 );
-          float amt = uWet * wA * mix( uGlossK.y, 1.0, pm ) * ( 1.0 - 0.35 * track * ( 1.0 - pm ) );
+          float amt = uWet * ( wA * mix( uGlossK.y, 1.0, pm ) * ( 1.0 - 0.35 * track * ( 1.0 - pm ) ) + wV * 0.4 );
           if ( uRefl > 0.5 ) {
             vec4 rp = uReflMat * vec4( vW.x, uPlaneY, vW.z, 1.0 );
             vec2 ruv = rp.xy / rp.w;
@@ -283,6 +283,11 @@ function groundMaterial(tex) {
             vec3 skyM = uSky * ( 0.55 + 0.45 * smoothstep( 0.2, 0.8, pt4.r ) );   // not a flat wash: the sky tone varies with the patchwork
             totalEmissiveRadiance += skyM * amt * ( 0.03 + 0.97 * graze ) * 0.55;
           }
+          // coloured neon / lamp light spilled onto the wet ground (nearest 8 sources, set from reflect.js)
+          vec3 sp3 = vec3( 0.0 );
+          for ( int i = 0; i < 8; i++ ) { vec2 dv = vWP - uSpillP[i].xy; float k = exp( - dot( dv, dv ) / ( uSpillP[i].z * uSpillP[i].z ) ); sp3 += uSpillC[i] * k; }
+          float rip2 = 0.85 + 0.15 * sin( vWP.x * 2.3 + vWP.y * 1.7 + uTime * 1.6 + pt4.g * 9.0 );
+          totalEmissiveRadiance += sp3 * rip2 * uSpillK * uWet * ( wA * mix( 0.45, 1.0, pm ) + wV * 0.5 ) * ( 0.5 + 0.5 * fres );
         }
       `);
   };

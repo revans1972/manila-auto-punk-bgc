@@ -58,7 +58,7 @@ export const SETTINGS = {
     guardFps: 26,             // while raining: sustained fps below this drops a level
     levels: {
       high:   { planar: true,  pixelRatio: 2,   rain: 3000, reflectScale: 0.5, streaks: false, post: true, bloom: true, bloomScale: 0.5,  msaa: 4, shadowMap: 2048, cones: 90, sprites: 220, headCones: true },
-      medium: { planar: false, pixelRatio: 1.5, rain: 1200, streaks: true,                    post: true, bloom: true, bloomScale: 0.25, msaa: 2, shadowMap: 2048, cones: 48, sprites: 140, headCones: true },
+      medium: { planar: true,  pixelRatio: 1.5, rain: 1200, reflectScale: 0.4, streaks: false,                    post: true, bloom: true, bloomScale: 0.25, msaa: 2, shadowMap: 2048, cones: 48, sprites: 140, headCones: true },
       low:    { planar: false, pixelRatio: 1,   rain: 500,  streaks: true,                    post: true,  bloom: false,                  msaa: 2, shadowMap: 0, cones: 0,   sprites: 70,  headCones: false },
     },
   },
@@ -85,14 +85,16 @@ export const SETTINGS = {
   // ---- road surface ----
   road: {
     dryRough: 0.92, trackRough: 0.74,      // matt dry asphalt; tyre-polished wheel tracks
-    wetRough: 0.34, puddleRough: 0.03,     // wet film / standing water
-    wetDark: 0.62, puddleDark: 0.4,         // share of brightness lost when wet / in puddles
-    puddleThresholdDry: 1.05, puddleThresholdWet: 0.5,   // noise level that holds water (falls as wet rises)
-    reflectGain: 1.35, reflectFilm: 0.3,   // mirror strength: puddles = 1, damp film = this share
+    wetRough: 0.22, puddleRough: 0.02,     // wet film / standing water
+    wetDark: 0.7, puddleDark: 0.3,         // share of brightness lost when wet / in puddles
+    puddleThresholdDry: 1.05, puddleThresholdWet: 0.4,   // noise level that holds water (falls as wet rises)
+    reflectGain: 1.35, reflectFilm: 0.2,   // mirror strength: puddles = 1, damp film = this share
     grainSlope: 0.5,                       // asphalt grain bump strength
-    pavementWetDark: 0.5, pavementWetRough: 0.5,
+    pavementWetDark: 0.78, pavementWetRough: 0.5,
   },
-  // ---- fake light streaks (medium / low) ----
+  // ---- coloured light spill from neon / lamps onto the wet ground (m19) ----
+  spill: { gain: 1.0, colourGain: 0.55, radius: 4.2, maxDist: 70 },
+  // ---- fake light streaks (low only from m19) ----
   streaks: { gain: 4.5, width: 0.7, maxDist: 150, fadeFrom: 70, limit: 2600, smear: 1.25, ripple: 1.0 },
   // ---- dirt at the base of walls and kerbs ----
   dirt: { baseHeight: 1.7, strength: 0.5, kerbStrength: 0.22 },

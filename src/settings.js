@@ -219,4 +219,17 @@ export const SETTINGS = {
     hitCool: 0.5, bump: 0.6,        // seconds between hits on one vehicle; knock-back speed per m/s of impact
     waitGhost: 6,                   // after waiting this long (s) a vehicle ignores whatever blocks it (breaks gridlock)
   },
+  // ---- timed loop race (card m15): one lap round the slice blocks; everything tunable here ----
+  race: {
+    // loop centre-line, map metres (x east, y north): 27th St west, 7th Ave north, 28th St east, 9th Ave south, back to the start
+    loop: [[156.7,-259.9],[152.7,-258.6],[146.7,-256.5],[59.8,-227.6],[-23.2,-199.3],[-31.7,-196.4],[-33.5,-195.8],[-30.9,-187.9],[-16.2,-143.4],[-13,-134.2],[-3.5,-137.5],[29.2,-147.8],[74.9,-163],[85.8,-166.6],[167.9,-193.6],[177.3,-196.7],[173.8,-207.2],[168.3,-224],[156.7,-259.9]],
+    gateS: 30, gridBack: 14, lane: 2.0,        // gate this far along the loop from its start (m); grid slot this far before the gate; lane offset right of centre
+    checkpoints: 6, junctionClear: 13, hitRadius: 7, gateRadius: 7,
+    gateHalf: 5.6, gateHeight: 6.0, ringRadius: 3.8, ringTube: 0.2,
+    sponsor: 'TALA MOBILE', sub: 'FAST LANE CIRCUIT',
+    countStep: 0.9,                              // seconds per 3-2-1
+    chevrons: 10, chevronGap: 6, chevronSize: 2.0,
+    colours: { next: [4.0, 0.7, 2.6], after: [0.3, 1.4, 1.8], trim: [0.2, 1.6, 2.2], trimB: [2.6, 0.25, 1.9], chevron: [0.5, 2.4, 3.2] },
+    storeKey: 'manila-race-best-v1',
+  },
 };

@@ -6,6 +6,7 @@ import { st } from './car.js';
 import { keys } from './controls.js';
 import { buildRoadGraph } from './roadgraph.js';
 import { SETTINGS } from './settings.js';
+import { raceMap } from './race.js';
 
 const M = SETTINGS.map || { baseScale: 1.5, miniSize: 84, miniScale: 1.0, arriveM: 22 };
 const SKIP_WALK = /footway|path|steps|pedestrian|cycleway|corridor|track|bridleway/;
@@ -120,6 +121,21 @@ function strokeRoute(c, toS, glowW, t) {
   c.globalAlpha = 1; c.shadowBlur = glowW; c.lineWidth = glowW * 0.8; c.stroke();
   c.shadowBlur = 0; c.strokeStyle = COL.routeCore; c.lineWidth = Math.max(1.2, glowW * 0.32); c.setLineDash([glowW * 1.4, glowW * 1.1]); c.lineDashOffset = -t * glowW * 3; c.stroke(); c.restore();
 }
+// race (m15): the lap loop, checkpoint dots (next one gold) and the start/finish flag
+function drawRaceMap(c, toS, r, now) {
+  const g = raceMap.gate, [gx, gy] = toS([g.x, g.y]);
+  c.save();
+  if (raceMap.on) {
+    c.lineJoin = 'round'; c.beginPath(); raceMap.pts.forEach((q, i) => { const [x, y] = toS(q); i ? c.lineTo(x, y) : c.moveTo(x, y); });
+    c.strokeStyle = '#00f0ff'; c.globalAlpha = 0.5; c.lineWidth = r * 0.9; c.setLineDash([r * 1.6, r * 1.2]); c.lineDashOffset = -now * 0.01; c.stroke(); c.setLineDash([]); c.globalAlpha = 1;
+    raceMap.cps.forEach((p, k) => {
+      if (k < raceMap.next) return; const [x, y] = toS([p.x, p.y]), hot = k === raceMap.next;
+      c.shadowColor = hot ? '#ffd34d' : '#00f0ff'; c.shadowBlur = r * 1.4; c.fillStyle = hot ? '#ffd34d' : '#19b6c9'; c.beginPath(); c.arc(x, y, r * (hot ? 1.1 : 0.75), 0, 7); c.fill();
+    });
+  }
+  c.shadowColor = '#ff3df2'; c.shadowBlur = r * 1.5; c.fillStyle = '#fff'; c.fillRect(gx - r * 1.1, gy - r * 0.7, r * 2.2, r * 1.4); c.fillStyle = '#111'; c.fillRect(gx - r * 1.1, gy - r * 0.7, r * 1.1, r * 0.7); c.fillRect(gx, gy, r * 1.1, r * 0.7);
+  c.restore();
+}
 function drawPin(c, x, y, r) {
   c.save(); c.shadowColor = COL.dest; c.shadowBlur = r * 1.5; c.fillStyle = COL.dest; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
   c.shadowBlur = 0; c.fillStyle = '#1a0f33'; c.beginPath(); c.arc(x, y, r * 0.45, 0, 7); c.fill(); c.restore();
@@ -143,6 +159,7 @@ function drawBig(now) {
   c.drawImage(base, X(B.x0), Y(B.y1), (B.x1 - B.x0) * s, (B.y1 - B.y0) * s);
   const toS = q => [X(q[0]), Y(q[1])];
   strokeRoute(c, toS, Math.max(5, 7 * Math.min(1.4, s / 0.6)), now / 1000);
+  drawRaceMap(c, toS, 7, now);
   if (route.dest) drawPin(c, X(route.dest.x), Y(route.dest.y), 9);
   drawNames(c, w, h, X, Y);
   drawArrow(c, X(st.x), Y(st.y), -st.a, 12);
@@ -178,6 +195,7 @@ function drawMini(now) {
   c.translate(S / 2, S / 2 + S * 0.12); c.rotate(st.a - Math.PI / 2); // heading up; the jeepney sits a little below the middle so more road shows ahead
   c.imageSmoothingEnabled = true; c.drawImage(base, (B.x0 - st.x) * s, -(B.y1 - st.y) * s, (B.x1 - B.x0) * s, (B.y1 - B.y0) * s);
   strokeRoute(c, q => [(q[0] - st.x) * s, -(q[1] - st.y) * s], 4, now / 1000);
+  drawRaceMap(c, q => [(q[0] - st.x) * s, -(q[1] - st.y) * s], 3, now);
   if (route.dest) drawPin(c, (route.dest.x - st.x) * s, -(route.dest.y - st.y) * s, 4.5);
   c.restore();
   drawArrow(c, S / 2, S / 2 + S * 0.12, -Math.PI / 2, 7);

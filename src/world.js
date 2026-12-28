@@ -6,7 +6,7 @@ import { buildGround } from './ground.js';
 import { addStreetProps } from './street-props.js';
 import { SETTINGS } from './settings.js';
 import { addInfill } from './infill.js';
-import { addSkyline } from './detail.js';
+import { findLots, buildLotProps } from './lots.js';
 
 const tinted = (mat, c) => { registerTint(mat, c); return mat; }; // colour follows the hour (daycycle.js)
 const TG = window.BGC.elev;
@@ -155,7 +155,7 @@ export function findSpawn() {
 export function buildWorld(scene) {
   trimBuildings();                        // footprints first: ground raster and collision use the trimmed list
   addInfill();                            // infill shop buildings 3 m behind the kerb where the slice street has gaps (infill.js)
-  buildGround(scene); addBuildings(scene); // ground.js: terrain, road surface, pavements, kerbs, paint
-  addSkyline(scene, SETTINGS.slice.spawn);  // glass towers on the horizon (detail.js)
+  findLots();                             // empty blocks become parks, plazas or fenced sites (lots.js); before the ground raster
+  buildGround(scene); addBuildings(scene, SETTINGS.slice.spawn); buildLotProps(scene); // ground.js: terrain, road surface, pavements, kerbs, paint; buildings.js: tiles + far skyline
   addStreetProps(scene);                  // lamps, trees, stops, bollards, bins, cables
 }

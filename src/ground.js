@@ -120,8 +120,10 @@ function buildRaster() {
   });
   x.fillStyle = '#0f0'; x.strokeStyle = '#0f0'; x.lineWidth = 6;
   D.B.forEach(b => { x.beginPath(); b.p.forEach((q, i) => i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); x.closePath(); x.stroke(); x.fill(); });
+  x.fillStyle = '#0f0'; (D.L || []).forEach(l => { if (l.kind === 'plaza') x.fillRect(l.x0, l.y0, l.x1 - l.x0, l.y1 - l.y0); });   // paved plazas (lots.js)
   x.fillStyle = '#00f';
   D.P.forEach(p => { x.beginPath(); p.forEach((q, i) => i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); x.closePath(); x.fill(); });
+  (D.paths || []).forEach(p => strokeLine(x, p, 2.8, '#0f0'));   // park paths (lots.js), over the grass
   let [pavRoad, pavExtra, park] = channels(x);
   x = null;
 
@@ -143,6 +145,36 @@ function buildRaster() {
     }
     const o = i * 4; rgba[o] = r; rgba[o + 1] = g; rgba[o + 2] = b; rgba[o + 3] = code;
     CLS[i] = a > 0.5 ? 2 : p > 0.5 ? 1 : 0;
+  }
+  // bs2: fenced construction sites (lots.js) are worked earth, not a flat colour: damp dark mud, pale crushed-stone patches, two haul-road tracks
+  for (const l of (D.L || [])) {
+    if (l.kind !== 'site') continue;
+    const hh = (x, y) => { let h = Math.imul(Math.floor(x) ^ 0x9E3779B9, 2654435761) ^ Math.imul(Math.floor(y) + 0x7F4A7C15, 1597334677); h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
+    const vn = (x, y) => { const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy); return (hh(ix, iy) * (1 - sx) + hh(ix + 1, iy) * sx) * (1 - sy) + (hh(ix, iy + 1) * (1 - sx) + hh(ix + 1, iy + 1) * sx) * sy; };
+    const i0 = Math.max(0, Math.floor((l.x0 - X0) * PX)), i1 = Math.min(W - 1, Math.ceil((l.x1 - X0) * PX)), j0 = Math.max(0, Math.floor((Y1 - l.y1) * PX)), j1 = Math.min(H - 1, Math.ceil((Y1 - l.y0) * PX));
+    const trk = (l.y0 + l.y1) / 2;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const o = (j * W + i) * 4; if (rgba[o + 3] !== 85) continue;   // plot only: never over pavement, grass or asphalt
+      const x = X0 + i / PX, y = Y1 - j / PX, n1 = vn(x * 0.09, y * 0.09), n2 = vn(x * 0.5, y * 0.5), n3 = vn(x * 2.2, y * 2.2);
+      let k = 0.72 + 0.7 * n1 + 0.22 * (n2 - 0.5) + 0.16 * (n3 - 0.5);   // overall earth tone
+      const stone = n1 > 0.62 ? (n1 - 0.62) * 3.2 : 0;                  // pale crushed stone where the large noise peaks
+      const track = Math.max(0, 1 - Math.abs(Math.abs(y - trk) - 3.2) / 0.9) * 0.55 * (0.7 + 0.5 * n2);   // two tyre tracks along the lot
+      rgba[o] = Math.min(255, rgba[o] * k + 70 * stone - 30 * track); rgba[o + 1] = Math.min(255, rgba[o + 1] * k + 66 * stone - 28 * track); rgba[o + 2] = Math.min(255, rgba[o + 2] * k + 58 * stone - 24 * track);
+    }
+  }
+  // bs2: paved plazas (lots.js) are laid in 4 m paver panels in two tones with a darker border strip and wear patches, not one flat colour
+  for (const l of (D.L || [])) {
+    if (l.kind !== 'plaza') continue;
+    const i0 = Math.max(0, Math.floor((l.x0 - X0) * PX)), i1 = Math.min(W - 1, Math.ceil((l.x1 - X0) * PX)), j0 = Math.max(0, Math.floor((Y1 - l.y1) * PX)), j1 = Math.min(H - 1, Math.ceil((Y1 - l.y0) * PX));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const o = (j * W + i) * 4; if (rgba[o + 3] < 120 || rgba[o + 3] > 200) continue;   // pavement class only
+      const x = X0 + i / PX, y = Y1 - j / PX, cx = Math.floor((x - l.x0) / 4), cy = Math.floor((y - l.y0) / 4), fx = (x - l.x0) % 4, fy = (y - l.y0) % 4;
+      const edge = Math.min(x - l.x0, l.x1 - x, y - l.y0, l.y1 - y);
+      let k = ((cx + cy) & 1 ? 1.07 : 0.93) * (0.97 + 0.06 * (((cx * 73856093) ^ (cy * 19349663)) >>> 0) / 4294967296);
+      if (fx < 0.18 || fy < 0.18) k *= 0.86;            // joints between panels
+      if (edge > 2.4 && edge < 3.4) k *= 0.8;           // darker border strip
+      rgba[o] = Math.min(255, rgba[o] * k); rgba[o + 1] = Math.min(255, rgba[o + 1] * k); rgba[o + 2] = Math.min(255, rgba[o + 2] * k * 0.98);
+    }
   }
   const tex = new T.DataTexture(rgba, W, H, T.RGBAFormat);
   tex.colorSpace = T.SRGBColorSpace; tex.generateMipmaps = true; tex.minFilter = T.LinearMipmapLinearFilter; tex.magFilter = T.LinearFilter;

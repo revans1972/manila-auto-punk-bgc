@@ -7,6 +7,7 @@ import { addGlow } from './reflect.js';
 import { addAirSign } from './air.js';
 import { Bucket } from './geom.js';
 import { roadDist, D } from './world.js';
+import { markShadows } from './shadows.js';
 
 export const NEON = { cyan: '#3ef0ff', magenta: '#ff33cc', amber: '#ffb02e', green: '#4dff7a' };
 
@@ -84,13 +85,14 @@ function nearestRoadDir(x, y) {
 export function addSigns(scene, sites) {
   const texB = atlas(BOARD, BOARD_NAMES), texV = atlas(BLADE, BLADE_NAMES);
   const mats = { b: signMaterial(texB), bf: signMaterial(texB), v: signMaterial(texV), vf: signMaterial(texV) };
-  const bk = { b: new Bucket(), bf: new Bucket(), v: new Bucket(), vf: new Bucket() };
+  const KINDS = ['b', 'bf', 'v', 'vf'], tileBk = new Map(), bkFor = key => { let t = tileBk.get(key); if (!t) { t = {}; for (const k of KINDS) t[k] = new Bucket(); tileBk.set(key, t); } return t; };
+  let bk = null;   // the buckets of the building being planned (its tile's)
   let nBoards = 0, nBlades = 0;
   const placedSites = []; // for screenshot camera selection
   let heroEdge = null; // edge that got the 3-board hero row
 
   for (const s of sites) {
-    const rng = s.rng; glowGy = s.gy;
+    const rng = s.rng; glowGy = s.gy; bk = bkFor(s.tile);
     let cand = s.sites.filter(e => e.L >= 5 && roadDist((e.ax + e.bx) / 2 + e.nx * 7, (e.ay + e.by) / 2 - e.nz * 7) < 14);
     if (!cand.length) continue;
     cand = cand.map(e => {
@@ -157,7 +159,21 @@ export function addSigns(scene, sites) {
     }
     if (siteCount) placedSites.push({ s, cand: placedEdges });
   }
-  for (const k of Object.keys(bk)) if (bk[k].n) { const m = new T.Mesh(bk[k].geometry(), mats[k]); m.name = 'signs-' + k; scene.add(m); }
+  // one mesh per sign kind, rebuilt from the tiles that are loaded: signs of a tile appear and go with it (a handful of quads, concatenated)
+  const meshes = {}; let shown = null;
+  function refresh() {
+    const keys = shown ? shown() : new Set(tileBk.keys());
+    for (const k of KINDS) {
+      const m = new Bucket();
+      for (const [key, t] of tileBk) if (keys.has(key)) { const b = t[k], o = m.n; for (const v of b.pos) m.pos.push(v); for (const v of b.nor) m.nor.push(v); for (const v of b.uv) m.uv.push(v); for (const v of b.col) m.col.push(v); for (const v of b.idx) m.idx.push(v + o); m.n += b.n; }
+      if (!m.n) { if (meshes[k]) meshes[k].visible = false; continue; }
+      const g = m.geometry();
+      if (!meshes[k]) { meshes[k] = new T.Mesh(g, mats[k]); meshes[k].name = 'signs-' + k; meshes[k].frustumCulled = false; scene.add(meshes[k]); markShadows(meshes[k]); }
+      else { meshes[k].geometry.dispose(); meshes[k].geometry = g; meshes[k].visible = true; }
+    }
+  }
+  const api = { refresh, attach: fn => { shown = fn; refresh(); } };
+  refresh();
 
   // optional screenshot camera: frame the hero wall straight-on so several signs read at once
   if (SHOT && placedSites.length) {
@@ -193,4 +209,5 @@ export function addSigns(scene, sites) {
     mats.bf.emissiveIntensity *= a; mats.vf.emissiveIntensity *= b;
   });
   console.log(`[signs] boards ${nBoards}, blades ${nBlades}`);
+  return api;
 }

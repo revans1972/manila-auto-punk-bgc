@@ -299,6 +299,22 @@ export const SETTINGS = {
     flags: { n: 7, w: 0.2, h: 0.28, colours: [0xd61f26, 0xffd60a, 0x1746c9, 0xffffff, 0x0f8a4b], tassel: 0.32 },
   },
   // ---- audio (card m17): everything is synthesised with WebAudio, no files. volume 0..1 is the master level. ----
+  // ---- the city in square packs (card bs2) ----
+  // The map data is split into square tiles; only tiles within loadR of the camera are built and shown, tiles beyond dropR are thrown away, a tile still in range is never rebuilt.
+  tiles: {
+    size: 128,        // metres, side of one tile (also the unit one draw call covers)
+    loadR: 400,       // metres: build + show tiles whose square is closer than this to the camera
+    dropR: 520,       // metres: drop tiles farther than this (the gap stops tiles flickering on and off at the edge)
+    nearR: 110,       // metres: the near-detail mesh of a tile (ledges, balconies, canopies) shows only inside this
+    propCell: 200,    // metres: street furniture (lamps, bollards, stops) is cut into cells this wide (one draw call per kind per cell in view); wider = fewer calls
+    treeCell: 128,    // metres: trees are cut into cells this wide (a tile); every tree in a cell near the shadow box is drawn into the shadow map, so tree cells stay small
+    perFrame: 4,      // at most this many buildings are built in one frame ...
+    budgetMs: 3.5,    // ... and no more than this many milliseconds of building work per frame (a new tile appears over several frames)
+  },
+  // ---- far skyline (card bs2): one merged low-detail mesh of the tall buildings, flat walls with a baked window texture, lit windows at night, haze at the foot ----
+  // MATERIALS: tinted curtain glass (rough 0.5, metal 0.1) with a dark spandrel row per floor. LIGHT: day sun colour from daycycle (facadeColor); at night windows glow warm tungsten / cool white.
+  // CAMERA: seen from 400-1000 m away, driver height up to 60 m high; the fog (160-1000 m) tints it further.
+  farSkyline: { minH: 34, inset: 0.9, winW: 3.2, winH: 3.6, hazeFoot: 90, hazeAmount: 0.42, glow: 0.9, tints: [0xc9dcec, 0xb4d6c8, 0xe8d3b6, 0xaebccc, 0xd0e4ea, 0xc3c9d6] },
   audio: {
     volume: 0.55, storeKey: 'manila-audio-v1',
     horns: ['CLASSIC HONK', 'JEEPNEY TWO-TONE', 'AIR HORN', 'ICE-CREAM CART'],

@@ -13,7 +13,7 @@ import { mulberry32 } from './geom.js';
 import { registerTint, registerLight, onTick } from './daycycle.js';
 import { weather } from './weather.js';
 
-const TS = SETTINGS.trees;
+const TS = SETTINGS.trees, TC = SETTINGS.tiles.treeCell;
 const CELL = { leaf: [0, 0], frond: [1, 0], bark: [0, 1], bloom: [1, 1] };   // atlas cells (2 x 2)
 
 // ---------------- texture atlas: leaf clump | palm frond | bark | flowering shrub ----------------
@@ -240,7 +240,7 @@ export function plantTrees(scene, items) {
     M4.compose(P, Q.setFromAxisAngle(new T.Vector3(0, 1, 0), h * 6.283 + h2), Sc.set(s, sy, s));
     const T0 = TS.tint[it.kind], jit = TS.tintJitter;   // tint: base multiplier + random lightness/hue shift per instance
     col.setRGB(T0[0] * (1 + (h - 0.5) * jit * 1.4 + (h2 - 0.5) * jit * 0.6), T0[1] * (1 + (h2 - 0.5) * jit * 1.2), T0[2] * (1 + (h - 0.5) * -jit * 1.6));
-    const key = it.kind + '|' + Math.floor(P.x / 100) + '|' + Math.floor(P.z / 100);
+    const key = it.kind + '|' + Math.floor(P.x / TC) + '|' + Math.floor(P.z / TC);
     let l = cells.get(key); if (!l) cells.set(key, l = []); l.push([M4.clone(), col.clone()]);
   }
   let meshes = 0;

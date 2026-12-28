@@ -184,7 +184,7 @@ export function addStreetProps(scene) {
       const q = park[(i + 1) % park.length];
       return a + p[0] * q[1] - q[0] * p[1];
     }, 0)) / 2;
-    const count = Math.max(S.street.parkTreeMin, Math.min(S.street.parkTreeMax, Math.round(area / S.street.parkTreeDensity)));
+    const count = Math.max(park.lot ? 2 : S.street.parkTreeMin, Math.min(S.street.parkTreeMax, Math.round(area / S.street.parkTreeDensity * (park.lot ? 0.16 : 1))));   // empty-block parks (lots.js) get a light planting
     let placed = 0, tries = 0;
     while (placed < count && tries < count * 40) {
       tries++;
@@ -407,7 +407,7 @@ export function addStreetProps(scene) {
     addGlow(p.x, p.y - (S.street.lampHeight - 0.1), p.z, S.street.lampHeight - 0.1, 1.7, [1.0, 0.78, 0.4], 1.4); // wet-road streak
   }
   lanternMesh.instanceMatrix.needsUpdate = true;
-  for (const im of [lampMesh, lanternMesh, poolMesh, stopMesh, glassMesh, posterMesh, bollMesh, binMesh]) splitInstanced(scene, im, 100); // frustum culling per 100 m cell
+  for (const im of [lampMesh, lanternMesh, poolMesh, stopMesh, glassMesh, posterMesh, bollMesh, binMesh]) splitInstanced(scene, im, S.tiles.propCell); // frustum culling per cell (settings.tiles.propCell: wider cells = fewer draw calls)
 
   const pos3 = l => l.map(m => [m.elements[12], m.elements[13], m.elements[14]]);
   window.__propsDbg = { lamps: pos3(lamps), rain: pos3(items.filter(i => i.kind === 'broad').map(i => i.m)), palm: pos3(items.filter(i => i.kind === 'palm').map(i => i.m)), slim: pos3(items.filter(i => i.kind === 'slim').map(i => i.m)), planter: pos3(items.filter(i => i.kind === 'planter').map(i => i.m)), stops: pos3(stops), bollards: pos3(bollards), bins: pos3(bins) };   // check scripts aim cameras with these

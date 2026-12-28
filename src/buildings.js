@@ -1,37 +1,29 @@
-// Buildings (card photo): shop-row podium (5.5 m) + photo facade above, UVs in real metres, one merged mesh per
-// photo material. Heights, setbacks and roof features come from the m03 data (D.B[i].h). Roofs are plain.
-// Tall = office/condo photos, middle = mid, low = old (chosen by height + seeded id). Signs: signs.js.
+// Buildings (cards bs1, bs2): every building is described once here (footprint, height, street kit, sign sites); its faces are then built by rule from
+// eight Manila types (facades.js) a tile at a time as the camera comes near (tiles.js); far away the tall ones are one merged skyline mesh (skyline.js).
+// Heights, setbacks and roof features come from the m03 data (D.B[i].h). Signs: signs.js.
 import * as T from '../vendor/three.module.min.js';
 import { ground, D } from './world.js';
-import { addFacade, flushFacades, facadeStats } from './facades.js';
+import { addFacade, facadeStats, facadeType, wallSites } from './facades.js';
+import { registerTiles, loadAround, initTileStreaming, tiles, loadedTileKeys, onTileChange, tileDebug } from './tiles.js';
 import { registerLight, onTick } from './daycycle.js';
 import { Bucket, mergeGeometries, mulberry32 } from './geom.js';
 import { addSigns } from './signs.js';
 import { planKit, buildKit, inSlice } from './streetkit.js';
 import { addRoofDetail, flushRoofDetail } from './detail.js';
+import { addFarSkyline } from './skyline.js';
 
 
 
 
-export function addBuildings(scene) {
-  const roofGeos = [];
+export function addBuildings(scene, spawn) {
   const darkFeatureGeos = [];
   const glowGeos = [[], [], []];   // roof-edge glow lines: cyan, magenta, amber
   const lightPos = [];
-  const signSites = [];
-
-  const roofMat = new T.MeshStandardMaterial({ color: 0x808088, roughness: 0.95, metalness: 0 });
-  onTick(st => roofMat.color.copy(st.facadeColor).multiplyScalar(1.6));
+  const signSites = [], descs = [];
   const darkMat = new T.MeshStandardMaterial({ color: 0x2a2a30, roughness: 0.9, metalness: 0 });
   const GLOW = [0x3ef0ff, 0xff33cc, 0xffb02e].map(c => { const m = new T.MeshStandardMaterial({ color: 0x000000, emissive: c, emissiveIntensity: 0 }); registerLight(m, 2.4); return m; });
 
-  function roofCap(poly, y) {
-    const sh = new T.Shape();
-    poly.forEach((q, i) => i ? sh.lineTo(q[0], q[1]) : sh.moveTo(q[0], q[1]));
-    const g = new T.ShapeGeometry(sh); g.rotateX(-Math.PI / 2); g.translate(0, y, 0);
-    roofGeos.push(g);
-  }
-
+  // ---- 1. describe every building once (cheap): footprint, height, street kit, sign sites. Nothing is built yet. ----
   D.B.forEach((b, i) => {
     let poly = b.p.map(q => [q[0], q[1]]);
     // CCW so the outward normal formula holds
@@ -40,20 +32,16 @@ export function addBuildings(scene) {
     if (poly.length > 1 && poly[0][0] === poly[poly.length - 1][0] && poly[0][1] === poly[poly.length - 1][1]) poly.pop();
     const cx = poly.reduce((a, q) => a + q[0], 0) / poly.length, cy = poly.reduce((a, q) => a + q[1], 0) / poly.length;
     const gy = ground(cx, cy) - 0.4;                 // sink the base a little: slopes never show a gap
-    const rng = mulberry32(Math.imul(b.id || i + 1, 2654435761));
-    const kit = planKit(b.id || i + 1, poly, b.h);   // street-level kit facades inside the slice (streetkit.js)
-    const h = kit ? kit.h : b.h;
-    // faces are built by rule from four building types (facades.js, data/building-styles.js): shop row, concrete walk-up, glass tower, condo block
-    const F = addFacade({ id: b.id || i + 1, poly, gy, h, kit, tag: b.t, cx, cy });
-    const sites = F.sites, pod = F.pod;
-    let topPoly = F.setback ? F.setback.topPoly : poly, topY = F.topY;
-    if (F.setback) roofCap(poly, gy + F.setback.y1);   // ledge the setback stands on
-    roofCap(topPoly, gy + topY);
-    if (inSlice(cx, cy)) addRoofDetail(topPoly, gy + topY + (kit && !kit.tower ? 0.4 : 0), b.id || i + 1);   // cornice, parapet, rooftop clutter (detail.js)
-    signSites.push({ id: b.id || i, h, gy, sites, pod, rng: mulberry32((b.id || i + 7) ^ 0x51A9), poly });
+    const id = b.id || i + 1, rng = mulberry32(Math.imul(id, 2654435761));
+    const kit = planKit(id, poly, b.h);   // street-level kit facades inside the slice (streetkit.js)
+    const h = kit ? kit.h : b.h, slice = inSlice(cx, cy);
+    const d = { id, poly, cx, cy, gy, h, kit, tag: b.t, slice, sites: wallSites(poly, kit), type: facadeType(id, poly, h, b.t) };
+    descs.push(d);
+    signSites.push({ id: b.id || i, h, gy, sites: d.sites, rng: mulberry32((b.id || i + 7) ^ 0x51A9), poly, tile: null, d });
 
     if (h >= 60) {
       // roof feature: mast + red light / plant room / glowing crown; plus glow lines on about a third of towers
+      const topPoly = d.type === 'tower' ? poly.map(q => [cx + (q[0] - cx) * 0.7, cy + (q[1] - cy) * 0.7]) : poly;
       const r2 = mulberry32(b.id || i + 1); r2();
       const choice = Math.floor(r2() * 3);
       const roofY = gy + h;
@@ -77,16 +65,8 @@ export function addBuildings(scene) {
       }
     }
   });
-
-  flushFacades(scene);   // one mesh per map chunk, one shared material (far face) + a near-detail mesh switched on within ~110 m
-  if (roofGeos.length) {   // roofs: no shadows; one mesh per 160 m cell so the camera only draws the roofs around it (they were one city-wide mesh, 27k triangles every frame)
-    const cellsR = new Map();
-    for (const g of roofGeos) { g.computeBoundingBox(); const c = g.boundingBox.getCenter(new T.Vector3()), k = Math.floor(c.x / 160) + ',' + Math.floor(c.z / 160); (cellsR.get(k) || cellsR.set(k, []).get(k)).push(g); }
-    for (const list of cellsR.values()) { const rm = new T.Mesh(mergeGeometries(list), roofMat); rm.userData.noShadow = true; scene.add(rm); }
-  }
   if (darkFeatureGeos.length) scene.add(new T.Mesh(mergeGeometries(darkFeatureGeos), darkMat));
   glowGeos.forEach((list, k) => { if (list.length) scene.add(new T.Mesh(mergeGeometries(list), GLOW[k])); });
-
   if (lightPos.length) {
     const lg = new T.BufferGeometry();
     lg.setAttribute('position', new T.Float32BufferAttribute(lightPos, 3));
@@ -97,7 +77,20 @@ export function addBuildings(scene) {
     registerLight(lm, 1.5);
   }
 
-  buildKit(scene); flushRoofDetail(scene);
-  addSigns(scene, signSites);
-  console.log(`[buildings] ${D.B.length} buildings, facade types ${JSON.stringify(facadeStats.types)}`);
+  // ---- 2. the city in square packs: a tile builds its buildings into one vertex buffer (faces by rule from eight types: facades.js, data/building-styles.js) ----
+  registerTiles(scene, descs, (d, sink) => {
+    const F = addFacade({ id: d.id, poly: d.poly, gy: d.gy, h: d.h, kit: d.kit, tag: d.tag, cx: d.cx, cy: d.cy, sink, slice: d.slice });
+    if (d.slice) addRoofDetail(F.setback ? F.setback.topPoly : d.poly, d.gy + F.topY + (d.kit && !d.kit.tower ? 0.4 : 0), d.id);   // cornice, parapet, rooftop clutter (detail.js)
+  });
+  loadAround(spawn.x, -spawn.y);   // everything near the spawn is there before the first frame; the rest streams in (tiles.js)
+  flushRoofDetail(scene);
+  initTileStreaming();
+  window.__tiles = tileDebug; window.__btypes = () => descs.map(d => ({ id: d.id, type: d.type, x: d.cx, y: d.cy, h: d.h, gy: d.gy, slice: d.slice }));   // check scripts
+
+  buildKit(scene);
+  for (const ss of signSites) ss.tile = ss.d.tile;
+  const signs = addSigns(scene, signSites);
+  addFarSkyline(scene, descs, spawn, d => d.type);   // one merged mesh of the tall buildings: the city never ends in empty sky (skyline.js)
+  signs.attach(loadedTileKeys); onTileChange(() => signs.refresh());
+  console.log(`[buildings] ${D.B.length} buildings in ${tiles.size} tiles, ${loadedTileKeys().size} loaded at start, types ${JSON.stringify(facadeStats.types)}`);
 }

@@ -205,10 +205,29 @@ export const SETTINGS = {
     range: 150, refresh: 0.4, fadeFrom: 25,                 // metres around the camera that get cones/sprites, seconds between re-picks
     coneHeight: 7.0, coneRadius: 3.4, coneOpacity: 0.75, coneWet: 1.1, coneColour: [1.0, 0.76, 0.42],   // street lamp cones (night, + wet share)
     head: { length: 14, radius: 2.8, opacity: 0.16, drop: 0.03, colour: [1.0, 0.93, 0.76], spread: 0.32, height: 0.85 },   // headlight cones of the player's jeepney
-    lampSprite: 2.6, signSprite: 1.5, lampGain: 0.8, signGain: 0.6, headSprite: 1.6, tailSprite: 0.8, tailColour: [1.0, 0.1, 0.06],
+    lampSprite: 2.6, signSprite: 1.5, lampGain: 0.8, signGain: 0.6, headSprite: 1.6, tailSprite: 0.34, tailColour: [1.0, 0.1, 0.06],
     distGrow: 0.0025,                           // sprites grow with distance so far lights still read
     hazeNight: [0.03, 0.012, 0.028], hazeWarm: [0.3, 0.14, 0.04], hazeWet: 0.02,   // added to the fog colour: city glow at night, low-sun haze at sunrise/sunset
     fogNightNear: 0.8,                         // fog starts this share nearer at night (soft glow in the distance)
+    // card m24: haze follows the sky. Hour table [hour, fogTint hex, tintMix 0..1, nearK, farK, groundFog hex, groundFog strength]:
+    // fog colour = the palette's sky-horizon colour pulled toward fogTint (richer, more neon than the grey-brown mix), distances scaled by nearK/farK,
+    // plus a low ground mist (thin shells round the camera, 0..mistH metres high, additive) that picks up neon colour at dusk and night. Wraps at 24.
+    hazeTable: [
+      [0,    0x4a2a9a, 0.60, 1.00, 1.00, 0xc030ff, 0.55],   // night: violet haze, magenta-violet mist
+      [4.5,  0x4a2a9a, 0.60, 1.00, 1.00, 0xc030ff, 0.55],
+      [6,    0xff9ab4, 0.45, 1.00, 1.10, 0xffb0a0, 0.30],   // dawn: rosy peach, pale mist in the street
+      [8,    0xb4d4f0, 0.35, 1.00, 1.25, 0xdfeaf2, 0.00],   // morning: clean blue-white, no mist
+      [16,   0xb4d4f0, 0.35, 1.00, 1.25, 0xdfeaf2, 0.00],
+      [18,   0xff5a9a, 0.45, 1.10, 1.10, 0xff6a50, 0.40],   // sunset: hot pink-orange
+      [19.5, 0xd0307a, 0.55, 1.10, 1.05, 0xff2a9a, 0.55],   // dusk: magenta
+      [21,   0x4a2a9a, 0.60, 1.00, 1.00, 0xc030ff, 0.55],
+      [24,   0x4a2a9a, 0.60, 1.00, 1.00, 0xc030ff, 0.55],
+    ],
+    mistH: 7.0, mistR: [60, 130],       // mist height (m), shell radii (m)
+    hazeWarmK: 0.45,                            // share of the old orange sunset haze kept (it made the mid-ground muddy)
+    // lamp light shafts (cheap upright billboards under street lamps, dusk + night)
+    shaftMax: 36, shaftH: 7.5, shaftW: 2.1, shaftGain: 1.3, shaftColour: [1.0, 0.72, 0.38],
+    // m24 tail lamp: glow sprite was a blob wider than the jeepney; now about lamp size x3
   },
   grade: {
     // one look per palette; blended by the clock with the same key hours as daycycle.js. exposure/sat/contrast, shadow tint (added in the darks),

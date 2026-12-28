@@ -70,7 +70,7 @@ function loop(now) {
   updateWeather(dt, camera, time.fogColor, time.lights); updateDayCycle(dt); qualityTick(now, weather.wet);
   ROAD.u.uWet.value = weather.wet; ROAD.u.uTime.value += dt; ROAD.u.uSky.value.copy(time.fogColor).add(cityGlow.setRGB(0.3, 0.14, 0.22).multiplyScalar(time.lights));
   updateReflect(camera, weather.wet, time.lights, ROAD.u, ROAD.u.uTime.value, ground(st.x, st.y));
-  tickHaze(scene.fog, time, weather.wet); updateAir(dt, now, time.lights, weather.wet);
+  tickHaze(scene.fog, time, weather.wet); updateAir(dt, now, time.lights, weather.wet, null, ground(camera.position.x, -camera.position.z));
   updateShadows(car.position.x, car.position.y, car.position.z, time.lightDir, time.shadowK);
   renderFrame(time.hour, weather.wet, time.lights);
   requestAnimationFrame(loop);

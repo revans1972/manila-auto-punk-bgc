@@ -389,7 +389,7 @@ function kitMaterial(tex) {
         roughnessFactor = clamp( roughnessFactor + kWall * ( pl2.a - 0.5 ) * 0.25 - kShut * 0.3 + kAwn * 0.1 - kWin * 0.6, 0.12, 1.0 );`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
         metalnessFactor = mix( metalnessFactor, 0.5, kWin );   // window glass picks up sky / room reflections from the environment map`)
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vEmit.rgb * uKit.x + kitTex.rgb * neonW( vEmit.w ) * uKit.y + phGlow( phE ) * uKit.x * uKit.x * uPh.y;');
+      .replace('#include <emissivemap_fragment>', 'vec3 emK = vEmit.rgb * uKit.x + kitTex.rgb * neonW( vEmit.w ) * uKit.y + phGlow( phE ) * uKit.x * uKit.x * uPh.y; float emM = max( emK.r, max( emK.g, emK.b ) ); emK *= min( 1.0, 1.15 / ( 0.35 + emM ) ) * mix( vec3( 1.0 ), vec3( 1.0, 0.9, 0.76 ), smoothstep( 0.7, 1.6, emM ) ); totalEmissiveRadiance += emK;   /* m24: lit shop glass rolls off at about 1.15 and warms toward amber, so the interior photo still reads instead of a flat white panel */');
   };
   onTick(st => {
     const lum = st.facadeColor.r * 0.3 + st.facadeColor.g * 0.5 + st.facadeColor.b * 0.2;

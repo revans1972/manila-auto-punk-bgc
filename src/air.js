@@ -78,8 +78,58 @@ export function initAir(scene, camera, car) {
   });
   cones = new T.InstancedMesh(cg, cm, CONE_MAX); cones.frustumCulled = false; cones.renderOrder = 8; cones.userData.noReflect = true; cones.count = 0;
   cones.instanceMatrix.setUsage(T.DynamicDrawUsage); scene.add(cones);
+  // ---- m24 lamp shafts: upright billboards hanging under the lamp head, wide at the ground end, soft at the sides ----
+  const qg = new T.PlaneGeometry(1, 1), sh = new T.InstancedBufferGeometry(); sh.index = qg.index;
+  sh.setAttribute('position', qg.attributes.position); sh.setAttribute('uv', qg.attributes.uv);
+  shaftAttr = new T.InstancedBufferAttribute(new Float32Array(A.shaftMax * 4), 4).setUsage(T.DynamicDrawUsage);   // lamp xyz + strength
+  sh.setAttribute('aPos', shaftAttr); sh.instanceCount = 0;
+  shaftUni = { uCol: { value: new T.Color() }, uH: { value: A.shaftH }, uW: { value: A.shaftW } };
+  shafts = new T.Mesh(sh, new T.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false, side: T.DoubleSide, uniforms: shaftUni,
+    vertexShader: `
+      attribute vec4 aPos; uniform float uH, uW; varying vec2 vUv; varying float vK;
+      void main() {
+        vec3 toCam = cameraPosition - aPos.xyz; vec3 r = normalize( vec3( toCam.z, 0.0, -toCam.x ) + vec3( 1e-4, 0.0, 0.0 ) );   // horizontal, faces the camera
+        float t = 1.0 - uv.y;                                        // 0 at the lamp, 1 at the ground
+        float w = uW * ( 0.12 + 0.88 * t );
+        vec3 p = aPos.xyz + r * ( uv.x - 0.5 ) * 2.0 * w - vec3( 0.0, t * uH, 0.0 );
+        vUv = uv; vK = aPos.w * ( 1.0 - smoothstep( 40.0, 110.0, length( toCam ) ) );
+        gl_Position = projectionMatrix * viewMatrix * vec4( p, 1.0 );
+      }`,
+    fragmentShader: `
+      uniform vec3 uCol; varying vec2 vUv; varying float vK;
+      void main() {
+        float x = abs( vUv.x - 0.5 ) * 2.0, t = 1.0 - vUv.y;
+        float side = pow( max( 0.0, 1.0 - x * x ), 1.6 );
+        float along = smoothstep( 0.0, 0.08, t ) * pow( max( 0.0, 1.0 - t ), 1.3 );   // bright under the lamp, gone before the ground
+        float streak = 0.8 + 0.2 * sin( x * 22.0 + t * 3.0 );                         // faint banding so it reads as light through dust, not a flat triangle
+        gl_FragColor = vec4( uCol * side * along * streak * vK, 1.0 );
+      }`,
+  }));
+  shafts.frustumCulled = false; shafts.renderOrder = 8; shafts.userData.noReflect = true; shafts.visible = false; scene.add(shafts);
+
+  // ---- m24 ground mist: open tubes round the camera, thick at the ground, gone by mistH; additive so it lifts the darks with neon colour ----
+  mistUni = { uCol: { value: new T.Color() }, uK: { value: 0 }, uH: { value: A.mistH }, uT: { value: 0 } };
+  const mat = new T.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false, side: T.BackSide, uniforms: mistUni,
+    vertexShader: `varying vec3 vP; varying float vY; void main() { vP = position; vY = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }`,
+    fragmentShader: `
+      uniform vec3 uCol; uniform float uK, uH, uT; varying vec3 vP; varying float vY;
+      void main() {
+        float h = clamp( vY / uH, 0.0, 1.0 );
+        float a = pow( 1.0 - h, 2.2 ) * smoothstep( 0.0, 0.03, vY + 0.4 );
+        float ang = atan( vP.z, vP.x );
+        float n = 0.78 + 0.22 * sin( ang * 5.0 + uT * 0.07 ) * sin( ang * 11.0 - uT * 0.05 );   // slow patchiness
+        gl_FragColor = vec4( uCol * a * n * uK, 1.0 );
+      }`,
+  });
+  mist = new T.Group(); mist.userData.noReflect = true;
+  for (const r of A.mistR) { const g = new T.CylinderGeometry(r, r, A.mistH, 40, 1, true); g.translate(0, A.mistH / 2, 0); const m = new T.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 7; mist.add(m); }
+  mist.visible = false; scene.add(mist);
   sprites.visible = cones.visible = false;
 }
+let shafts = null, shaftAttr = null, shaftUni = null, mist = null, mistUni = null, mistK = 0;
+const mistC = new T.Color(), mistA = new T.Color(), mistB = new T.Color();
 
 const M = new T.Matrix4(), Pq = new T.Quaternion(), Ps = new T.Vector3(), Pp = new T.Vector3(), up = new T.Vector3(0, 1, 0), tmp = new T.Vector3(), local = new T.Matrix4(), qa = new T.Quaternion();
 const rot90 = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), Math.PI / 2);   // cone +y axis -> +z (model front is -z, so the beam points to -z)
@@ -87,10 +137,13 @@ const rot90 = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), Math.P
 function setSprite(i, x, y, z, size, r, g, b) { const a = spriteAttr.array, c = spriteCol.array, o = i * 4; a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = size; c[o] = r; c[o + 1] = g; c[o + 2] = b; c[o + 3] = 1; }
 
 /** Every frame: after updateDayCycle. lights = lightsOn(), wet 0..1. */
-export function updateAir(dt, now, lights, wet, fogColor) {
+export function updateAir(dt, now, lights, wet, fogColor, groundY) {
   const cfg = Q.cfg, nSpr = cfg.sprites || 0, nCone = cfg.cones || 0;
   const on = lights > 0.02;
   uni.uLights.value = lights; uni.uWet.value = wet;
+  // m24 mist: follows the camera on the ground; colour and strength from the hour table (tickHaze)
+  mist.visible = mistK > 0.01; if (mist.visible) { mist.position.set(camRef.position.x, (groundY ?? 0) - 0.4, camRef.position.z); mistUni.uK.value = mistK * (1 + 0.5 * wet); mistUni.uCol.value.copy(mistC); mistUni.uT.value = now * 0.001; }
+  shafts.visible = false;
   sprites.visible = on && nSpr > 0; cones.visible = on && (nCone > 0 || cfg.headCones);
   if (!on) return;
   const cam = camRef.position;
@@ -139,6 +192,11 @@ export function updateAir(dt, now, lights, wet, fogColor) {
     Pp.set(x, y - H0 / 2, z); Ps.set(R0, H0, R0); Pq.identity(); local.compose(Pp, Pq, Ps);
     cones.setMatrixAt(nC, local); coneTint.setXYZW(nC, col[0], col[1], col[2], lights); nC++;
   }
+  // m24 shafts under the nearest lamps
+  { let ns = 0; const a = shaftAttr.array, gk = A.shaftGain * lights * (1 + 0.5 * wet);
+    for (let j = 0; j < nl.length && ns < A.shaftMax; j++, ns++) { const i = nl[j][1], o = ns * 4; a[o] = lamps[i]; a[o + 1] = lamps[i + 1]; a[o + 2] = lamps[i + 2]; a[o + 3] = gk; }
+    shaftAttr.needsUpdate = true; shafts.geometry.instanceCount = (nCone > 0 && !dbg.hideCones) ? ns : 0; shafts.visible = ns > 0 && nCone > 0;
+    shaftUni.uCol.value.setRGB(...A.shaftColour); }
   // glow sprites: lamps first, then signs, until the quality budget is used
   for (let j = 0; j < nl.length && nS < DYN_SPR + nSpr && nS < SPR_MAX; j++) {
     const i = nl[j][1]; setSprite(nS++, lamps[i], lamps[i + 1], lamps[i + 2], A.lampSprite, 1.0 * lg, 0.78 * lg, 0.42 * lg);
@@ -153,12 +211,16 @@ export function updateAir(dt, now, lights, wet, fogColor) {
 }
 const picked = { lamps: null, signs: null };
 
-const warmC = new T.Color(), nightC = new T.Color();
-/** Haze: add the city glow (night) and the warm low-sun haze (sunrise/sunset) to the fog colour; call right after updateDayCycle. */
+const warmC = new T.Color(), nightC = new T.Color(), tintC = new T.Color(), HT = A.hazeTable;
+/** Haze: fog colour follows the sky horizon, pulled toward the hour's neon-ish tint; plus the (smaller) warm low-sun haze and night city glow. Sets the mist colour/strength. Call right after updateDayCycle. */
 export function tickHaze(fog, time, wet) {
+  const h = time.hour; let i = 0; while (i < HT.length - 2 && h >= HT[i + 1][0]) i++;
+  const a = HT[i], b = HT[i + 1], k = Math.min(1, Math.max(0, (h - a[0]) / (b[0] - a[0]))), s = k * k * (3 - 2 * k), L = (x, y) => x + (y - x) * s;
   const low = Math.max(0, 1 - Math.abs(time.sunDir.y) / 0.42);          // 1 with the sun on the horizon, 0 high or well below
-  warmC.setRGB(...A.hazeWarm).multiplyScalar(low * (1 - 0.5 * wet) * (time.sunDir.y > -0.1 ? 1 : 0.5));
+  warmC.setRGB(...A.hazeWarm).multiplyScalar(A.hazeWarmK * low * (1 - 0.5 * wet) * (time.sunDir.y > -0.1 ? 1 : 0.5));
   nightC.setRGB(...A.hazeNight).multiplyScalar(time.lights * (1 + A.hazeWet * 10 * wet));
-  fog.color.add(warmC).add(nightC);
-  fog.near *= 1 - (1 - A.fogNightNear) * time.lights;
+  tintC.set(a[1]).lerp(mistB.set(b[1]), s);
+  fog.color.lerp(tintC, L(a[2], b[2]) * (1 - 0.6 * wet)).add(warmC).add(nightC);
+  fog.near *= L(a[3], b[3]) * (1 - (1 - A.fogNightNear) * time.lights); fog.far *= L(a[4], b[4]);
+  mistC.set(a[5]).lerp(mistB.set(b[5]), s); mistK = L(a[6], b[6]) * 0.9;
 }

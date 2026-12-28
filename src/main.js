@@ -2,7 +2,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { buildWorld, findSpawn, ground } from './world.js';
 import { st, createCar, step } from './car.js';
-import { createTraffic, updateTraffic } from './traffic.js';
+import { createTraffic, updateTraffic, trafficDbg } from './traffic.js';
 import { keys, initControls } from './controls.js';
 import { camera, initCamera, updateCamera } from './camera.js';
 import { initVehicleLook, preloadVehicles } from './vehicles.js';
@@ -47,7 +47,7 @@ if (signCam) { window.__game.signPos = signCam.pos; window.__game.signTarget = s
 Object.defineProperty(window.__game, 'wet', { get: () => weather.wet, set: v => { weather.wet = Math.max(0, Math.min(1, +v || 0)); weather.pinned = true; }, enumerable: true });
 Object.defineProperty(window.__game, 'quality', { get: () => Q.level, set: v => { Q.pinned = true; setQuality(v); }, enumerable: true });
 window.__game.renderOnce = () => { renderFrame(time.hour, weather.wet, time.lights); const gl = renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, PX); }; // check scripts: time one frame
-window.__game.qualityInfo = Q; window.__game.post = postDbg.dbg; window.__game.air = airDbg.dbg;
+window.__game.traffic = trafficDbg; window.__game.qualityInfo = Q; window.__game.post = postDbg.dbg; window.__game.air = airDbg.dbg;
 Object.defineProperty(window.__game, 'time', { get: () => time.hour, enumerable: true }); // 0-24 h
 
 const PX = new Uint8Array(4);

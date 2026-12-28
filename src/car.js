@@ -27,6 +27,15 @@ export function createCar(scene, spawn) {
   car.position.set(st.x, ground(st.x, st.y), -st.y); car.rotation.y = yaw();
 }
 
+/** Another vehicle touched the player. (nx,ny) = unit vector from that vehicle to the player, closing = closing speed (m/s), pen = overlap (m). */
+export function hitByVehicle(nx, ny, closing, pen) {
+  const x2 = st.x + nx * pen * 0.6, y2 = st.y + ny * pen * 0.6; if (!blocked(x2, y2)) { st.x = x2; st.y = y2; }
+  if (closing < 0.5) return;
+  if (closing > D.hitMin && st.hitCd <= 0) { st.damage = Math.min(100, st.damage + closing * D.damagePerMs); st.crashes++; st.hitCd = D.hitCooldown; st.shake = Math.min(D.shakeMax, 0.25 + closing / 30); if (st.boostT > 0) { st.boostT = 0; st.boostCd = D.boostRecharge; } }
+  const along = Math.cos(st.a) * nx + Math.sin(st.a) * ny;       // + = pushed the way I face
+  st.v = st.v * 0.4 + along * Math.max(D.bounceMin, closing * D.bounce);
+}
+
 const SLOW = new URLSearchParams(location.search).has('slow');
 
 // ---- boost tail streaks: additive light ribbons behind the tail lights, long and bright while boosting ----

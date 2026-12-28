@@ -143,4 +143,17 @@ export const SETTINGS = {
     shakeMax: 0.9, shakeDecay: 2.6, shakeMetres: 0.55, // camera shake: strength 0-1, decay per second, offset at strength 1
     cam: { dist: 11.5, high: 4.6, look: 1.7, follow: 7, pullBack: 0.07, fovBase: 58, fovPerMs: 0.45, fovMax: 20, fovBoost: 9, lean: 0.045 },
   },
+  // ---- traffic (card m08): moving vehicles on the OSM road graph; everything tunable here ----
+  traffic: {
+    mix: { jeepney: 6, tricycle: 3, taxi: 3, van: 3, bus: 3 },   // 18 moving vehicles (12-20 asked for)
+    speed: { jeepney: [8, 11.5], tricycle: [6, 8.5], taxi: [9, 13], van: [8, 12], bus: [7, 9.5] }, // cruise m/s per kind (min, max)
+    accel: 3.2, brake: 7,           // m/s2
+    gap: 3.2, look: 24,             // stop this far behind the vehicle ahead (m); look this far ahead (m)
+    laneFrac: 0.25, laneMax: 3.3,   // keep right: centre of the right half = width x laneFrac, at most laneMax (m)
+    nearDist: 40,                   // full Blender model inside this distance to the camera, simple model beyond
+    spawnMin: 85, spawnMax: 150,   // respawn out of sight: this far from the player (m) and outside the camera view
+    despawn: 175, minEdge: 9,       // recycle a vehicle beyond this distance (m); ignore road pieces shorter than this
+    hitCool: 0.5, bump: 0.6,        // seconds between hits on one vehicle; knock-back speed per m/s of impact
+    waitGhost: 6,                   // after waiting this long (s) a vehicle ignores whatever blocks it (breaks gridlock)
+  },
 };

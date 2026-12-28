@@ -1,5 +1,6 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="build" content="20261228-194143"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<!doctype html><html><head><meta charset="utf-8"><meta name="build" content="20261228-195116"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Manila Auto Punk - BGC</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#07040f"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Manila Punk"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
 html,body{margin:0;height:100%;background:#07040f;overflow:hidden;font-family:sans-serif;color:#9ff}
 canvas{display:block;touch-action:none}
@@ -62,7 +63,7 @@ window.__swapControls=function(){var on=document.body.classList.toggle('swapped'
 <div id="speed">0 km/h</div>
 <div id="clock">--:--</div>
 <script>(function(){var d=document,h=d.getElementById('hud'),t=d.getElementById('turnhint');
-function fit(){var w=innerWidth,H=innerHeight,sh=Math.min(w,H),land=w>H*1.1;d.documentElement.style.setProperty('--u',Math.max(44,Math.round(sh*.12))+'px');d.body.classList.toggle('land',land);d.body.classList.toggle('port',!land)}
+function fit(){var w=innerWidth,H=innerHeight,sh=Math.min(w,H),land=w>H*1.1;d.body.classList.toggle('land',land);d.body.classList.toggle('port',!land)}
 fit();addEventListener('resize',fit);addEventListener('orientationchange',function(){setTimeout(fit,150);setTimeout(fit,500)});
 if(d.body.classList.contains('port')){t.classList.add('on');setTimeout(function(){t.classList.add('gone')},3000);setTimeout(function(){t.classList.remove('on')},3700)}
 setTimeout(function(){h.classList.add('gone')},4000)})()</script>

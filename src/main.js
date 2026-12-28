@@ -44,7 +44,7 @@ buildStreaks(scene); // fake wet-road light streaks (medium/low), after every li
 initControls(); initMap(); // big map + mini-map + route (map.js)
 initCamera();
 initShadows(renderer, time.sunLight, scene); markShadows(scene);
-initAir(scene, camera, car); initPost(renderer, scene, camera); initRace(scene); initGarage(); initAudio(); // race gate, rings and trail are added after the shadow pass is set up (no shadow casting) // light in the air, then bloom + grading (quality-gated)
+initAir(scene, camera, car); initPost(renderer, scene, camera); initRace(scene); initGarage(); initAudio(); await import('./hud.js'); // race gate, rings and trail are added after the shadow pass is set up (no shadow casting) // light in the air, then bloom + grading (quality-gated)
 
 const fit = () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
 addEventListener('resize', fit); addEventListener('orientationchange', () => { setTimeout(fit, 150); setTimeout(fit, 500); }); // rotate live, no reload

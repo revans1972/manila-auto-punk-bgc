@@ -7,6 +7,8 @@ import * as day from './palette/day.js';
 import * as sunrise from './palette/sunrise.js';
 import * as sunset from './palette/sunset.js';
 import * as dusk from './palette/dusk.js';
+import { weather } from './weather.js';
+import { SETTINGS } from './settings.js';
 
 // keyframes: [hour, palette]. Blended linearly between neighbours (smoothstepped), wraps at 24.
 const KEYS = [[0, night], [4.5, night], [6, sunrise], [8, day], [16, day], [18, sunset], [19.5, dusk], [21, night], [24, night]];
@@ -79,6 +81,15 @@ export function updateDayCycle(dt) {
   state.lights = cur.lights;
   state.facadeColor.copy(cur.facadeColor); state.worldShade.copy(cur.worldShade); state.fogColor.copy(cur.fogColor);
 
+  // rain: duller light, shorter view, greyer haze (card wet)
+  const wt = weather.wet, WS = SETTINGS.weather;
+  if (wt > 0) {
+    const lum = cur.fogColor.r * 0.3 + cur.fogColor.g * 0.5 + cur.fogColor.b * 0.2;
+    cur.fogColor.lerp(cb.setRGB(lum, lum * 1.03, lum * 1.08), WS.greyFog * wt);
+    cur.fogNear *= 1 - WS.fogCut * wt; cur.fogFar *= 1 - WS.fogCut * wt; cur.lightInt *= 1 - WS.lightCut * wt;
+    for (const f of ['skyTop', 'skyMid', 'horizonGlow']) { const c = cur[f], l = c.r * 0.3 + c.g * 0.5 + c.b * 0.2; c.lerp(cb.setRGB(l * 0.9, l * 0.95, l * 1.02), 0.7 * wt); }
+    state.fogColor.copy(cur.fogColor);
+  }
   fog.color.copy(cur.fogColor); fog.near = cur.fogNear; fog.far = cur.fogFar;
   hemi.color.copy(cur.hemiSky); hemi.groundColor.copy(cur.hemiGround); hemi.intensity = cur.hemiInt;
   // directional light: blend its direction from moon to sun as the sun climbs past the horizon; never below 0.2 up

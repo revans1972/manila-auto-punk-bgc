@@ -4,6 +4,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { ground, D, roadWidth, roadDist, findSpawn } from './world.js';
 import { registerLight, registerTint, onTick } from './daycycle.js';
+import { addGlow } from './reflect.js';
 import { mulberry32, mergeGeometries } from './geom.js';
 import { SETTINGS } from './settings.js';
 
@@ -158,7 +159,7 @@ export function addStreetProps(scene) {
   const poolTex = lightPoolTex();
   const poolMat = new T.MeshBasicMaterial({ map: poolTex, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, color: S.colours.pool, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   onTick(st => { poolMat.opacity = S.street.poolOpacity * st.lights; });
-  const poolMesh = new T.InstancedMesh(poolGeoBase, poolMat, S.limits.pools);
+  const poolMesh = new T.InstancedMesh(poolGeoBase, poolMat, S.limits.pools); poolMesh.userData.noReflect = true;
 
   const treeMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 });
   registerTint(treeMat, 0xffffff);
@@ -451,6 +452,7 @@ export function addStreetProps(scene) {
     p.add(fwd.multiplyScalar(1.05));
     m.compose(p, q, s);
     lanternMesh.setMatrixAt(i, m);
+    addGlow(p.x, p.y - (S.street.lampHeight - 0.1), p.z, S.street.lampHeight - 0.1, 1.7, [1.0, 0.78, 0.4], 1.0); // wet-road streak
   }
   lanternMesh.instanceMatrix.needsUpdate = true;
 

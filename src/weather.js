@@ -1,0 +1,79 @@
+// Weather (card wet): wet 0..1 (window.__game.wet).  ?wet=0..1 pins it; otherwise showers come and go.
+// Falling rain is ONE drawn object (instanced-style ribbons) wrapped around the camera, drawn only while wet > 0.
+import * as T from '../vendor/three.module.min.js';
+import { SETTINGS } from './settings.js';
+import { Q, onQuality } from './quality.js';
+
+const qs = new URLSearchParams(location.search);
+export const weather = { wet: 0, pinned: false, phase: 'dry', t: 0, next: 60 + Math.random() * 60 };
+if (qs.has('wet') && isFinite(parseFloat(qs.get('wet')))) { weather.wet = Math.max(0, Math.min(1, parseFloat(qs.get('wet')))); weather.pinned = true; }
+const W = SETTINGS.weather;
+let rain = null, uni = null;
+
+function rainGeometry(n) {
+  const pos = new Float32Array(n * 4 * 3), cor = new Float32Array(n * 4 * 2), idx = new Uint32Array(n * 6);
+  let s = 99; const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+  for (let i = 0; i < n; i++) {
+    const x = rnd(), y = rnd(), z = rnd();
+    for (let k = 0; k < 4; k++) { pos.set([x, y, z], (i * 4 + k) * 3); cor.set([k >> 1, (k & 1) ? 1 : -1], (i * 4 + k) * 2); }
+    idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2], i * 6);
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('aCorner', new T.BufferAttribute(cor, 2)); g.setIndex(new T.BufferAttribute(idx, 1));
+  return g;
+}
+
+export function initWeather(scene, renderer) {
+  uni = {
+    uTime: { value: 0 }, uAlpha: { value: 0 }, uColor: { value: new T.Color(0xaabbcc) }, uView: { value: new T.Vector2(1, 1) },
+    uBox: { value: new T.Vector3(...W.rainBox) }, uSpeed: { value: W.rainSpeed }, uSlant: { value: W.rainSlant }, uLen: { value: W.rainLength }, uWidth: { value: W.rainWidth },
+  };
+  const mat = new T.ShaderMaterial({
+    uniforms: uni, transparent: true, depthWrite: false, fog: false,
+    vertexShader: `
+      uniform float uTime, uSpeed, uSlant, uLen, uWidth, uAlpha; uniform vec3 uBox; uniform vec2 uView;
+      attribute vec2 aCorner; varying float vA;
+      void main() {
+        vec3 s = position, c = cameraPosition;
+        float spd = uSpeed * (0.85 + 0.3 * fract(s.x * 7.31));
+        vec3 dir = normalize(vec3(uSlant, -spd, 0.0));
+        vec3 q = s * uBox + dir * spd * uTime;
+        vec3 wp = c + mod(q - c + 0.5 * uBox, uBox) - 0.5 * uBox;
+        vec3 tail = wp - dir * uLen * (0.7 + 0.6 * fract(s.z * 9.1));
+        vec4 ch = projectionMatrix * viewMatrix * vec4(wp, 1.0), ct = projectionMatrix * viewMatrix * vec4(tail, 1.0);
+        vec4 cp = mix(ch, ct, aCorner.x);
+        vec2 sd = (ch.xy / ch.w - ct.xy / ct.w) * uView; float l = length(sd);
+        sd = l > 1e-4 ? sd / l : vec2(0.0, 1.0);
+        vec2 perp = vec2(-sd.y, sd.x) / uView * uWidth * aCorner.y;
+        gl_Position = cp + vec4(perp * cp.w, 0.0, 0.0);
+        float edge = length((wp - c) / (0.5 * uBox));
+        vA = uAlpha * (1.0 - smoothstep(0.55, 1.0, edge)) * (0.35 + 0.65 * fract(s.y * 13.7 + s.x * 3.3)) * (1.0 - 0.5 * aCorner.x);
+      }`,
+    fragmentShader: `uniform vec3 uColor; varying float vA; void main() { gl_FragColor = vec4(uColor, vA); }`,
+  });
+  let cur = -1;
+  onQuality(() => {
+    const n = Q.cfg.rain; if (n === cur) return; cur = n;
+    if (rain) { rain.geometry.dispose(); rain.geometry = rainGeometry(n); return; }
+    rain = new T.Mesh(rainGeometry(n), mat); rain.frustumCulled = false; rain.renderOrder = 20; rain.visible = false; rain.userData.noReflect = true;
+    scene.add(rain);
+  });
+  const sz = new T.Vector2();
+  weather.syncView = () => { renderer.getDrawingBufferSize(sz); uni.uView.value.copy(sz); };
+}
+
+export function updateWeather(dt, camera, fogColor, lights) {
+  if (!weather.pinned) {
+    weather.t += dt;
+    if (weather.phase === 'dry' && weather.t > weather.next) { weather.phase = 'up'; weather.t = 0; }
+    else if (weather.phase === 'up') { weather.wet = Math.min(1, weather.t / W.rampUp); if (weather.t >= W.rampUp) { weather.phase = 'hold'; weather.t = 0; weather.next = W.holdMin + Math.random() * (W.holdMax - W.holdMin); } }
+    else if (weather.phase === 'hold' && weather.t > weather.next) { weather.phase = 'down'; weather.t = 0; }
+    else if (weather.phase === 'down') { weather.wet = Math.max(0, 1 - weather.t / W.rampDown); if (weather.t >= W.rampDown) { weather.phase = 'dry'; weather.t = 0; weather.next = W.dryMin + Math.random() * (W.dryMax - W.dryMin); } }
+  }
+  if (!rain) return;
+  rain.visible = weather.wet > 0.01;
+  if (!rain.visible) return;
+  weather.syncView();
+  uni.uTime.value += dt; uni.uAlpha.value = W.rainAlpha * Math.min(1, weather.wet * 1.4);
+  uni.uColor.value.copy(fogColor).multiplyScalar(1.25).addScalar(0.07 + 0.16 * lights);
+}

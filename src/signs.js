@@ -3,6 +3,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { SIGNS } from '../data/signs.js';
 import { registerLight, onTick } from './daycycle.js';
+import { addGlow } from './reflect.js';
 import { Bucket } from './geom.js';
 import { roadDist, D } from './world.js';
 
@@ -47,7 +48,10 @@ function signMaterial(tex) {
 }
 
 const UP = [0, 1, 0];
+const GLOWCOL = [[0.24, 0.94, 1.0], [1.0, 0.2, 0.8], [1.0, 0.69, 0.18], [0.3, 1.0, 0.48]];
+let glowGy = 0, glowN = 0;
 function face(b, c, n, w, h, r) {
+  if (glowGy !== null && (glowN++ % 2 === 0)) addGlow(c[0], glowGy, c[2], c[1] - glowGy, Math.min(w, 5) * 0.7, GLOWCOL[(glowN >> 1) % 4], 0.8); // wet-road streak
   const dx = -n[0], dy = -n[1], dz = -n[2];
   const rgt = [dy * UP[2] - dz * UP[1], dz * UP[0] - dx * UP[2], dx * UP[1] - dy * UP[0]];
   const l = Math.hypot(rgt[0], rgt[1], rgt[2]) || 1; rgt[0] /= l; rgt[1] /= l; rgt[2] /= l;
@@ -84,7 +88,7 @@ export function addSigns(scene, sites) {
   let heroEdge = null; // edge that got the 3-board hero row
 
   for (const s of sites) {
-    const rng = s.rng;
+    const rng = s.rng; glowGy = s.gy;
     let cand = s.sites.filter(e => e.L >= 5 && roadDist((e.ax + e.bx) / 2 + e.nx * 7, (e.ay + e.by) / 2 - e.nz * 7) < 14);
     if (!cand.length) continue;
     cand = cand.map(e => {
@@ -95,6 +99,11 @@ export function addSigns(scene, sites) {
     }).sort((a, b) => b.score - a.score).map(o => o.e);
 
     let siteCount = 0;
+    // lit facades smear down the wet road too: one broad, dim streak per road-facing wall
+    for (let k = 0; k < Math.min(2, cand.length); k++) {
+      const e = cand[k], c = GLOWCOL[Math.floor(rng() * 4)], warm = rng() < 0.55 ? [1.0, 0.72, 0.4] : c;
+      addGlow((e.ax + e.bx) / 2 + e.nx * 0.3, s.gy, -(e.ay + e.by) / 2 + e.nz * 0.3, Math.min(s.h * 0.65, 22), Math.min(e.L, 14) * 0.45, warm, 0.5);
+    }
     const placedEdges = [];
     for (let idx = 0; idx < Math.min(3, cand.length); idx++) {
       const e = cand[idx];

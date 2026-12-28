@@ -3,6 +3,7 @@ import * as T from '../vendor/three.module.min.js';
 import { makeJeepney, JEEPNEYS, addHeadlightPool } from './vehicles.js';
 import { ground, hitsBuilding } from './world.js';
 import { surfaceAt } from './ground.js';
+import { trackVehicle } from './reflect.js';
 
 // st: x,y metres from centre (y north), a heading radians, v speed m/s
 export const st = { x: 0, y: 0, a: 0, v: 0 };
@@ -20,7 +21,7 @@ function blocked(x, y) {
 
 export function createCar(scene, spawn) {
   Object.assign(st, spawn, { v: 0 });
-  const body = makeJeepney(JEEPNEYS[0]); car.add(body); addHeadlightPool(car); SIZE.length = body.userData.length; SIZE.width = body.userData.width; scene.add(car);
+  const body = makeJeepney(JEEPNEYS[0]); car.add(body); addHeadlightPool(car); SIZE.length = body.userData.length; SIZE.width = body.userData.width; scene.add(car); car.userData.length = body.userData.length; trackVehicle(car, true);
   car.position.set(st.x, ground(st.x, st.y), -st.y); car.rotation.y = yaw();
 }
 

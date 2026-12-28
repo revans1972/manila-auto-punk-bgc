@@ -6,6 +6,12 @@
 import * as T from '../vendor/three.module.min.js';
 import { registerTint, registerLight } from './daycycle.js';
 import { ground, D, roadWidth, laneCount } from './world.js';
+import { detailTexture, normalTexture, patchTexture } from './asphalt.js';
+import { SETTINGS } from './settings.js';
+
+// Handles other modules need (reflect.js, main.js): raster window, textures, shader uniforms, objects hidden in the mirror pass.
+export const ROAD = { X0: -400, X1: 800, Y0: -1100, Y1: 200, classTex: null, patchTex: null, meshes: [],
+  u: { uWet: { value: 0 }, uTime: { value: 0 }, tReflect: { value: null }, uReflMat: { value: new T.Matrix4() }, uPlaneY: { value: 0 }, uRefl: { value: 0 }, uSky: { value: new T.Color(0x888888) } } };
 
 const RES = 0.5, PX = 1 / RES;
 const X0 = -400, X1 = 800, Y0 = -1100, Y1 = 200;          // raster window, metres from centre (y north)
@@ -165,50 +171,6 @@ function offsetLine(pts, off) {
   return res;
 }
 
-// ---------- detail textures (tiled, made in code; stored as value/2 so 128 = neutral x1.0) ----------
-function rngOf(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-function valueNoise(n, size, rnd) { // periodic bilinear value noise on size x size
-  const g = new Float32Array(n * n); for (let i = 0; i < g.length; i++) g[i] = rnd();
-  const out = new Float32Array(size * size), s = n / size;
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    const fx = x * s, fy = y * s, ix = Math.floor(fx), iy = Math.floor(fy), u = fx - ix, v = fy - iy;
-    const a = g[(iy % n) * n + ix % n], b = g[(iy % n) * n + (ix + 1) % n], c = g[((iy + 1) % n) * n + ix % n], d = g[((iy + 1) % n) * n + (ix + 1) % n];
-    out[y * size + x] = (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
-  }
-  return out;
-}
-function detailTexture() { // 512 px = 3 m: R fine asphalt grain, G paving slabs (4x4 of 0.75 m), B ground grain
-  const S = 512, rnd = rngOf(7), d = new Uint8Array(S * S * 4);
-  const n1 = valueNoise(128, S, rnd), n2 = valueNoise(32, S, rnd), n3 = valueNoise(64, S, rnd);
-  const tone = []; for (let i = 0; i < 16; i++) tone.push(0.93 + rnd() * 0.14);
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-    const o = (y * S + x) * 4, sx = x % 128, sy = y % 128;
-    const asph = 1 + (rnd() - 0.5) * 0.26 + (n1[y * S + x] - 0.5) * 0.3 + (n2[y * S + x] - 0.5) * 0.14;
-    const grout = (sx < 3 || sy < 3) ? 0.62 : (sx < 5 || sy < 5) ? 0.86 : 1;
-    const slab = grout * tone[((y >> 7) << 2) + (x >> 7)] * (1 + (rnd() - 0.5) * 0.06);
-    const gr = 1 + (n3[y * S + x] - 0.5) * 0.5 + (rnd() - 0.5) * 0.2;
-    d[o] = Math.min(255, asph * 128); d[o + 1] = Math.min(255, slab * 128); d[o + 2] = Math.min(255, gr * 128); d[o + 3] = 255;
-  }
-  const t = new T.DataTexture(d, S, S, T.RGBAFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.generateMipmaps = true;
-  t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = 8; t.needsUpdate = true; return t;
-}
-function patchTexture() { // 512 px = 32 m: repaired patches and cracks, grey value 128 = neutral
-  const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'), rnd = rngOf(11);
-  x.fillStyle = 'rgb(128,128,128)'; x.fillRect(0, 0, S, S);
-  for (let i = 0; i < 9; i++) { // patch repairs: a slightly different tone with a darker seam
-    const w = 24 + rnd() * 90, h = 16 + rnd() * 50, px = rnd() * (S - w), py = rnd() * (S - h);
-    x.fillStyle = rnd() < 0.5 ? 'rgb(112,112,112)' : 'rgb(146,146,146)'; x.fillRect(px, py, w, h);
-    x.strokeStyle = 'rgb(106,106,106)'; x.lineWidth = 1.2; x.strokeRect(px, py, w, h);
-  }
-  x.lineCap = 'round';
-  for (let i = 0; i < 22; i++) { // cracks: short random walks
-    let px = rnd() * S, py = rnd() * S, a = rnd() * 6.28; x.strokeStyle = `rgb(${70 + (rnd() * 25 | 0)},70,70)`; x.lineWidth = 1 + rnd(); x.beginPath(); x.moveTo(px, py);
-    const n = 6 + (rnd() * 10 | 0); for (let k = 0; k < n; k++) { a += (rnd() - 0.5) * 1.2; px = Math.max(1, Math.min(S - 2, px + Math.cos(a) * (6 + rnd() * 12))); py = Math.max(1, Math.min(S - 2, py + Math.sin(a) * (6 + rnd() * 12))); x.lineTo(px, py); }
-    x.stroke();
-  }
-  const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.NoColorSpace; t.anisotropy = 4; return t;
-}
-
 // ---------- terrain mesh ----------
 function gridMesh(x0, x1, y0, y1, step, mat, drop) {
   const nx = Math.round((x1 - x0) / step), ny = Math.round((y1 - y0) / step);
@@ -232,22 +194,81 @@ function groundMaterial(tex) {
   const mat = new T.MeshStandardMaterial({ map: tex, color: 0xffffff, roughness: 0.85, metalness: 0 });
   registerTint(mat, 0xffffff);
   mat.emissive.set(0xffffff); mat.emissiveMap = tex; registerLight(mat, 0.42); // street glow: the ground stays readable after dark
-  const det = detailTexture(), patch = patchTexture();
+  const det = detailTexture(), patch = patchTexture(), nrm = normalTexture(), R = SETTINGS.road;
+  ROAD.patchTex = patch; ROAD.classTex = tex;
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.tDetail = { value: det }; sh.uniforms.tPatch = { value: patch };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vWP;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(position, 1.0)).xz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vWP; uniform sampler2D tDetail; uniform sampler2D tPatch;')
+    Object.assign(sh.uniforms, ROAD.u, { tDetail: { value: det }, tPatch: { value: patch }, tNorm: { value: nrm },
+      uRoad: { value: new T.Vector4(R.dryRough, R.trackRough, R.wetRough, R.puddleRough) },
+      uDark: { value: new T.Vector4(R.wetDark, R.puddleDark, R.puddleThresholdDry, R.puddleThresholdWet) },
+      uGlossK: { value: new T.Vector4(R.reflectGain, R.reflectFilm, R.grainSlope, R.pavementWetDark) } });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec2 vWP;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xyz; vWP = vW.xz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vW; varying vec2 vWP;
+      uniform sampler2D tDetail, tPatch, tNorm, tReflect;
+      uniform float uWet, uTime, uPlaneY, uRefl; uniform mat4 uReflMat; uniform vec3 uSky; uniform vec4 uRoad, uDark, uGlossK;
+      float hash21( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
+      float wA, wV, wG, track, puddle;`)
       .replace('#include <map_fragment>', `
         vec4 gs = texture2D( map, vMapUv );
         float cl = gs.a * 255.0;
-        float wA = clamp( 1.0 - abs( cl ) / 85.0, 0.0, 1.0 );
-        float wV = clamp( 1.0 - abs( cl - 170.0 ) / 85.0, 0.0, 1.0 );
-        float wG = clamp( 1.0 - abs( cl - 85.0 ) / 85.0, 0.0, 1.0 ) + clamp( 1.0 - abs( cl - 255.0 ) / 85.0, 0.0, 1.0 );
+        wA = clamp( 1.0 - abs( cl ) / 85.0, 0.0, 1.0 );
+        wV = clamp( 1.0 - abs( cl - 170.0 ) / 85.0, 0.0, 1.0 );
+        wG = clamp( 1.0 - abs( cl - 85.0 ) / 85.0, 0.0, 1.0 ) + clamp( 1.0 - abs( cl - 255.0 ) / 85.0, 0.0, 1.0 );
         vec3 dt = texture2D( tDetail, vWP / 3.0 ).rgb * 2.0;
-        float pt = texture2D( tPatch, vWP / 32.0 ).r * 2.0;
-        float m = wA * dt.r * pt + wV * dt.g + wG * dt.b;
+        vec4 pt4 = texture2D( tPatch, vWP / 32.0 );
+        float pt = pt4.r * 2.0;
+        track = wA > 0.6 ? clamp( ( gs.b * 255.0 - 52.0 ) / 16.0, 0.0, 1.0 ) : 0.0;
+        float thr = mix( uDark.z, uDark.w, uWet );
+        puddle = smoothstep( thr, thr + 0.15, pt4.g + track * 0.2 ) * wA * uWet;
+        float pav = wV * ( 0.86 + 0.14 * dt.g ) * ( 0.88 + 0.12 * smoothstep( 0.3, 0.7, pt4.g ) );
+        float m = wA * dt.r * pt + pav + wG * dt.b;
         diffuseColor.rgb *= gs.rgb * m;
+        diffuseColor.rgb *= 1.0 - uDark.x * uWet * wA - ( uDark.y - uDark.x ) * puddle - uGlossK.w * uWet * wV;
+      `)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        float rDry = mix( uRoad.x, uRoad.y, track ) + ( pt4.b - 0.5 ) * 0.2;
+        float rAsph = mix( rDry, mix( uRoad.z, uRoad.w, puddle / max( wA * uWet, 0.001 ) ) + ( pt4.b - 0.5 ) * 0.1 * ( 1.0 - puddle ), uWet );
+        float rPave = mix( 0.88 - ( dt.g - 1.0 ) * 0.5, 0.5, uWet * 0.8 );
+        roughnessFactor = clamp( wA * rAsph + wV * rPave + wG * 0.95, 0.02, 1.0 );
+      `)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        {
+          vec2 gn = texture2D( tNorm, vWP / 3.0 ).xy * 2.0 - 1.0;
+          vec2 gn2 = texture2D( tNorm, vWP / 0.9 + 0.37 ).xy * 2.0 - 1.0;
+          float flatK = 1.0 - 0.9 * ( puddle / max( wA * uWet, 0.001 ) );
+          vec2 bump = ( gn + gn2 * 0.6 ) * wA * flatK * uGlossK.z;
+          // rain rings on standing water
+          vec2 rc = vWP * 1.7; vec2 cell = floor( rc ), fr = fract( rc ) - 0.5;
+          float hh = hash21( cell ), tt = fract( uTime * 0.9 + hh );
+          vec2 ctr = ( vec2( hash21( cell + 7.1 ), hash21( cell + 13.7 ) ) - 0.5 ) * 0.5;
+          vec2 dd = fr - ctr; float dl = length( dd ), rr = tt * 0.5;
+          float ring = sin( ( dl - rr ) * 50.0 ) * smoothstep( 0.1, 0.0, abs( dl - rr ) ) * ( 1.0 - tt );
+          bump += dd / max( dl, 0.001 ) * ring * 0.22 * puddle * step( 0.35, uWet );
+          normal = normalize( normal + ( viewMatrix * vec4( bump.x, 0.0, bump.y, 0.0 ) ).xyz );
+        }
+      `)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        {
+          vec3 Vw = normalize( cameraPosition - vW );
+          float ndv = clamp( Vw.y, 0.0, 1.0 );
+          float fres = mix( 0.42, 1.0, pow( 1.0 - ndv, 2.5 ) );
+          float pm = puddle / max( wA * uWet, 0.001 );
+          float amt = uWet * wA * mix( uGlossK.y, 1.0, pm ) * ( 1.0 - 0.35 * track * ( 1.0 - pm ) );
+          if ( uRefl > 0.5 ) {
+            vec4 rp = uReflMat * vec4( vW.x, uPlaneY, vW.z, 1.0 );
+            vec2 ruv = rp.xy / rp.w;
+            vec2 wob = texture2D( tNorm, vWP / 3.0 ).xy * 2.0 - 1.0;
+            ruv += wob * 0.006 * ( 1.0 - pm ) * wA;
+            float blur = mix( 0.022, 0.0015, pm );
+            vec3 rc3 = vec3( 0.0 );
+            for ( int i = -3; i <= 3; i++ ) { float f = float( i ); rc3 += texture2D( tReflect, ruv + vec2( f * f * sign( f ) * 0.0, f * blur ) ).rgb * ( 1.0 - abs( f ) * 0.17 ); }
+            rc3 /= 4.3;
+            totalEmissiveRadiance += rc3 * amt * fres * uGlossK.x;
+          } else {
+            totalEmissiveRadiance += uSky * amt * ( 0.12 + 0.88 * pow( 1.0 - ndv, 2.0 ) ) * 1.1;
+          }
+        }
       `);
   };
   return mat;
@@ -339,6 +360,19 @@ function addKerbs(scene, field) {
   });
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3));
   const mat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, metalness: 0, side: T.DoubleSide }); registerTint(mat, 0xe4e0d6); mat.emissive.set(0xbbbbaa); registerLight(mat, 0.55);
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uWetK = ROAD.u.uWet; sh.uniforms.uKd = { value: SETTINGS.dirt.kerbStrength };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vKW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvKW = (modelMatrix * vec4(position, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vKW; uniform float uWetK, uKd;
+      float kh( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
+      float kn( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( kh( i ), kh( i + vec2( 1, 0 ) ), f.x ), mix( kh( i + vec2( 0, 1 ) ), kh( i + vec2( 1 ) ), f.x ), f.y ); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float kd = kn( vKW.xz * 0.7 ) * 0.6 + kn( vKW.xz * 3.1 ) * 0.4;
+        diffuseColor.rgb *= 1.0 - uKd * ( 0.4 + kd ) - 0.18 * uWetK;`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = clamp( roughnessFactor + ( kd - 0.5 ) * 0.35 - 0.25 * uWetK, 0.1, 1.0 );`);
+  };
   scene.add(new T.Mesh(g, mat));
   console.log(`[ground] kerbs: ${loops.length} loops, ${segs} pieces, ${pos.length / 9} tris, ${Math.round(performance.now() - t0)} ms`);
 }
@@ -441,15 +475,14 @@ function addPaint(scene) {
   const nrm = new Float32Array(pos.length); for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1; g.setAttribute('normal', new T.BufferAttribute(nrm, 3));
   const mat = new T.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.45, metalness: 0, side: T.DoubleSide });
   mat.emissive.set(0xffffff); registerLight(mat, 0.60);
-  scene.add(new T.Mesh(g, mat));
+  const paint = new T.Mesh(g, mat); paint.userData.noReflect = true; ROAD.meshes.push(paint); scene.add(paint);
   console.log(`[ground] paint: ${J.length} junctions, ${pos.length / 9} tris, ${Math.round(performance.now() - t0)} ms`);
 }
 
 export function buildGround(scene) {
   const { tex, field } = buildRaster();
   const mat = groundMaterial(tex);
-  scene.add(gridMesh(X0, X1, Y0, Y1, 10, mat, 0));
-  scene.add(gridMesh(-1200, 1200, -1200, 1200, 30, mat, 0.5)); // far ground, same material, tucked under
+  for (const m of [gridMesh(X0, X1, Y0, Y1, 10, mat, 0), gridMesh(-1200, 1200, -1200, 1200, 30, mat, 0.5)]) { m.userData.noReflect = true; scene.add(m); } // terrain + far ground (tucked under)
   addKerbs(scene, field);
   addPaint(scene);
 }

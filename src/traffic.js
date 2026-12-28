@@ -1,6 +1,7 @@
 // Other vehicles: parked rival jeepneys and tricycles, each a different livery (seeded). The 'traffic' card will drive them.
 import { makeJeepney, makeTricycle, JEEPNEYS, TRICYCLES, addHeadlightPool } from './vehicles.js';
 import { ground } from './world.js';
+import { trackVehicle } from './reflect.js';
 
 export const rivals = [];
 const MAX_VEHICLES = 14; // draw budget: 5 calls each (+1 light pool); never more than this alive at once
@@ -28,7 +29,7 @@ export function createTraffic(scene, spawn) {
     const d = 22 + i * 13 + R() * 4, side = i % 2 ? 3.4 : -3.4 - R();      // alternate kerbs, parked along the road
     const x = spawn.x + fx * d + lx * side, y = spawn.y + fy * d + ly * side;
     v.position.set(x, ground(x, y), -y); v.rotation.y = spawn.a - Math.PI / 2 + (side > 0 ? 0 : Math.PI * (R() < 0.3 ? 1 : 0));
-    scene.add(v); rivals.push(v);
+    scene.add(v); rivals.push(v); trackVehicle(v, false);
   }
 }
 

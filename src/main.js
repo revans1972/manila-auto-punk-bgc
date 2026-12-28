@@ -7,14 +7,18 @@ import { keys, initControls } from './controls.js';
 import { camera, initCamera, updateCamera } from './camera.js';
 import { initVehicleLook, preloadVehicles } from './vehicles.js';
 import { initDayCycle, updateDayCycle, state as time, setHour, lightsOn } from './daycycle.js';
+import { Q, onQuality, setQuality, qualityTick } from './quality.js';
+import { weather, initWeather, updateWeather } from './weather.js';
+import { initReflect, buildStreaks, updateReflect } from './reflect.js';
+import { ROAD } from './ground.js';
 
 const renderer = new T.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.setSize(innerWidth, innerHeight);
+onQuality(() => { renderer.setPixelRatio(Math.min(devicePixelRatio, Q.cfg.pixelRatio)); renderer.setSize(innerWidth, innerHeight); });
 document.body.appendChild(renderer.domElement);
 
 const scene = new T.Scene();
-initDayCycle(scene, camera); // sky, fog, sun/moon, lights: all driven by the clock (daycycle.js)
+initDayCycle(scene, camera);
+initWeather(scene, renderer); initReflect(scene, renderer); // sky, fog, sun/moon, lights: all driven by the clock (daycycle.js)
 
 await preloadVehicles(); // the Blender models are loaded once, before anything is built
 initVehicleLook(renderer); // chrome environment + lamp/board day cycle for every vehicle
@@ -22,6 +26,7 @@ buildWorld(scene);
 const spawn = findSpawn();
 createCar(scene, spawn);
 createTraffic(scene, spawn);
+buildStreaks(scene); // fake wet-road light streaks (medium/low), after every light source is registered
 initControls();
 initCamera();
 
@@ -31,12 +36,19 @@ const build = document.querySelector('meta[name=build]')?.content || 'dev';
 const signCam = window.__signCam || window.__streetCam || null;
 window.__game = { ground, st, keys, renderer, scene, camera, build, setHour, lightsOn, dayState: time, signShot: !!signCam };
 if (signCam) { window.__game.signPos = signCam.pos; window.__game.signTarget = signCam.target; }
+Object.defineProperty(window.__game, 'wet', { get: () => weather.wet, set: v => { weather.wet = Math.max(0, Math.min(1, +v || 0)); weather.pinned = true; }, enumerable: true });
+Object.defineProperty(window.__game, 'quality', { get: () => Q.level, set: v => { Q.pinned = true; setQuality(v); }, enumerable: true });
+window.__game.qualityInfo = Q;
 Object.defineProperty(window.__game, 'time', { get: () => time.hour, enumerable: true }); // 0-24 h
 
+const cityGlow = new T.Color();
 let prev = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
-  step(dt, keys); updateTraffic(dt); updateCamera(); updateDayCycle(dt);
+  step(dt, keys); updateTraffic(dt); updateCamera();
+  updateWeather(dt, camera, time.fogColor, time.lights); updateDayCycle(dt); qualityTick(now, weather.wet);
+  ROAD.u.uWet.value = weather.wet; ROAD.u.uTime.value += dt; ROAD.u.uSky.value.copy(time.fogColor).add(cityGlow.setRGB(0.3, 0.14, 0.22).multiplyScalar(time.lights));
+  updateReflect(camera, weather.wet, time.lights, ROAD.u, ROAD.u.uTime.value, ground(st.x, st.y));
   renderer.render(scene, camera);
   requestAnimationFrame(loop);
 }

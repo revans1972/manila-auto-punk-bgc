@@ -2,6 +2,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { registerLight } from './daycycle.js';
 import { ground, hitsBuilding } from './world.js';
+import { surfaceAt } from './ground.js';
 
 // st: x,y metres from centre (y north), a heading radians, v speed m/s
 export const st = { x: 0, y: 0, a: 0, v: 0 };
@@ -43,6 +44,7 @@ export function step(dt, keys) {
   if (throttle) st.v += 34 * dt; else if (reverse) st.v -= 14 * dt; else st.v *= 0.995;
   if (brake) st.v *= 0.85;
   st.v = Math.max(-8, Math.min(48, st.v));
+  if (surfaceAt(st.x, st.y) === 0) { st.v *= Math.pow(0.3, dt); st.v = Math.max(-5, Math.min(13, st.v)); } // off road and pavement: dirt plot, slow down
   const nx = st.x + Math.cos(st.a) * st.v * dt, ny = st.y + Math.sin(st.a) * st.v * dt;
   if (hitsBuilding(nx, ny)) st.v = 0; else { st.x = nx; st.y = ny; }
   document.getElementById('speed').textContent = Math.round(Math.abs(st.v) * 3.6) + ' km/h';

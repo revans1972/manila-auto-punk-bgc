@@ -10,6 +10,8 @@ export function initCamera() {
 }
 
 export function updateCamera() {
+  if (window.__game && window.__game.freeCam) return; // check scripts park the camera themselves
+
   const back = new T.Vector3(-Math.cos(st.a), 0, Math.sin(st.a)).multiplyScalar(11);
   const target = new T.Vector3(car.position.x + back.x, car.position.y + 5, car.position.z + back.z);
   camera.position.lerp(target, 0.1);

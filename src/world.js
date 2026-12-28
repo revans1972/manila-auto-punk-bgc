@@ -2,6 +2,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { facadeMaterial, facadeMaterialCount, variantForBuilding, tileUVs, mulberry32 } from './facades.js';
 import { registerTint, registerLight, onTick } from './daycycle.js';
+import { buildGround } from './ground.js';
 import { litMagenta, litCyan } from './palette/night.js';
 
 const tinted = (mat, c) => { registerTint(mat, c); return mat; }; // colour follows the hour (daycycle.js)
@@ -23,103 +24,6 @@ export function roadWidth(r) {
   if (r.t.match(/service|track|path|footway|pedestrian|steps/)) return 4;
   return 7; // residential, unclassified, living_street
 }
-
-// Resample a polyline every STEP metres so the ribbon follows the terrain and bends look round.
-const STEP = 4;
-function resample(p) {
-  const out = [];
-  for (let i = 0; i < p.length - 1; i++) {
-    const a = p[i], b = p[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const n = Math.max(1, Math.ceil(L / STEP));
-    for (let k = 0; k < n; k++) out.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]);
-  }
-  if (p.length) out.push(p[p.length - 1]);
-  return out;
-}
-
-// Offset a resampled centreline sideways by `off` metres, using the local tangent (no gaps or overlaps at bends).
-function offsetLine(pts, off) {
-  const n = pts.length, res = [];
-  for (let i = 0; i < n; i++) {
-    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
-    const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
-    res.push([pts[i][0] - dy / L * off, pts[i][1] + dx / L * off]);
-  }
-  return res;
-}
-
-// Triangles of a band between two offsets (offA..offB) of one polyline, lying on the terrain plus height h.
-function band(pos, pts, offA, offB, h) {
-  const A = offsetLine(pts, offA), B = offsetLine(pts, offB);
-  const v = (q) => pos.push(q[0], ground(q[0], q[1]) + h, -q[1]);
-  for (let i = 0; i < pts.length - 1; i++) {
-    v(A[i]); v(B[i]); v(B[i + 1]);
-    v(A[i]); v(B[i + 1]); v(A[i + 1]);
-  }
-}
-
-// Dashes along the centreline: dash metres on, gap metres off, paint width w, lifted h above the asphalt.
-// Resolution is the 4 m resample step, so a dash is a run of whole steps (about 4 m on, 8 m off).
-function dashes(pos, pts, w, h) {
-  const cycle = 12; let acc = 0;
-  for (let i = 0; i < pts.length - 1; i++) {
-    if (acc % cycle < 4) band(pos, [pts[i], pts[i + 1]], -w / 2, w / 2, h);
-    acc += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
-  }
-}
-
-// flat list of triangle positions -> one mesh with up-pointing normals
-function flatMesh(pos, color, material) {
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
-  const n = new Float32Array(pos.length); for (let i = 0; i < n.length; i += 3) n[i + 1] = 1;
-  g.setAttribute('normal', new T.Float32BufferAttribute(n, 3));
-  return new T.Mesh(g, material || new T.MeshLambertMaterial({ color, side: T.DoubleSide }));
-}
-
-function addGround(scene) {
-  const gp = new T.PlaneGeometry(2400, 2400, 80, 80); gp.rotateX(-Math.PI / 2);
-  for (let k = 0; k < gp.attributes.position.count; k++) gp.attributes.position.setY(k, ground(gp.attributes.position.getX(k), -gp.attributes.position.getZ(k)) - 0.2);
-  gp.computeVertexNormals();
-  scene.add(new T.Mesh(gp, tinted(new T.MeshLambertMaterial({ color: 0xb9b0a0 }), 0xb9b0a0)));
-}
-
-function addParks(scene) {
-  const parkMat = tinted(new T.MeshLambertMaterial({ color: 0x123d2c, side: T.DoubleSide }), 0x123d2c); // one shared material
-  D.P.forEach(p => {
-    const s = new T.Shape(); p.forEach((q, i) => i ? s.lineTo(q[0], q[1]) : s.moveTo(q[0], q[1]));
-    const m = new T.Mesh(new T.ShapeGeometry(s), parkMat);
-    m.rotation.x = -Math.PI / 2; m.position.y = 0.05; scene.add(m);
-  });
-}
-
-function addRoads(scene) { // one merged mesh: asphalt bands, lane paint, kerbs
-  const pos = [], paint = [];
-  D.R.forEach(r => {
-    const w = roadWidth(r), pts = resample(r.p);
-    if (pts.length < 2) return;
-    band(pos, pts, -w / 2, w / 2, 0.08);                       // asphalt, follows the terrain
-    if (w >= 9 && r.t.match(/primary|secondary|tertiary|trunk/)) {
-      dashes(paint, pts, 0.25, 0.1);                             // centre dashes
-      band(paint, pts, -w / 2 + 0.4, -w / 2 + 0.65, 0.1);       // edge lines
-      band(paint, pts, w / 2 - 0.65, w / 2 - 0.4, 0.1);
-    }
-  });
-  // wet night asphalt: near-black, low roughness so the sun/sky light gives a sheen (no env map: cheap, no reflection pass)
-  scene.add(flatMesh(pos, 0x17171c, tinted(new T.MeshStandardMaterial({ color: 0x17171c, roughness: 0.25, metalness: 0, side: T.DoubleSide }), 0x17171c)));
-  if (paint.length) scene.add(flatMesh(paint, 0xd8d2c0, tinted(new T.MeshLambertMaterial({ color: 0xd8d2c0, side: T.DoubleSide }), 0xd8d2c0)));
-}
-
-function addPavements(scene) { // 2.5 m kerbed footways either side, 15 cm high, following the terrain
-  const pos = [];
-  D.R.forEach(r => {
-    const w = roadWidth(r), pts = resample(r.p);
-    if (pts.length < 2 || r.t.match(/footway|path|steps|pedestrian/)) return;
-    band(pos, pts, w / 2, w / 2 + 2.5, 0.15);
-    band(pos, pts, -w / 2 - 2.5, -w / 2, 0.15);
-  });
-  scene.add(flatMesh(pos, 0xc9c4b8, tinted(new T.MeshLambertMaterial({ color: 0xc9c4b8, side: T.DoubleSide }), 0xc9c4b8)));
-}
-
 
 // Merge BufferGeometries that all share the same set of attributes. Handles indexed and non-indexed input.
 function mergeGeometries(geos) {
@@ -310,5 +214,5 @@ export function findSpawn() {
 
 // add every world feature here (one add... function per feature, called from buildWorld)
 export function buildWorld(scene) {
-  addGround(scene); addParks(scene); addRoads(scene); addPavements(scene); addBuildings(scene);
+  buildGround(scene); addBuildings(scene); // ground.js: terrain, road surface, pavements, kerbs, paint
 }

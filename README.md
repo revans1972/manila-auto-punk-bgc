@@ -1,0 +1,23 @@
+# game/ - map of the files (read this first)
+
+Everything runs from plain files: no build step, no CDN. `index.html` loads the two data scripts (classic scripts that set `window.BGC`) and then `src/main.js` as an ES module. All modules import three.js from `vendor/three.module.min.js` (`import * as T from '../vendor/three.module.min.js'`). Check with `py -3.12 check/check.py --label <card>`; publish with `py -3.12 publish.py`.
+
+**index.html** - page shell only: styles, HUD text, d-pad / GAS / BRAKE divs, the OSM credit line (keep it), `<meta name="build">` (publish.py stamps it - never edit by hand), and the script tags. New HUD elements go here.
+
+**vendor/three.module.min.js** - three.js r170 (MIT, licence comment at top). Never edit; never add other libraries.
+
+**data/elevation.js** - `window.BGC.elev = {S, N, g}`: a 41x41 grid of ground heights in metres, 60 m apart, centred on BGC. Used only through `ground(x, y)` in world.js.
+
+**data/city.js** - `window.BGC.city = {B, R, P}`: B = buildings `{p: footprint [[x,y]...], h: height m, est: true if height was guessed}`, R = roads `{t: OSM highway type, p: [[x,y]...]}`, P = park polygons. Units are metres from the map centre, x = east, y = north. In three.js space this becomes (x, height, -y): **world z = -y**. Do not hand-edit; regenerate from `data/*.json` if needed.
+
+**src/world.js** - everything static: `ground(x,y)` height lookup, `buildWorld(scene)` which calls one `addXxx(scene)` per feature (addGround, addParks, addRoads, addPavements, addBuildings), plus `hitsBuilding(x,y)` collision and `findSpawn()`. **To add a world feature** (street lamps, lane paint, signs, trees): write `function addLamps(scene) {...}` in world.js (or a new `src/lamps.js` exporting it), loop over `D.R` / `D.B`, merge many small shapes into few meshes (draw-call budget is 400, triangles 400,000), and call it from `buildWorld`. Lights/sky/fog live in main.js.
+
+**src/car.js** - the player: `st` (x, y, a heading, v speed - check.py reads it), `jeepney(color, accent)` model builder (reused by traffic), `createCar`, and `step(dt, keys)` driving physics + speedometer. New vehicle models or handling changes go here.
+
+**src/traffic.js** - other vehicles. `createTraffic(scene, spawn)` and `updateTraffic(dt)`; currently two parked rivals. AI cars and pedestrians go here.
+
+**src/controls.js** - `keys` object (up, down, left, right, gas, brake) and `initControls()` wiring touch buttons and keyboard. A new input = add a key name and bind it here.
+
+**src/camera.js** - chase camera: `camera`, `initCamera()`, `updateCamera()` (follow offset, speed-based FOV).
+
+**src/main.js** - entry: creates renderer, scene, sky colour, fog and lights, calls the build/init functions in order, exposes `window.__game = { st, keys, renderer, scene, camera, build }` (the check reads this - keep it), and runs the render loop. New per-frame updates go in `loop()`.

@@ -1,6 +1,8 @@
 // Look settings for the Manila BGC slice. All tunable colours, counts and sizes live here
 // so the world can be extended later by changing data, not code.
 export const SETTINGS = {
+  // overhead cables for this district (Rod 28 Dec 22:10: BGC is very clean): 'none' (BGC) | 'few' (Makati) | 'spaghetti' (old Manila, later districts)
+  cables: 'none',
   // slice bounds are implicit: spawn street + first junction (~300 m); do not widen the map
   street: {
     lampSpacing: 35,        // metres between street lamps

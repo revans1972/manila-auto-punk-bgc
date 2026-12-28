@@ -312,6 +312,8 @@ export function addStreetProps(scene) {
 
   // ---- overhead cables between nearby lamp poles ----
   const cableGeos = [];
+  const CABLES = S.cables || 'none';   // per-district overhead cables (settings.js): 'none' (BGC) | 'few' (Makati) | 'spaghetti' (old Manila)
+  const keepCable = k => CABLES === 'spaghetti' || (CABLES === 'few' && (k % 4) === 0);
   const poleTops = lamps.map(m => {
     const p = new T.Vector3();
     p.setFromMatrixPosition(m);
@@ -351,13 +353,13 @@ export function addStreetProps(scene) {
     const strands = inSlice(a.x, -a.z) ? [[0, 0, 0], [0.13, -0.1, 0.07], [-0.11, -0.04, -0.09]] : [[0, 0, 0]];   // in the slice the cable is a bundle of three strands
     for (const [ox, oy, oz] of strands) {
       const off = new T.Vector3(ox, oy, oz), pts = [a, c1, mid, c2, b].map(p => p.clone().add(off));
-      cableGeos.push(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 6, 0.035, 4, false));
+      if (keepCable(i)) cableGeos.push(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 6, 0.035, 4, false));
     }
   }
 
   // card m13: thin catenary bundles across the street between lamp poles (slice only)
   const CB = S.detail.cables;
-  if (CB.cross) for (let i = 0; i < poleTops.length; i++) {
+  if (CB.cross && CABLES !== 'none') for (let i = 0; i < poleTops.length; i++) {
     const a = poleTops[i]; if (!inSlice(a.x, -a.z)) continue;
     let best = null, bd = 1e9;
     for (let j = 0; j < poleTops.length; j++) { if (j === i) continue; const b = poleTops[j], d = Math.hypot(a.x - b.x, a.z - b.z); if (d > CB.crossMin && d < CB.crossMax && d < bd) { bd = d; best = j; } }

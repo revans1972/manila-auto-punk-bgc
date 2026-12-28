@@ -220,7 +220,9 @@ function groundMaterial(tex) {
         float pt = pt4.r * 2.0;
         track = wA > 0.6 ? clamp( ( gs.b * 255.0 - 52.0 ) / 16.0, 0.0, 1.0 ) : 0.0;
         float thr = mix( uDark.z, uDark.w, uWet );
-        puddle = smoothstep( thr, thr + 0.15, pt4.g + track * 0.2 ) * wA * uWet;
+        // standing water collects in the wheel-track dips (long strips along the lane), not in round blotches
+        float dip = pt4.g * 0.62 + track * 0.5 * ( 0.6 + 0.8 * pt4.b ) + 0.06 * sin( vWP.x * 0.7 + vWP.y * 0.5 );
+        puddle = smoothstep( thr, thr + 0.2, dip ) * wA * uWet;
         float pav = wV * ( 0.86 + 0.14 * dt.g ) * ( 0.88 + 0.12 * smoothstep( 0.3, 0.7, pt4.g ) );
         float m = wA * dt.r * pt + pav + wG * dt.b;
         diffuseColor.rgb *= gs.rgb * m;
@@ -229,7 +231,7 @@ function groundMaterial(tex) {
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         float rDry = mix( uRoad.x, uRoad.y, track ) + ( pt4.b - 0.5 ) * 0.2;
         float rAsph = mix( rDry, mix( uRoad.z, uRoad.w, puddle / max( wA * uWet, 0.001 ) ) + ( pt4.b - 0.5 ) * 0.1 * ( 1.0 - puddle ), uWet );
-        float rPave = mix( 0.88 - ( dt.g - 1.0 ) * 0.5, 0.5, uWet * 0.8 );
+        float rPave = mix( 0.88 - ( dt.g - 1.0 ) * 0.5, 0.72, uWet * 0.8 );
         roughnessFactor = clamp( wA * rAsph + wV * rPave + wG * 0.95, 0.02, 1.0 );
       `)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -266,7 +268,9 @@ function groundMaterial(tex) {
             rc3 /= 4.3;
             totalEmissiveRadiance += rc3 * amt * fres * uGlossK.x;
           } else {
-            totalEmissiveRadiance += uSky * amt * ( 0.12 + 0.88 * pow( 1.0 - ndv, 2.0 ) ) * 1.1;
+            float graze = pow( 1.0 - ndv, 2.2 );
+            vec3 skyM = uSky * ( 0.55 + 0.45 * smoothstep( 0.2, 0.8, pt4.r ) );   // not a flat wash: the sky tone varies with the patchwork
+            totalEmissiveRadiance += skyM * amt * ( 0.03 + 0.97 * graze ) * 0.55;
           }
         }
       `);

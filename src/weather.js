@@ -3,6 +3,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { SETTINGS } from './settings.js';
 import { Q, onQuality } from './quality.js';
+import { lampHeads } from './reflect.js';
 
 const qs = new URLSearchParams(location.search);
 export const weather = { wet: 0, pinned: false, phase: 'dry', t: 0, next: 60 + Math.random() * 60 };
@@ -26,13 +27,13 @@ function rainGeometry(n) {
 export function initWeather(scene, renderer) {
   uni = {
     uTime: { value: 0 }, uAlpha: { value: 0 }, uColor: { value: new T.Color(0xaabbcc) }, uView: { value: new T.Vector2(1, 1) },
-    uBox: { value: new T.Vector3(...W.rainBox) }, uSpeed: { value: W.rainSpeed }, uSlant: { value: W.rainSlant }, uLen: { value: W.rainLength }, uWidth: { value: W.rainWidth },
+    uLamp: { value: Array.from({ length: 8 }, () => new T.Vector3(0, -999, 0)) }, uLit: { value: W.lampRain }, uBox: { value: new T.Vector3(...W.rainBox) }, uSpeed: { value: W.rainSpeed }, uSlant: { value: W.rainSlant }, uLen: { value: W.rainLength }, uWidth: { value: W.rainWidth },
   };
   const mat = new T.ShaderMaterial({
     uniforms: uni, transparent: true, depthWrite: false, fog: false,
     vertexShader: `
-      uniform float uTime, uSpeed, uSlant, uLen, uWidth, uAlpha; uniform vec3 uBox; uniform vec2 uView;
-      attribute vec2 aCorner; varying float vA;
+      uniform float uTime, uSpeed, uSlant, uLen, uWidth, uAlpha; uniform vec3 uBox; uniform vec2 uView; uniform vec3 uLamp[8]; uniform float uLit;
+      attribute vec2 aCorner; varying float vA; varying float vLit;
       void main() {
         vec3 s = position, c = cameraPosition;
         float spd = uSpeed * (0.85 + 0.3 * fract(s.x * 7.31));
@@ -47,9 +48,12 @@ export function initWeather(scene, renderer) {
         vec2 perp = vec2(-sd.y, sd.x) / uView * uWidth * aCorner.y;
         gl_Position = cp + vec4(perp * cp.w, 0.0, 0.0);
         float edge = length((wp - c) / (0.5 * uBox));
-        vA = uAlpha * (1.0 - smoothstep(0.55, 1.0, edge)) * (0.35 + 0.65 * fract(s.y * 13.7 + s.x * 3.3)) * (1.0 - 0.5 * aCorner.x);
+        float lit = 0.0;   // rain inside a street lamp's cone is bright and warm
+        for (int i = 0; i < 8; i++) { vec3 d = wp - uLamp[i]; float below = -d.y; if (below > 0.0 && below < 8.5) lit += (1.0 - smoothstep(0.0, 1.0, length(d.xz) / (0.9 + 0.5 * below))) * (1.0 - below / 8.5); }
+        vLit = min(lit, 1.0);
+        vA = uAlpha * (1.0 - smoothstep(0.55, 1.0, edge)) * (0.35 + 0.65 * fract(s.y * 13.7 + s.x * 3.3)) * (1.0 - 0.5 * aCorner.x) * (1.0 + uLit * vLit);
       }`,
-    fragmentShader: `uniform vec3 uColor; varying float vA; void main() { gl_FragColor = vec4(uColor, vA); }`,
+    fragmentShader: `uniform vec3 uColor; varying float vA; varying float vLit; void main() { gl_FragColor = vec4(mix(uColor, vec3(1.0, 0.86, 0.55), vLit * 0.8), min(vA, 1.0)); }`,
   });
   let cur = -1;
   onQuality(() => {
@@ -62,6 +66,14 @@ export function initWeather(scene, renderer) {
   weather.syncView = () => { renderer.getDrawingBufferSize(sz); uni.uView.value.copy(sz); };
 }
 
+let lampT = 0, lampOnce = true;
+function pickLamps(camera) {   // nearest 8 lamp heads to the camera, twice a second
+  const c = camera.position, best = [];
+  for (let i = 0; i < lampHeads.length; i += 3) { const dx = lampHeads[i] - c.x, dz = lampHeads[i + 2] - c.z, d = dx * dx + dz * dz; if (d < 2500) best.push([d, i]); }
+  best.sort((a, b) => a[0] - b[0]);
+  const U = uni.uLamp.value;
+  for (let k = 0; k < 8; k++) { if (best[k]) U[k].set(lampHeads[best[k][1]], lampHeads[best[k][1] + 1], lampHeads[best[k][1] + 2]); else U[k].set(0, -999, 0); }
+}
 export function updateWeather(dt, camera, fogColor, lights) {
   if (!weather.pinned) {
     weather.t += dt;
@@ -74,6 +86,7 @@ export function updateWeather(dt, camera, fogColor, lights) {
   rain.visible = weather.wet > 0.01;
   if (!rain.visible) return;
   weather.syncView();
+  lampT += dt; if (lampT > 0.5 || lampOnce) { lampT = 0; lampOnce = false; pickLamps(camera); }
   uni.uTime.value += dt; uni.uAlpha.value = W.rainAlpha * Math.min(1, weather.wet * 1.4);
   uni.uColor.value.copy(fogColor).multiplyScalar(1.25).addScalar(0.07 + 0.16 * lights);
 }

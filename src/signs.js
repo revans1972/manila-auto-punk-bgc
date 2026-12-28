@@ -52,7 +52,7 @@ const UP = [0, 1, 0];
 const GLOWCOL = [[0.24, 0.94, 1.0], [1.0, 0.2, 0.8], [1.0, 0.69, 0.18], [0.3, 1.0, 0.48]];
 let glowGy = 0, glowN = 0, airN = 0;
 function face(b, c, n, w, h, r) {
-  if (glowGy !== null && (glowN++ % 2 === 0)) addGlow(c[0], glowGy, c[2], c[1] - glowGy, Math.min(w, 5) * 0.7, GLOWCOL[(glowN >> 1) % 4], 0.8); // wet-road streak
+  if (glowGy !== null && (glowN++ >= 0)) addGlow(c[0], glowGy, c[2], c[1] - glowGy, Math.min(w, 4) * 0.45, GLOWCOL[glowN % 4], 0.75); // wet-road streak
   addAirSign(c[0] + n[0] * 0.3, c[1], c[2] + n[2] * 0.3, GLOWCOL[(airN++) % 4], Math.min(w, h, 5)); // glow sprite (air.js)
   const dx = -n[0], dy = -n[1], dz = -n[2];
   const rgt = [dy * UP[2] - dz * UP[1], dz * UP[0] - dx * UP[2], dx * UP[1] - dy * UP[0]];
@@ -104,7 +104,7 @@ export function addSigns(scene, sites) {
     // lit facades smear down the wet road too: one broad, dim streak per road-facing wall
     for (let k = 0; k < Math.min(2, cand.length); k++) {
       const e = cand[k], c = GLOWCOL[Math.floor(rng() * 4)], warm = rng() < 0.55 ? [1.0, 0.72, 0.4] : c;
-      addGlow((e.ax + e.bx) / 2 + e.nx * 0.3, s.gy, -(e.ay + e.by) / 2 + e.nz * 0.3, Math.min(s.h * 0.65, 22), Math.min(e.L, 14) * 0.45, warm, 0.5);
+      addGlow((e.ax + e.bx) / 2 + e.nx * 0.3, s.gy, -(e.ay + e.by) / 2 + e.nz * 0.3, Math.min(s.h * 0.65, 22), Math.min(e.L, 14) * 0.3, warm, 0.4);
     }
     const placedEdges = [];
     for (let idx = 0; idx < Math.min(3, cand.length); idx++) {

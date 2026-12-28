@@ -4,10 +4,11 @@
 import * as T from '../vendor/three.module.min.js';
 import { ground, D, roadWidth, roadDist, findSpawn } from './world.js';
 import { registerLight, registerTint, onTick } from './daycycle.js';
-import { addGlow } from './reflect.js';
+import { addGlow, addLampHead } from './reflect.js';
 import { addAirLamp } from './air.js';
 import { mulberry32, mergeGeometries, splitInstanced } from './geom.js';
 import { SETTINGS } from './settings.js';
+import { weather } from './weather.js';
 import { kitFrontDist } from './streetkit.js';
 
 const WALK = /footway|path|steps|pedestrian/;
@@ -160,7 +161,7 @@ export function addStreetProps(scene) {
   // pool decal
   const poolTex = lightPoolTex();
   const poolMat = new T.MeshBasicMaterial({ map: poolTex, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, color: S.colours.pool, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-  onTick(st => { poolMat.opacity = S.street.poolOpacity * st.lights; });
+  onTick(st => { poolMat.opacity = S.street.poolOpacity * st.lights * (1 - S.street.poolWetCut * weather.wet); });   // wet roads show the lamp as a smear instead
   const poolMesh = new T.InstancedMesh(poolGeoBase, poolMat, S.limits.pools); poolMesh.userData.noReflect = true;
 
   const treeMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 });
@@ -456,7 +457,8 @@ export function addStreetProps(scene) {
     m.compose(p, q, s);
     lanternMesh.setMatrixAt(i, m);
     addAirLamp(p.x, p.y, p.z); // glow sprite + light cone (air.js)
-    addGlow(p.x, p.y - (S.street.lampHeight - 0.1), p.z, S.street.lampHeight - 0.1, 1.7, [1.0, 0.78, 0.4], 1.0); // wet-road streak
+    addLampHead(p.x, p.y, p.z);
+    addGlow(p.x, p.y - (S.street.lampHeight - 0.1), p.z, S.street.lampHeight - 0.1, 1.7, [1.0, 0.78, 0.4], 1.4); // wet-road streak
   }
   lanternMesh.instanceMatrix.needsUpdate = true;
   for (const im of [lampMesh, lanternMesh, poolMesh, treeMesh, stopMesh, bollMesh, binMesh]) splitInstanced(scene, im, 100); // frustum culling per 100 m cell

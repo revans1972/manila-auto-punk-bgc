@@ -21,6 +21,9 @@ const glows = [];           // static: [x, footY, z, h, w, r, g, b, a]
 const dyn = [];             // vehicles: {grp, L, W, head}
 export function addGlow(x, footY, z, h, w, col, a = 1) { glows.push([x, footY, z, Math.max(0.3, h), w, col[0], col[1], col[2], a]); }
 export function trackVehicle(grp, head = false) { dyn.push({ grp, head }); }
+// street-lamp heads, so rain can light up inside each lamp's cone (weather.js picks the nearest few every half second)
+export const lampHeads = [];
+export function addLampHead(x, y, z) { lampHeads.push(x, y, z); }
 
 // ---------- planar reflection ----------
 const mirror = { rt: null, cam: new T.PerspectiveCamera(), planeY: 0, on: false };
@@ -55,37 +58,44 @@ export function buildStreaks(scene) {
     transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false, side: T.DoubleSide,
     polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
     uniforms: { uCamGround: { value: 0 }, uWet: { value: 0 }, uLights: { value: 0 }, uGain: { value: S.gain }, uTime: { value: 0 }, uBox: { value: new T.Vector4(ROAD.X0, ROAD.Y1, 1 / (ROAD.X1 - ROAD.X0), 1 / (ROAD.Y1 - ROAD.Y0)) },
-      tClass: { value: ROAD.classTex }, tHeight: { value: heightTexture() }, tPatch: { value: ROAD.patchTex }, uFade: { value: new T.Vector2(S.fadeFrom, S.maxDist) }, uWidth: { value: S.width } },
+      tClass: { value: ROAD.classTex }, tHeight: { value: heightTexture() }, tPatch: { value: ROAD.patchTex }, uFade: { value: new T.Vector2(S.fadeFrom, S.maxDist) }, uWidth: { value: S.width }, uSm: { value: new T.Vector2(S.smear, S.ripple) } },
     vertexShader: `
-      attribute vec4 aPos; attribute vec4 aCol; uniform float uWidth; uniform vec2 uFade; uniform vec4 uBox; uniform float uCamGround; uniform sampler2D tHeight;
+      attribute vec4 aPos; attribute vec4 aCol; uniform float uWidth; uniform vec2 uFade; uniform vec4 uBox; uniform float uCamGround; uniform vec2 uSm; uniform sampler2D tHeight;
       float terrain( vec2 xz ) { return texture2D( tHeight, vec2( ( xz.x - uBox.x ) * uBox.z, ( uBox.y + xz.y ) * uBox.w ) ).r; }
       varying vec2 vUv; varying vec4 vCol; varying vec3 vW; varying float vFade;
       void main() {
         vec3 foot = aPos.xyz; float h = aPos.w;
         vec2 toCam = cameraPosition.xz - foot.xz; float d = length(toCam); vec2 dir = toCam / max(d, 0.001);
         float hc = max(cameraPosition.y - uCamGround, 0.8);
-        float len = max(d * h / (h + hc), 1.2);                  // where the source's mirror image lands, toward the viewer
+        float len = max(d * h / (h + hc), 1.2) * uSm.x;                  // where the source's mirror image lands, toward the viewer
         vec2 side = vec2(-dir.y, dir.x);
-        float w = aCol.w * uWidth * mix(0.55, 1.5, uv.y);
-        vec2 p = foot.xz + dir * (uv.y * len) + side * (uv.x - 0.5) * w;
+        float w = aCol.w * uWidth * mix(0.7, 1.0, sin(uv.y * 3.14159)) * min(1.0 + max(d - len * 0.8, 0.0) / 40.0, 2.2);   // far smears are widened so they still read on a small screen
+        vec2 p = foot.xz + dir * (len * (0.5 + 0.62 * uv.y) ) + side * (uv.x - 0.5) * w;   // a column centred where the lamp / sign image lands, not a fan from its foot
         vW = vec3(p.x, terrain(p) + 0.2 + 0.015 * length(p - cameraPosition.xz), p.y); vUv = uv; vCol = aCol;   // follows the terrain, lifted a little with distance
-        vFade = 1.0 - smoothstep(uFade.x, uFade.y, d);
+        vFade = smoothstep(7.0, 26.0, d - len * 0.8) * (1.0 - smoothstep(uFade.x, uFade.y, d)) * mix(0.55, 1.6, smoothstep(0.0, 1.0, 1.0 - hc / sqrt(d * d + hc * hc)));   // fresnel: stronger at a grazing angle
         gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
       }`,
     fragmentShader: `
-      uniform float uWet, uLights, uGain, uTime; uniform vec4 uBox; uniform sampler2D tClass, tPatch;
+      uniform float uWet, uLights, uGain, uTime; uniform vec2 uSm; uniform vec4 uBox; uniform sampler2D tClass, tPatch;
       varying vec2 vUv; varying vec4 vCol; varying vec3 vW; varying float vFade;
       void main() {
         vec2 ruv = vec2((vW.x - uBox.x) * uBox.z, (uBox.y + vW.z) * uBox.w);   // z = -y north
-        float cl = texture2D(tClass, ruv).a * 255.0;
+        vec4 cls = texture2D(tClass, ruv); float cl = cls.a * 255.0;
         float road = clamp(1.0 - cl / 60.0, 0.0, 1.0);
         float pud = texture2D(tPatch, vW.xz / 32.0).g;
+        float trk = clamp((cls.b * 255.0 - 52.0) / 16.0, 0.0, 1.0);
+        float dip = pud * 0.62 + trk * 0.5 + 0.06 * sin(vW.x * 0.7 + vW.z * 0.5);   // same dips as the ground's puddle mask: wheel tracks and low patches
+        float wetm = mix(0.3, 1.0, smoothstep(0.35, 0.8, dip));
         float across = abs(vUv.x - 0.5) * 2.0;
         float shape = exp(-across * across * 3.2);
-        float along = pow(vUv.y, 1.4) * (1.0 - smoothstep(0.93, 1.0, vUv.y) * 0.6);
-        float broken = 0.72 + 0.28 * sin(vW.x * 5.0 + vW.z * 9.0 + pud * 25.0);
-        float k = shape * along * broken * road * vFade * uWet * (0.55 + 0.9 * pud) * uGain * uLights;
-        gl_FragColor = vec4(vCol.rgb * k, 1.0);
+        float along = smoothstep(0.0, 0.5, vUv.y) * (1.0 - smoothstep(0.62, 1.0, vUv.y)) * 1.6;
+        float rip = sin(vW.x * 3.1 + vW.z * 2.3 + uTime * 1.3 + pud * 12.0) * sin(vW.z * 7.0 - vW.x * 4.0 - uTime * 1.9);   // soft ripples
+        float broken = 0.8 + 0.2 * rip;
+        float wob = 1.0 + 0.22 * rip * uSm.y * (1.0 - vUv.y);
+        float shape2 = exp(-pow(across * wob, 2.0) * 3.4) * (1.0 - smoothstep(0.35, 0.95, across));   // gaussian that reaches zero before the quad edge (no hard borders)
+        float k = shape2 * along * broken * road * vFade * uWet * wetm * uGain * uLights;
+        vec3 hot = vCol.rgb + vec3(0.35) * (1.0 - across) * (1.0 - vUv.y);   // pale core, coloured edge
+        gl_FragColor = vec4(hot * (1.0 - exp(-k)) * 0.9, 1.0);   // soft knee: overlapping smears never burn to white
       }`,
   });
   streakMesh = new T.Mesh(g, mat); streakMesh.frustumCulled = false; streakMesh.renderOrder = 8; streakMesh.userData.noReflect = true; streakMesh.visible = false;

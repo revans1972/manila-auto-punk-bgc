@@ -7,7 +7,7 @@ export const SETTINGS = {
     lampOffset: 0.9,        // metres from carriageway edge onto pavement
     lampHeight: 7.2,        // pole height (matches geometry)
     poolSize: 13,            // diameter of the soft road decal
-    poolOpacity: 0.8,      // max opacity at night
+    poolOpacity: 0.8, poolWetCut: 0.55,      // max opacity at night
     treeSpacing: 36,        // metres between avenue trees
     parkTreeDensity: 80,    // m² per tree
     parkTreeMin: 4,
@@ -53,7 +53,7 @@ export const SETTINGS = {
     rampUp: 25, holdMin: 60, holdMax: 140, rampDown: 40,
     rainBox: [46, 26, 46],      // metres, rain volume around the camera
     rainSpeed: 17, rainSlant: 2.2, rainLength: 1.1, rainWidth: 1.4,   // m/s, m/s sideways, m, px
-    rainAlpha: 0.85,
+    rainAlpha: 0.85, lampRain: 3.0,   // lampRain: extra brightness of rain inside a lamp cone
     lightCut: 0.45,             // directional light loses this share at wet = 1
     fogCut: 0.45,               // fog distance shrinks by this share at wet = 1
     greyFog: 0.5,               // fog colour mixes toward grey by this share at wet = 1
@@ -62,14 +62,14 @@ export const SETTINGS = {
   road: {
     dryRough: 0.92, trackRough: 0.74,      // matt dry asphalt; tyre-polished wheel tracks
     wetRough: 0.34, puddleRough: 0.03,     // wet film / standing water
-    wetDark: 0.5, puddleDark: 0.3,         // share of brightness lost when wet / in puddles
+    wetDark: 0.62, puddleDark: 0.4,         // share of brightness lost when wet / in puddles
     puddleThresholdDry: 1.05, puddleThresholdWet: 0.5,   // noise level that holds water (falls as wet rises)
     reflectGain: 1.35, reflectFilm: 0.3,   // mirror strength: puddles = 1, damp film = this share
     grainSlope: 0.5,                       // asphalt grain bump strength
-    pavementWetDark: 0.28, pavementWetRough: 0.5,
+    pavementWetDark: 0.5, pavementWetRough: 0.5,
   },
   // ---- fake light streaks (medium / low) ----
-  streaks: { gain: 1.9, width: 1.0, maxDist: 150, fadeFrom: 60, limit: 2600 },
+  streaks: { gain: 4.5, width: 0.7, maxDist: 150, fadeFrom: 70, limit: 2600, smear: 1.25, ripple: 1.0 },
   // ---- dirt at the base of walls and kerbs ----
   dirt: { baseHeight: 1.7, strength: 0.5, kerbStrength: 0.22 },
   // ---- street kit (card t_f6cdfefb): modelled shop fronts, awnings, balconies, roofs along the slice ----

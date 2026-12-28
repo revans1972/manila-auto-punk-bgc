@@ -3,6 +3,7 @@
 // shared by every building of that variant. No Math.random: window patterns come from mulberry32 seeded by
 // the variant index, so they are byte-identical across reloads and frames.
 import * as T from '../vendor/three.module.min.js';
+import { registerLight, onTick } from './daycycle.js';
 import { litWarmWhite, litCyan, litMagenta } from './palette/night.js';
 
 export const FACADE_VARIANTS = 4;
@@ -39,54 +40,50 @@ export function variantForBuilding(index) {
   return Math.floor(mulberry32(0x51ED00 + index)() * FACADE_VARIANTS);
 }
 
-const textures = new Map();   // variant -> CanvasTexture (painted once)
+const textures = new Map();   // variant -> {map, glow} CanvasTextures (painted once)
 const materials = new Map();  // variant -> MeshStandardMaterial (created once)
 
+// Two canvases from the same seeded rolls: `map` = daytime wall + glass (lit windows are NOT bright here),
+// `glow` = black with only the lit windows (emissive map, scaled by lightsOn()).
 function paintVariant(v) {
   const cfg = VARIANT[v];
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = TEX_PX;
-  const g = canvas.getContext('2d');
+  const mk = () => { const c = document.createElement('canvas'); c.width = c.height = TEX_PX; return c; };
+  const cm = mk(), cg = mk(), gm = cm.getContext('2d'), gg = cg.getContext('2d');
   const rnd = mulberry32(v + 1);            // seed keyed only by variant index
-  g.fillStyle = '#0c0a16';                  // dark concrete between windows
-  g.fillRect(0, 0, TEX_PX, TEX_PX);
+  gm.fillStyle = '#d4d0dc'; gm.fillRect(0, 0, TEX_PX, TEX_PX);  // wall (tinted by the hour via material.color)
+  gg.fillStyle = '#000'; gg.fillRect(0, 0, TEX_PX, TEX_PX);
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
     const x = c * CELL + (CELL - WIN_W) / 2, y = r * CELL + (CELL - WIN_H) / 2;
     const roll = rnd(), pick = rnd(), shade = rnd();
-    if (roll < cfg.lit) {
-      g.fillStyle = hex(LIT[cfg.mix[Math.floor(pick * cfg.mix.length)]]);
-    } else {
-      const k = 18 + Math.floor(shade * 14);  // dark glass, slight variation
-      g.fillStyle = `rgb(${k},${k + 6},${k + 22})`;
-    }
-    g.fillRect(x, y, WIN_W, WIN_H);
+    const k = 70 + Math.floor(shade * 30);   // glass, slight variation
+    gm.fillStyle = `rgb(${k},${k + 12},${k + 40})`; gm.fillRect(x, y, WIN_W, WIN_H);
+    if (roll < cfg.lit) { gg.fillStyle = hex(LIT[cfg.mix[Math.floor(pick * cfg.mix.length)]]); gg.fillRect(x, y, WIN_W, WIN_H); }
   }
-  const tex = new T.CanvasTexture(canvas);
-  tex.wrapS = tex.wrapT = T.RepeatWrapping;
-  tex.colorSpace = T.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
+  const mkTex = (cv) => { const t = new T.CanvasTexture(cv); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; };
+  return { map: mkTex(cm), glow: mkTex(cg) };
 }
 
 export function facadeTexture(v) {
   let t = textures.get(v);
   if (!t) { t = paintVariant(v); textures.set(v, t); }
-  return t;
+  return t.map;
 }
 
 export function facadeMaterial(v) {
   let m = materials.get(v);
   if (!m) {
-    const tex = facadeTexture(v);
+    facadeTexture(v); const t = textures.get(v);
     m = new T.MeshStandardMaterial({
-      color: 0x2a2638,          // dark base
-      map: tex,
+      color: 0x2a2638,          // wall tint, overwritten every frame from the palette
+      map: t.map,
       emissive: 0xffffff,       // lit windows glow through the emissive map
-      emissiveMap: tex,
-      emissiveIntensity: 1.6,
+      emissiveMap: t.glow,
+      emissiveIntensity: 0,     // set by registerLight below
       roughness: 0.8,           // matte: facades do not mirror the sky
       metalness: 0,
     });
+    registerLight(m, 1.6);                      // windows glow only as lightsOn() says
+    onTick(st => m.color.copy(st.facadeColor)); // wall brightness follows the hour
     materials.set(v, m);
   }
   return m;

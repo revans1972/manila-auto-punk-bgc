@@ -1,5 +1,6 @@
 // The player vehicle: model, driving physics (step), and the shared state object `st`.
 import * as T from '../vendor/three.module.min.js';
+import { registerLight } from './daycycle.js';
 import { ground, hitsBuilding } from './world.js';
 
 // st: x,y metres from centre (y north), a heading radians, v speed m/s
@@ -15,6 +16,7 @@ export function jeepney(color, accent) { // original jeepney-style greybox: long
   // night lights: emissive boxes only, no Light objects. Travel direction is local +z (see car rotation in createCar/step).
   const headM = new T.MeshStandardMaterial({ color: 0xfff6dc, emissive: 0xfff1c8, emissiveIntensity: 3 });
   const tailM = new T.MeshStandardMaterial({ color: 0x440000, emissive: 0xff1010, emissiveIntensity: 2.5 });
+  registerLight(headM, 3); registerLight(tailM, 2.5); // follow lightsOn()
   for (const x of [-0.85, 0.85]) {
     const h = new T.Mesh(new T.BoxGeometry(0.6, 0.34, 0.1), headM); h.position.set(x, 1.05, 2.63); grp.add(h);
     const t = new T.Mesh(new T.BoxGeometry(0.56, 0.32, 0.1), tailM); t.position.set(x, 1.05, -2.63); grp.add(t);

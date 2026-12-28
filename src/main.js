@@ -5,8 +5,7 @@ import { st, createCar, step } from './car.js';
 import { createTraffic, updateTraffic } from './traffic.js';
 import { keys, initControls } from './controls.js';
 import { camera, initCamera, updateCamera } from './camera.js';
-import { addSky } from './sky.js';
-import { fogColor } from './palette/night.js';
+import { initDayCycle, updateDayCycle, state as time, setHour, lightsOn } from './daycycle.js';
 
 const renderer = new T.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -14,10 +13,7 @@ renderer.setSize(innerWidth, innerHeight);
 document.body.appendChild(renderer.domElement);
 
 const scene = new T.Scene();
-addSky(scene); // night dome: skyTop -> horizonGlow (palette/night.js)
-scene.fog = new T.Fog(fogColor, 160, 1000); // fog = horizon glow, so far towers fade into the glow
-scene.add(new T.HemisphereLight(0xdff3ff, 0x5a4a3a, 1.6));
-const sun = new T.DirectionalLight(0xfff1d6, 1.4); sun.position.set(200, 400, 150); scene.add(sun);
+initDayCycle(scene, camera); // sky, fog, sun/moon, lights: all driven by the clock (daycycle.js)
 
 buildWorld(scene);
 const spawn = findSpawn();
@@ -29,12 +25,13 @@ initCamera();
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 
 const build = document.querySelector('meta[name=build]')?.content || 'dev';
-window.__game = { st, keys, renderer, scene, camera, build };
+window.__game = { st, keys, renderer, scene, camera, build, setHour, lightsOn, dayState: time };
+Object.defineProperty(window.__game, 'time', { get: () => time.hour, enumerable: true }); // 0-24 h
 
 let prev = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
-  step(dt, keys); updateTraffic(dt); updateCamera();
+  step(dt, keys); updateTraffic(dt); updateCamera(); updateDayCycle(dt);
   renderer.render(scene, camera);
   requestAnimationFrame(loop);
 }

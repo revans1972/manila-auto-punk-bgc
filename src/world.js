@@ -1,8 +1,10 @@
 // World: ground, parks, roads, pavements, buildings, collision. Data comes from window.BGC (data/*.js).
 import * as T from '../vendor/three.module.min.js';
 import { facadeMaterial, facadeMaterialCount, variantForBuilding, tileUVs } from './facades.js';
+import { registerTint } from './daycycle.js';
 import { litMagenta } from './palette/night.js';
 
+const tinted = (mat, c) => { registerTint(mat, c); return mat; }; // colour follows the hour (daycycle.js)
 const TG = window.BGC.elev;
 export const D = window.BGC.city;
 
@@ -27,13 +29,14 @@ function addGround(scene) {
   const gp = new T.PlaneGeometry(2400, 2400, 80, 80); gp.rotateX(-Math.PI / 2);
   for (let k = 0; k < gp.attributes.position.count; k++) gp.attributes.position.setY(k, ground(gp.attributes.position.getX(k), -gp.attributes.position.getZ(k)) - 0.2);
   gp.computeVertexNormals();
-  scene.add(new T.Mesh(gp, new T.MeshLambertMaterial({ color: 0xb9b0a0 })));
+  scene.add(new T.Mesh(gp, tinted(new T.MeshLambertMaterial({ color: 0xb9b0a0 }), 0xb9b0a0)));
 }
 
 function addParks(scene) {
+  const parkMat = tinted(new T.MeshLambertMaterial({ color: 0x123d2c, side: T.DoubleSide }), 0x123d2c); // one shared material
   D.P.forEach(p => {
     const s = new T.Shape(); p.forEach((q, i) => i ? s.lineTo(q[0], q[1]) : s.moveTo(q[0], q[1]));
-    const m = new T.Mesh(new T.ShapeGeometry(s), new T.MeshLambertMaterial({ color: 0x123d2c, side: T.DoubleSide }));
+    const m = new T.Mesh(new T.ShapeGeometry(s), parkMat);
     m.rotation.x = -Math.PI / 2; m.position.y = 0.05; scene.add(m);
   });
 }
@@ -50,7 +53,7 @@ function addRoads(scene) { // one merged mesh of quads
     }
   });
   // wet night asphalt: near-black, low roughness so the sun/sky light gives a sheen (no env map: cheap, no reflection pass)
-  scene.add(flatMesh(pos, 0x17171c, new T.MeshStandardMaterial({ color: 0x17171c, roughness: 0.25, metalness: 0, side: T.DoubleSide })));
+  scene.add(flatMesh(pos, 0x17171c, tinted(new T.MeshStandardMaterial({ color: 0x17171c, roughness: 0.25, metalness: 0, side: T.DoubleSide }), 0x17171c)));
 }
 
 function addPavements(scene) { // 2.5 m strips either side of each road, 15 cm kerb height
@@ -67,7 +70,7 @@ function addPavements(scene) { // 2.5 m strips either side of each road, 15 cm k
       });
     }
   });
-  scene.add(flatMesh(pos, 0xc9c4b8));
+  scene.add(flatMesh(pos, 0xc9c4b8, tinted(new T.MeshLambertMaterial({ color: 0xc9c4b8, side: T.DoubleSide }), 0xc9c4b8)));
 }
 
 // Night facades: every building takes one of FACADE_VARIANTS shared materials (lit-window textures, cached per variant).

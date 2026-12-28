@@ -21,3 +21,13 @@ Everything runs from plain files: no build step, no CDN. `index.html` loads the 
 **src/camera.js** - chase camera: `camera`, `initCamera()`, `updateCamera()` (follow offset, speed-based FOV).
 
 **src/main.js** - entry: creates renderer, scene, sky colour, fog and lights, calls the build/init functions in order, exposes `window.__game = { st, keys, renderer, scene, camera, build }` (the check reads this - keep it), and runs the render loop. New per-frame updates go in `loop()`.
+
+## Time of day (card m02b) - use this, never hard-code night
+`src/daycycle.js` owns the 24 h clock: `window.__game.time` (0-24). Default: 12 real minutes per day, starts 17:00. URL: `?t=21.5` pins the hour, `?day=<minutes>` sets the day length.
+- `lightsOn()` -> 0..1: 0 at midday, 1 from dusk to night, fading out after sunrise. Use it for anything that glows.
+- `registerLight(material, baseIntensity)` -> that material's `emissiveIntensity` = base * lightsOn() every frame (windows, head/tail lights, signs, street lamps). Do NOT set emissive yourself.
+- `registerTint(material, baseHex)` -> ground-type materials (road, paint, grass): colour = base * `state.worldShade`, darker at night.
+- `state` (read only): `hour, lights, sunUp, moonUp, sunDir, moonDir, facadeColor, fogColor, worldShade`. `onTick(fn)` runs fn(state) every frame. `setHour(h)` jumps the clock.
+- Palettes: `src/palette/{night,sunrise,day,sunset,dusk}.js`, same export names (sky colours, fog, light, facade, `lights`); blended by keyframes in `daycycle.js` (KEYS). Add a new blended value = add the name to every palette file + FIELDS_C/FIELDS_N.
+- `src/sky.js` draws dome, stars, sun and moon discs. No real lights or shadows (fps ~32): blend colours and material values only.
+- Check any look at hours 06, 12, 18, 19.5 and 23 (`?t=6`, ...): `py -3.12 check/shots_m02b.py` writes the strip.

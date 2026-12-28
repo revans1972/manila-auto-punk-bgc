@@ -1,9 +1,9 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="build" content="20261228-100424"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<!doctype html><html><head><meta charset="utf-8"><meta name="build" content="20261228-101312"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>Manila Auto Punk - BGC</title>
 <style>
 html,body{margin:0;height:100%;background:#07040f;overflow:hidden;font-family:sans-serif;color:#9ff}
 canvas{display:block;touch-action:none}
-#hud{position:fixed;top:6px;left:8px;font-size:13px;background:#0008;padding:4px 6px;border-radius:4px}
+#hud{position:fixed;top:6px;left:8px;max-width:calc(100% - 130px);font-size:13px;background:#0008;padding:4px 6px;border-radius:4px}
 .pad{position:fixed;bottom:18px;width:150px;height:150px}
 #dpad{left:14px}
 #dpad div{position:absolute;width:48px;height:48px;background:#0ff2;border:2px solid #0ff8;border-radius:10px;color:#fff;text-align:center;line-height:48px;font-size:20px;user-select:none}
@@ -12,12 +12,14 @@ canvas{display:block;touch-action:none}
 #btns div{position:absolute;width:96px;height:96px;border-radius:48px;background:#f0f2;border:2px solid #f0fa;color:#fff;text-align:center;line-height:96px;font-size:20px;font-weight:bold;user-select:none}
 #gasb{right:0;bottom:0}#brkb{right:110px;bottom:10px;background:#f802;border-color:#f08}
 #speed{position:fixed;top:6px;right:8px;font-size:18px;background:#0008;padding:4px 8px;border-radius:4px}
+#clock{position:fixed;top:40px;right:8px;font-size:14px;background:#0008;padding:2px 8px;border-radius:4px}
 #credit{position:fixed;bottom:2px;right:8px;font-size:10px;color:#9aa}
 </style></head><body>
 <div id="hud">Manila Auto Punk - BGC. D-pad drives; GAS and BRAKE on the right.</div>
 <div id="dpad" class="pad"><div id="up">&#9650;</div><div id="down">&#9660;</div><div id="left">&#9664;</div><div id="right">&#9654;</div></div>
 <div id="btns" class="pad"><div id="gasb">GAS</div><div id="brkb">BRAKE</div></div>
 <div id="speed">0 km/h</div>
+<div id="clock">--:--</div>
 <div id="credit">Map data (c) OpenStreetMap contributors</div>
 <script src="data/elevation.js"></script>
 <script src="data/city.js"></script>

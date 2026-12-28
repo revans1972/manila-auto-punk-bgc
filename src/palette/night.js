@@ -11,3 +11,13 @@ export const roadBase = 0x2a2a33;     // dark wet asphalt
 export const litWarmWhite = 0xfff1d6; // lit windows, warm white
 export const litCyan = 0x3ef0ff;      // lit windows / signs, cyan
 export const litMagenta = 0xff33cc;   // lit windows / signs, magenta
+
+// Day-cycle fields (card m02b). Every palette file exports the same names; daycycle.js blends them.
+export const fogNear = 160, fogFar = 1000;
+export const hemiSky = 0xdff3ff, hemiGround = 0x5a4a3a, hemiInt = 1.2;
+export const lightColor = 0xfff1d6, lightInt = 1.0;                   // moon/sun directional light
+export const facadeColor = 0x080710;   // wall tint (windows are separate, see lightsOn)
+export const discColor = 0xe8ecff;     // colour of the sun/moon disc when it is up (moon at night)
+export const stars = 1;                // 0..1 star opacity
+export const lights = 1;               // 0..1 lightsOn() value at this keyframe
+export const worldShade = 0x6a6a92;   // multiplies ground, road, pavement and park colours (registerTint)

@@ -6,8 +6,8 @@ export const SETTINGS = {
     lampSpacing: 35,        // metres between street lamps
     lampOffset: 0.9,        // metres from carriageway edge onto pavement
     lampHeight: 7.2,        // pole height (matches geometry)
-    poolSize: 13,            // diameter of the soft road decal
-    poolOpacity: 0.8, poolWetCut: 0.55,      // max opacity at night
+    poolSize: 10,            // diameter of the soft road decal
+    poolOpacity: 0.42, poolWetCut: 0.55,      // max opacity at night
     treeSpacing: 36,        // metres between avenue trees
     parkTreeDensity: 80,    // m² per tree
     parkTreeMin: 4,
@@ -20,7 +20,7 @@ export const SETTINGS = {
   colours: {
     lampMetal: 0x2a2a30,
     lampGlow: 0xffcc66,
-    pool: 0xffeebb,
+    pool: 0xffa24a,
     busStop: 0x8899a6,
     bollard: 0xcc5533,
     bin: 0x445566,
@@ -98,6 +98,15 @@ export const SETTINGS = {
   streaks: { gain: 4.5, width: 0.7, maxDist: 150, fadeFrom: 70, limit: 2600, smear: 1.25, ripple: 1.0 },
   // ---- dirt at the base of walls and kerbs ----
   dirt: { baseHeight: 1.7, strength: 0.5, kerbStrength: 0.22 },
+  // ---- night look (card t_60f91613): fill light and glow strengths that must never clip ----
+  night: {
+    treeGain: 2.4,                 // trees/props use worldShade (made for ground); this lifts them so the shape reads in cool fill light
+    groundGlow: 0.035,               // road + pavement texture self-glow at night (was 0.42: lit the pale pavement colour like a lamp)
+    paveDim: 0.3,                  // pavement slab brightness multiplier at night (1 = same as day)
+    kerbGlow: 0.05,                // pavement + kerb self-glow at night (was 0.55 = brighter than anything else)
+    photoFloor: 0.2, photoTint: [0.62, 0.78, 1.2],   // photo walls never go darker than this at night; moonlit blue cast
+    glowLo: 0.18, glowHi: 0.7, glowGain: 0.55,       // light-map mask: window patches below Lo stay dark, above Hi glow fully; gain of the glow
+  },
   // ---- parked tricycles: [metres ahead of the spawn, metres right of the road centre (negative = left kerb), livery, extra turn in radians] ----
   parked: { list: [[34, 3.05, 1, 0.12], [58, 3.1, 4, -0.1], [86, -3.1, 7, 0.08]] },
   // ---- wall and cloth surfaces (card t_0ad6b800): textures drawn in code, sampled by world position ----

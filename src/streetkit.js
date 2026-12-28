@@ -305,20 +305,21 @@ export function planKit(id, poly, h) {
 
 // ------------------------------------------------------------------------------------------------ material
 let MAT = null, UK = { value: new T.Vector2(0, 0.2) }, UTONE = { value: new T.Vector3(1, 1, 1) };
-const SURF = SETTINGS.surface;
+const SURF = SETTINGS.surface, NT = SETTINGS.night;
 // Wall surface: plaster tone + stains + rain streaks + dirt at the base, drawn from a small tiling texture sampled by WORLD position
 // (so every bay matches its neighbours), corrugated roll-down shutters, woven awning cloth, and a little bump on the plaster.
 function kitMaterial(tex) {
   const plaster = plasterTexture(), fabric = fabricTexture();
   const m = new T.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, map: tex, roughness: KS.roughness, metalness: 0, bumpMap: plaster, bumpScale: SURF.bump });
   const wh = n => { const e = TEX.find(t => t.name === n); return e ? new T.Vector2(e.wm, e.hm) : new T.Vector2(12, 9.6); };
-  const U = { tUp: { value: ATLAS.upDay }, tUpL: { value: ATLAS.upLight }, tSh: { value: ATLAS.shDay }, tShL: { value: ATLAS.shLight }, uUpWH: { value: [...Array(12).keys()].map(i => wh(UPPER[i % UPPER.length])) }, uShWH: { value: SHOPS.map(wh) }, uPh: { value: new T.Vector4(SURF.photoGain, SURF.photoLight, KS.groundHeight, 3.2 / KS.floorHeight) }, uKit: UK, uTone: UTONE, tPlaster: { value: plaster }, tFabric: { value: fabric }, uSurf: { value: new T.Vector4(SURF.plasterScale, SURF.stain, SURF.streak, SURF.baseDirt) }, uSurf2: { value: new T.Vector4(SURF.baseHeight, SURF.weaveScale, SURF.shutterPitch, SURF.grain) } };
+  const U = { tUp: { value: ATLAS.upDay }, tUpL: { value: ATLAS.upLight }, tSh: { value: ATLAS.shDay }, tShL: { value: ATLAS.shLight }, uUpWH: { value: [...Array(12).keys()].map(i => wh(UPPER[i % UPPER.length])) }, uShWH: { value: SHOPS.map(wh) }, uPh: { value: new T.Vector4(SURF.photoGain, SURF.photoLight, KS.groundHeight, 3.2 / KS.floorHeight) }, uKit: UK, uTone: UTONE, uNG: { value: new T.Vector4(NT.glowLo, NT.glowHi, NT.glowGain, 0) }, tPlaster: { value: plaster }, tFabric: { value: fabric }, uSurf: { value: new T.Vector4(SURF.plasterScale, SURF.stain, SURF.streak, SURF.baseDirt) }, uSurf2: { value: new T.Vector4(SURF.baseHeight, SURF.weaveScale, SURF.shutterPitch, SURF.grain) } };
   const bump = T.ShaderChunk.bumpmap_pars_fragment.replaceAll('vBumpMapUv', 'kitUV()').replaceAll('texture2D( bumpMap, ', 'kitBump( ').replace('vec2 dHdxy_fwd()', 'vec4 kitBump( vec2 p ) { return vec4( texture2D( bumpMap, p ).a * kitMask() ); } vec2 dHdxy_fwd()');
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aEmit; attribute vec2 aG; attribute vec3 aP; varying vec4 vEmit; varying vec3 vKW, vKN, vKP; varying vec2 vKG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEmit = aEmit; vKG = aG; vKP = aP; vKW = ( modelMatrix * vec4( position, 1.0 ) ).xyz; vKN = normalize( mat3( modelMatrix ) * normal );');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec4 vEmit; varying vec3 vKW, vKN, vKP; varying vec2 vKG; uniform vec2 uKit; uniform vec3 uTone; uniform sampler2D tUp, tUpL, tSh, tShL; uniform vec2 uUpWH[12], uShWH[3]; uniform vec4 uPh; vec3 phE = vec3( 0.0 ); uniform sampler2D tPlaster, tFabric; uniform vec4 uSurf, uSurf2;
+      varying vec4 vEmit; varying vec3 vKW, vKN, vKP; varying vec2 vKG; uniform vec2 uKit; uniform vec3 uTone; uniform sampler2D tUp, tUpL, tSh, tShL; uniform vec2 uUpWH[12], uShWH[3]; uniform vec4 uPh; vec3 phE = vec3( 0.0 ); uniform vec4 uNG; vec3 phGlow( vec3 e ) { float l = dot( e, vec3( 0.299, 0.587, 0.114 ) ); return e * smoothstep( uNG.x, uNG.y, l ) * uNG.z; }   // light map as a soft mask: only the bright window patches glow
+      uniform sampler2D tPlaster, tFabric; uniform vec4 uSurf, uSurf2;
       // photo facade: wall coordinates in metres -> one cell of the atlas, mirrored so there are no seams; the light atlas lights the real windows at night
       vec3 photoAlbedo( float kk ) {
         vec3 n = normalize( vKN ); bool shop = kk > 10.5; int ci = int( shop ? vKP.y + 0.5 : vKP.x + 0.5 );
@@ -356,12 +357,12 @@ function kitMaterial(tex) {
         roughnessFactor = clamp( roughnessFactor + kWall * ( pl2.a - 0.5 ) * 0.25 - kShut * 0.3 + kAwn * 0.1 - kWin * 0.6, 0.12, 1.0 );`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
         metalnessFactor = mix( metalnessFactor, 0.5, kWin );   // window glass picks up sky / room reflections from the environment map`)
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vEmit.rgb * uKit.x + kitTex.rgb * vEmit.w * uKit.y + phE * uKit.x * uKit.x * uPh.y;');
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vEmit.rgb * uKit.x + kitTex.rgb * vEmit.w * uKit.y + phGlow( phE ) * uKit.x * uKit.x * uPh.y;');
   };
   onTick(st => {
     const lum = st.facadeColor.r * 0.3 + st.facadeColor.g * 0.5 + st.facadeColor.b * 0.2;
     m.color.setRGB(lum, lum, lum).lerp(st.facadeColor, KS.tintShare).multiplyScalar(KS.dayGain);   // palette tint, but the wall colours stay warm
-    { const c = m.color, mean = (c.r + c.g + c.b) / 3 || 1e-3, k = Math.min(KS.photoDay, mean / KS.photoRef * KS.photoDay); UTONE.value.set(1 + (c.r / mean - 1) * KS.photoTint, 1 + (c.g / mean - 1) * KS.photoTint, 1 + (c.b / mean - 1) * KS.photoTint).multiplyScalar(k); }   // photo walls: brightness follows the time of day (same curve the paint palette used), colour only lightly tinted
+    { const c = m.color, mean = (c.r + c.g + c.b) / 3 || 1e-3, k = Math.min(KS.photoDay, mean / KS.photoRef * KS.photoDay); UTONE.value.set(1 + (c.r / mean - 1) * KS.photoTint, 1 + (c.g / mean - 1) * KS.photoTint, 1 + (c.b / mean - 1) * KS.photoTint).multiplyScalar(Math.max(k, NT.photoFloor * st.lights)); const nb = st.lights; UTONE.value.x *= 1 + (NT.photoTint[0] - 1) * nb; UTONE.value.y *= 1 + (NT.photoTint[1] - 1) * nb; UTONE.value.z *= 1 + (NT.photoTint[2] - 1) * nb; }   // photo walls: brightness follows the time of day (same curve the paint palette used), colour only lightly tinted
     UK.value.set(st.lights, KS.signDay + (KS.signNight - KS.signDay) * st.lights);
     m.roughness = KS.roughness - 0.3 * weather.wet;
   });

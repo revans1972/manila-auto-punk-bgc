@@ -84,9 +84,9 @@ export function addStreetProps(scene) {
   const poolMesh = new T.InstancedMesh(poolGeoBase, poolMat, S.limits.pools); poolMesh.userData.noReflect = true;
 
   const treeMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 });
-  registerTint(treeMat, 0xffffff);
+  registerTint(treeMat, 0xffffff, SETTINGS.night.treeGain);
   treeMat.emissive.set(S.colours.treeDark); registerLight(treeMat, 0.18);
-  const mkCardMat = tex => { const m = new T.MeshStandardMaterial({ map: tex, vertexColors: true, alphaTest: 0.5, side: T.DoubleSide, roughness: 0.85, metalness: 0 }); registerTint(m, 0xffffff); m.emissive.set(S.colours.treeDark); registerLight(m, 0.18); return m; };
+  const mkCardMat = tex => { const m = new T.MeshStandardMaterial({ map: tex, vertexColors: true, alphaTest: 0.5, side: T.DoubleSide, roughness: 0.85, metalness: 0 }); registerTint(m, 0xffffff, SETTINGS.night.treeGain); m.emissive.set(S.colours.treeDark); registerLight(m, 0.18); return m; };
   const rainMesh = new T.InstancedMesh(M.rainTreeGeo(), treeMat, S.limits.trees);
   const rainCardMesh = new T.InstancedMesh(M.rainCardsGeo(), mkCardMat(M.clumpTexture()), S.limits.trees);
   const palmMesh = new T.InstancedMesh(M.palmGeo(), treeMat, S.limits.trees);

@@ -34,7 +34,7 @@ export function lightsOn() { return state.lights; }
 
 const lightMats = [], tints = [], ticks = [];
 /** Ground-type materials (road, pavement, grass, paint): colour = baseColor * worldShade, so they darken at night. baseColor = hex number. */
-export function registerTint(mat, baseColor) { const base = new T.Color(baseColor); tints.push([mat, base]); mat.color.copy(base).multiply(state.worldShade); }
+export function registerTint(mat, baseColor, gain = 1) { const base = new T.Color(baseColor).multiplyScalar(gain); tints.push([mat, base]); mat.color.copy(base).multiply(state.worldShade); }
 /** Make `mat.emissiveIntensity` follow lightsOn(): intensity = baseIntensity * lightsOn(). For windows, lamps, signs, head/tail lights. */
 export function registerLight(mat, baseIntensity) { lightMats.push([mat, baseIntensity]); mat.emissiveIntensity = baseIntensity * state.lights; }
 /** Call fn(state) after every clock update, for custom effects. */

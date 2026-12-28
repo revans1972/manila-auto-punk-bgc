@@ -4,7 +4,7 @@
 //   Paint (centre, lane, edge lines, stop lines, zebras) is merged geometry laid from the same road data.
 //   The raster is built in code at load: no image files.  surfaceAt(x,y) tells the car what it is on.
 import * as T from '../vendor/three.module.min.js';
-import { registerTint, registerLight } from './daycycle.js';
+import { registerTint, registerLight, onTick } from './daycycle.js';
 import { ground, D, roadWidth, laneCount } from './world.js';
 import { detailTexture, normalTexture, patchTexture } from './asphalt.js';
 import { SETTINGS } from './settings.js';
@@ -190,10 +190,12 @@ function gridMesh(x0, x1, y0, y1, step, mat, drop) {
   const m = new T.Mesh(g, mat); return m;
 }
 
+const PAVE_NIGHT = { value: 1 };
 function groundMaterial(tex) {
+  onTick(st => { PAVE_NIGHT.value = 1 + (SETTINGS.night.paveDim - 1) * st.lights; });
   const mat = new T.MeshStandardMaterial({ map: tex, color: 0xffffff, roughness: 0.85, metalness: 0 });
   registerTint(mat, 0xffffff);
-  mat.emissive.set(0xffffff); mat.emissiveMap = tex; registerLight(mat, 0.42); // street glow: the ground stays readable after dark
+  mat.emissive.set(0xffffff); mat.emissiveMap = tex; registerLight(mat, SETTINGS.night.groundGlow); // street glow: the ground stays readable after dark
   const det = detailTexture(), patch = patchTexture(), nrm = normalTexture(), R = SETTINGS.road;
   ROAD.patchTex = patch; ROAD.classTex = tex;
   mat.onBeforeCompile = (sh) => {
@@ -201,13 +203,13 @@ function groundMaterial(tex) {
       uRoad: { value: new T.Vector4(R.dryRough, R.trackRough, R.wetRough, R.puddleRough) },
       uDark: { value: new T.Vector4(R.wetDark, R.puddleDark, R.puddleThresholdDry, R.puddleThresholdWet) },
       uGlossK: { value: new T.Vector4(R.reflectGain, R.reflectFilm, R.grainSlope, R.pavementWetDark) },
-      uPave: { value: new T.Vector4(SETTINGS.props.pavement.tile, SETTINGS.props.pavement.joint, SETTINGS.props.pavement.jointDark, SETTINGS.props.pavement.tileVar) }, uPaveFade: { value: SETTINGS.props.pavement.fadeAt } });
+      uPave: { value: new T.Vector4(SETTINGS.props.pavement.tile, SETTINGS.props.pavement.joint, SETTINGS.props.pavement.jointDark, SETTINGS.props.pavement.tileVar) }, uPaveFade: { value: SETTINGS.props.pavement.fadeAt }, uPaveNight: PAVE_NIGHT });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec2 vWP;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xyz; vWP = vW.xz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vW; varying vec2 vWP;
       uniform sampler2D tDetail, tPatch, tNorm, tReflect;
-      uniform float uWet, uTime, uPlaneY, uRefl, uSpillK; uniform vec4 uSpillP[8]; uniform vec3 uSpillC[8]; uniform mat4 uReflMat; uniform vec3 uSky; uniform vec4 uRoad, uDark, uGlossK, uPave; uniform float uPaveFade;
+      uniform float uWet, uTime, uPlaneY, uRefl, uSpillK; uniform vec4 uSpillP[8]; uniform vec3 uSpillC[8]; uniform mat4 uReflMat; uniform vec3 uSky; uniform vec4 uRoad, uDark, uGlossK, uPave; uniform float uPaveFade, uPaveNight;
       float hash21( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
       float wA, wV, wG, track, puddle;`)
       .replace('#include <map_fragment>', `
@@ -235,6 +237,7 @@ function groundMaterial(tex) {
           float gum = step( 0.88, hash21( floor( sp * 2.0 ) + 7.0 ) ) * smoothstep( 0.4, 0.05, length( fract( sp * 2.0 ) - 0.5 ) );   // dark stains and chewing-gum blots on the slabs
           pav *= 1.0 - 0.3 * gum * fadeK * step( 0.5, wV );
         }
+        pav *= uPaveNight;   // pavement slabs go dark grey at night (the lamp pools lift them again)
         float m = wA * dt.r * pt + pav + wG * dt.b;
         diffuseColor.rgb *= gs.rgb * m;
         diffuseColor.rgb *= 1.0 - uDark.x * uWet * wA - ( uDark.y - uDark.x ) * puddle - uGlossK.w * uWet * wV;
@@ -379,7 +382,7 @@ function addKerbs(scene, field) {
     }
   });
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3));
-  const mat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, metalness: 0, side: T.DoubleSide }); registerTint(mat, 0xe4e0d6); mat.emissive.set(0xbbbbaa); registerLight(mat, 0.55);
+  const mat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, metalness: 0, side: T.DoubleSide }); registerTint(mat, 0xe4e0d6); mat.emissive.set(0xbbbbaa); registerLight(mat, SETTINGS.night.kerbGlow);
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uWetK = ROAD.u.uWet; sh.uniforms.uKd = { value: SETTINGS.dirt.kerbStrength };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vKW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvKW = (modelMatrix * vec4(position, 1.0)).xyz;');

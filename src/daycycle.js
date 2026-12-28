@@ -26,7 +26,7 @@ export const state = {
   facadeColor: new T.Color(),    // wall tint
   worldShade: new T.Color(),     // multiplier for ground/road/pavement colours
   fogColor: new T.Color(),
-  sunDir: new T.Vector3(), moonDir: new T.Vector3(),
+  sunDir: new T.Vector3(), moonDir: new T.Vector3(), lightDir: new T.Vector3(0, 1, 0), shadowK: 1, sunLight: null,
 };
 
 /** 0..1: how much man-made light is on. 0 at midday, 1 from dusk through the night, fades out after sunrise. */
@@ -54,15 +54,15 @@ function blend(h) {
   for (const f of FIELDS_N) cur[f] = p0[f] + (p1[f] - p0[f]) * k;
 }
 
-let sky, fog, hemi, sunLight, camRef;
+let sky, fog, hemi, sunLight, camRef, sceneRef;
 const tmpDir = new T.Vector3(), tintSun = new T.Color();
 
 export function initDayCycle(scene, camera) {
-  camRef = camera;
+  camRef = camera; sceneRef = scene;
   sky = addSky(scene);
   fog = scene.fog = new T.Fog(0xffffff, 160, 1000);
   hemi = new T.HemisphereLight(0xffffff, 0x000000, 1); scene.add(hemi);
-  sunLight = new T.DirectionalLight(0xffffff, 1); scene.add(sunLight); // no shadows, ever (fps)
+  sunLight = new T.DirectionalLight(0xffffff, 1); scene.add(sunLight); state.sunLight = sunLight; // shadows: shadows.js (high/medium only)
   updateDayCycle(0);
 }
 
@@ -75,8 +75,8 @@ export function updateDayCycle(dt) {
   blend(h);
   // sun rises east (+x) at 06:00, peaks at noon, sets west at 18:00; moon is exactly opposite
   const a = (h - 6) / 12 * Math.PI;
-  state.sunDir.set(Math.cos(a), Math.sin(a) * 0.8, -0.2).normalize();
-  state.moonDir.set(-Math.cos(a), -Math.sin(a) * 0.8, 0.2).normalize();
+  state.sunDir.set(Math.cos(a), Math.sin(a) * SETTINGS.sun.lift, SETTINGS.sun.south * (0.3 + 0.7 * Math.max(0, Math.sin(a)))).normalize();  // December sun stands to the south: shadows fall across the street
+  state.moonDir.set(-Math.cos(a), -Math.sin(a) * SETTINGS.sun.lift, -SETTINGS.sun.south * (0.3 + 0.7 * Math.max(0, Math.sin(a)))).normalize();
   state.sunUp = Math.max(0, state.sunDir.y); state.moonUp = Math.max(0, state.moonDir.y);
   state.lights = cur.lights;
   state.facadeColor.copy(cur.facadeColor); state.worldShade.copy(cur.worldShade); state.fogColor.copy(cur.fogColor);
@@ -91,10 +91,15 @@ export function updateDayCycle(dt) {
     state.fogColor.copy(cur.fogColor);
   }
   fog.color.copy(cur.fogColor); fog.near = cur.fogNear; fog.far = cur.fogFar;
-  hemi.color.copy(cur.hemiSky); hemi.groundColor.copy(cur.hemiGround); hemi.intensity = cur.hemiInt;
+  // sun + sky: by day the directional sun does the work and the sky fill is lower, so shadows have contrast; the environment map adds soft bounce on EVERY kit material
+  const LT = SETTINGS.light, dayW = smooth(Math.min(1, Math.max(0, (state.sunDir.y + 0.02) / 0.2))), lowSun = smooth(Math.min(1, Math.max(0, (state.sunDir.y + 0.1) / 0.12))), hs = 1 - (1 - LT.hemiDay) * lowSun;   // the sky fill drops as soon as the sun clears the horizon, so golden-hour shadows are deep
+  hemi.color.copy(cur.hemiSky); hemi.groundColor.copy(cur.hemiGround); hemi.intensity = cur.hemiInt * hs;
+  cur.lightInt *= 1 + (LT.sunDay - 1) * dayW;
+  if (sceneRef.environment) sceneRef.environmentIntensity = (LT.envNight + (LT.envDay - LT.envNight) * dayW) * (1 - 0.35 * wt);
   // directional light: blend its direction from moon to sun as the sun climbs past the horizon; never below 0.2 up
   const w = smooth(Math.min(1, Math.max(0, (state.sunDir.y + 0.15) / 0.3)));
-  tmpDir.copy(state.moonDir).lerp(state.sunDir, w).normalize(); tmpDir.y = Math.max(0.2, tmpDir.y);
+  tmpDir.copy(state.moonDir).lerp(state.sunDir, w).normalize(); tmpDir.y = Math.max(0.13, tmpDir.y);
+  state.lightDir.copy(tmpDir); state.shadowK = w + (1 - w) * SETTINGS.shadows.nightShadow;
   sunLight.position.copy(tmpDir).multiplyScalar(400);
   sunLight.color.copy(cur.lightColor); sunLight.intensity = cur.lightInt;
 

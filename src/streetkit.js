@@ -19,11 +19,14 @@ import { weather } from './weather.js';
 import { camera } from './camera.js';
 import { mulberry32 } from './geom.js';
 import { ground, roadDist } from './world.js';
+import { makeShadowProxy } from './shadows.js';
+import { plasterTexture, fabricTexture, loadPhotoAtlases } from './surfaces.js';
+import { TEX } from './photo.js';
 
 const KS = SETTINGS.kit, SL = SETTINGS.slice;
 const FILES = { awning: 'kit_shop_awning', canopy: 'kit_shop_canopy', balcony: 'kit_upper_balcony', windows: 'kit_upper_windows', roof: 'kit_roof' };
-const SOLID = 0, WALL = 1, WALL2 = 2, AWN = 3, WIN = 4, GLASS = 5, SIGN = 6, GLOW = 7;
-const kindOf = n => n === 'wall' ? WALL : n === 'wall2' ? WALL2 : n === 'awn_a' ? AWN : n === 'window' ? WIN : n === 'shopglass' ? GLASS : n === 'sign' ? SIGN : n.startsWith('glow_') ? GLOW : SOLID;
+const SOLID = 0, WALL = 1, WALL2 = 2, AWN = 3, WIN = 4, GLASS = 5, SIGN = 6, GLOW = 7, SHUT = 8, AWN2 = 9, PUP = 10, PSHOP = 11;   // PUP: upper wall = photo facade, PSHOP: shop front = shop photo (card t_0ad6b800)   // SHUT: closed shop shutter (baked from shop glass), AWN2: cloth that keeps its own colour (white stripe)
+const kindOf = n => n === 'wall' ? WALL : n === 'wall2' ? WALL2 : n === 'awn_a' ? AWN : n === 'window' ? WIN : n === 'shopglass' ? GLASS : n === 'sign' ? SIGN : n.startsWith('glow_') ? GLOW : n === 'awn_b' ? AWN2 : SOLID;
 
 const PIECE = {};   // name -> { hi, lo }   arrays: pos nor uv kind col comp idx (typed), n verts, t tris
 const stats = { planned: 0, bays: 0, edges: 0, tall: 0, hiChunks: 0, loChunks: 0, hiTris: 0, loTris: 0, bakes: 0 };
@@ -64,7 +67,22 @@ function components(geo) {          // connected triangle groups -> [{ bbox, tri
   return { root: v => find(v) };
 }
 
-function preparePiece(gltf) {
+/** Vertex clustering: vertices inside the same `cell`-metre box become one (position, normal, uv averaged); collapsed triangles are dropped. */
+function simplify(geo, cell) {
+  const P = geo.attributes.position, N = geo.attributes.normal, U = geo.attributes.uv, idx = geo.index.array, key = new Map(), map = new Int32Array(P.count);
+  const pos = [], nor = [], uv = [], cnt = [];
+  for (let i = 0; i < P.count; i++) {
+    const k = Math.round(P.getX(i) / cell) + ',' + Math.round(P.getY(i) / cell) + ',' + Math.round(P.getZ(i) / cell);
+    let c = key.get(k); if (c === undefined) { c = cnt.length; key.set(k, c); cnt.push(0); pos.push(0, 0, 0); nor.push(0, 0, 0); uv.push(0, 0); }
+    map[i] = c; cnt[c]++; pos[c * 3] += P.getX(i); pos[c * 3 + 1] += P.getY(i); pos[c * 3 + 2] += P.getZ(i); nor[c * 3] += N.getX(i); nor[c * 3 + 1] += N.getY(i); nor[c * 3 + 2] += N.getZ(i); if (U) { uv[c * 2] += U.getX(i); uv[c * 2 + 1] += U.getY(i); }
+  }
+  for (let c = 0; c < cnt.length; c++) { pos[c * 3] /= cnt[c]; pos[c * 3 + 1] /= cnt[c]; pos[c * 3 + 2] /= cnt[c]; const l = Math.hypot(nor[c * 3], nor[c * 3 + 1], nor[c * 3 + 2]) || 1; nor[c * 3] /= l; nor[c * 3 + 1] /= l; nor[c * 3 + 2] /= l; uv[c * 2] /= cnt[c]; uv[c * 2 + 1] /= cnt[c]; }
+  const out = [];
+  for (let i = 0; i < idx.length; i += 3) { const a = map[idx[i]], b = map[idx[i + 1]], c = map[idx[i + 2]]; if (a !== b && b !== c && a !== c) out.push(a, b, c); }
+  return { n: cnt.length, pos, nor, uv, idx: out };
+}
+
+function preparePiece(gltf, pname) {
   gltf.scene.updateMatrixWorld(true);
   const parts = [];                        // { name, kind, geo }
   gltf.scene.traverse(m => {
@@ -74,30 +92,36 @@ function preparePiece(gltf) {
     parts.push({ name, kind: kindOf(name), geo: g, col: (kindOf(name) === GLOW && mat.emissive.getHex() ? mat.emissive : mat.color).toArray() });
   });
   // window components (each pane lights on its own): per mesh. hi = full detail, mid = without frames, trims, plants
-  const accs = { hi: new Acc(), mid: new Acc() }, drops = { hi: KS.hiDrop, mid: [...KS.hiDrop, ...KS.midDrop] };
+  const accs = { hi: new Acc(), mid: new Acc(), ph: new Acc() }, drops = { hi: KS.hiDrop, mid: [...KS.hiDrop, ...KS.midDrop], ph: [...KS.hiDrop, ...KS.midDrop, ...(pname === 'windows' ? ['window', 'trim', 'frame'] : pname === 'balcony' ? ['window'] : [])] };   // ph: upper floors over a photo facade: no kit windows (the photo has them), only what sticks out
   const winComps = [];
   for (const p of parts) {
     const pos = p.geo.attributes.position, nor = p.geo.attributes.normal, uv = p.geo.attributes.uv, idx = p.geo.index.array;
     const comp = p.kind === WIN ? components(p.geo) : null, compId = new Map();
     const cid = [];
     for (let i = 0; i < pos.count; i++) { let c = 0; if (comp) { const r = comp.root(i); if (!compId.has(r)) compId.set(r, compId.size); c = compId.get(r); } cid.push(c); }
-    for (const tier of ['hi', 'mid']) {
+    for (const tier of ['hi', 'mid', 'ph']) {
       if (drops[tier].includes(p.name)) continue;
       const acc = accs[tier], base = acc.n;
+      if (tier !== 'hi' && KS.midSimplify && (p.name === 'awn_a' || p.name === 'awn_b')) {   // awning cloth: the scalloped edge is not seen from 15 m, so merge vertices closer than midSimplify metres
+        const S = simplify(p.geo, KS.midSimplify), sp = S.pos, sn = S.nor, su = S.uv;
+        for (let i = 0; i < S.n; i++) acc.vert([sp[i * 3], sp[i * 3 + 1], sp[i * 3 + 2]], [sn[i * 3], sn[i * 3 + 1], sn[i * 3 + 2]], [su[i * 2], su[i * 2 + 1]], p.kind, p.col, 0);
+        for (const j of S.idx) acc.idx.push(j + base);
+        continue;
+      }
       for (let i = 0; i < pos.count; i++) acc.vert([pos.getX(i), pos.getY(i), pos.getZ(i)], [nor.getX(i), nor.getY(i), nor.getZ(i)], uv ? [uv.getX(i), uv.getY(i)] : [0, 0], p.kind, p.col, cid[i]);
       for (let i = 0; i < idx.length; i++) acc.idx.push(idx[i] + base);
     }
     if (p.kind === WIN) winComps.push({ geo: p.geo, comp, ids: compId });
   }
-  return { parts, hi: accs.hi.done(), mid: accs.mid.done(), winComps };
+  return { parts, hi: accs.hi.done(), mid: accs.mid.done(), ph: accs.ph.done(), winComps };
 }
 
 // light version: wall quad, one quad per window pane, shop glass quad, sign quad, awning box (or balcony slab)
-function lightPiece(name, src) {
+function lightPiece(name, src, noWin) {
   const a = new Acc(), by = k => src.parts.filter(p => p.name === k);
   const W = by('wall')[0]; if (W) { const b = bboxOf([W.geo]); a.quadXY(b[0], b[2], b[1], b[3], 0, WALL, [1, 1, 1], 0); }
   const T1 = by('trim')[0]; if (T1 && name === 'roof') { const b = bboxOf([T1.geo]); a.box([b[0], b[1], b[2], b[3], b[4], 0.1], SOLID, T1.col); }
-  for (const w of src.winComps) {            // one quad per pane
+  for (const w of noWin ? [] : src.winComps) {            // one quad per pane (none over a photo facade)
     const pos = w.geo.attributes.position, idx = w.geo.index.array, boxes = new Map();
     for (let i = 0; i < pos.count; i++) { const id = w.ids.get(w.comp.root(i)); let b = boxes.get(id); if (!b) boxes.set(id, b = [1e9, -1e9, 1e9, -1e9]); b[0] = Math.min(b[0], pos.getX(i)); b[1] = Math.max(b[1], pos.getX(i)); b[2] = Math.min(b[2], pos.getY(i)); b[3] = Math.max(b[3], pos.getY(i)); }
     for (const [id, b] of boxes) a.quadXY(b[0], b[2], b[1], b[3], -0.03, WIN, by('window')[0].col, id);
@@ -113,16 +137,39 @@ function lightPiece(name, src) {
   return a.done();
 }
 
-const SKIRT = (() => { const a = new Acc(); a.quadXY(-3, -0.95, 3, 0.08, 0, WALL2, [1, 1, 1], 0); const p = a.done(); return { hi: p, mid: p, lo: p }; })();
+// projecting blade sign (sticks out at right angles from the wall) and potted plants on the pavement: built here, no Blender piece needed
+const BLADE = (() => {
+  const a = new Acc(), x = -2.3, y0 = 0, y1 = 0.62, z0 = -1.95, z1 = -0.45, dark = [0.07, 0.07, 0.08];
+  a.quadQ([x + 0.05, y0, z1], [x + 0.05, y0, z0], [x + 0.05, y1, z0], [x + 0.05, y1, z1], [1, 0, 0], SIGN, [1, 1, 1], 0);
+  a.quadQ([x - 0.05, y0, z0], [x - 0.05, y0, z1], [x - 0.05, y1, z1], [x - 0.05, y1, z0], [-1, 0, 0], SIGN, [1, 1, 1], 0);
+  a.box([x - 0.05, x + 0.05, y1 - 0.02, y1 + 0.02, z0, z1], SOLID, dark);   // frame top
+  a.box([x - 0.03, x + 0.03, y1 + 0.02, y1 + 0.07, z0 + 0.1, 0], SOLID, dark);   // bracket arm
+  const p = a.done(); return { hi: p, mid: p, ph: p, lo: p, lop: p };
+})();
+const POTS = (() => {
+  const a = new Acc(), pot = [0.45, 0.2, 0.12], leaf = [[0.1, 0.32, 0.1], [0.14, 0.4, 0.12]];
+  [[-2.15, -0.55, 0.52], [1.9, -0.5, 0.62]].forEach(([cx, cz, h], q) => {
+    const S = 8, r0 = 0.2, r1 = 0.27, v0 = a.n;           // pot: tapered 8-sided prism
+    for (let i = 0; i < S; i++) { const t = i / S * Math.PI * 2, c = Math.cos(t), s = Math.sin(t); a.vert([cx + c * r0, 0, cz + s * r0], [c, 0.2, s], [0, 0], SOLID, pot, 0); a.vert([cx + c * r1, 0.36, cz + s * r1], [c, 0.2, s], [0, 1], SOLID, pot, 0); }
+    for (let i = 0; i < S; i++) { const j = (i + 1) % S, A = v0 + i * 2, B = v0 + j * 2; a.idx.push(A, B, A + 1, B, B + 1, A + 1); }
+    const cy = 0.36 + h * 0.45, R = h * 0.5, rows = 4, seg = 8, b0 = a.n;   // foliage: a squashed ball
+    for (let r = 0; r <= rows; r++) for (let i = 0; i < seg; i++) { const ph = r / rows * Math.PI, t = i / seg * Math.PI * 2, nx = Math.sin(ph) * Math.cos(t), ny = Math.cos(ph), nz = Math.sin(ph) * Math.sin(t); a.vert([cx + nx * R, cy + ny * R * 0.8, cz + nz * R], [nx, ny, nz], [0, 0], SOLID, leaf[(r + i + q) % 2], 0); }
+    for (let r = 0; r < rows; r++) for (let i = 0; i < seg; i++) { const j = (i + 1) % seg, A = b0 + r * seg + i, B = b0 + r * seg + j, C = A + seg, D = B + seg; a.idx.push(A, C, B, B, C, D); }
+  });
+  const p = a.done(); return { hi: p, mid: p, ph: p, lo: p, lop: p };
+})();
+const SKIRT = (() => { const a = new Acc(); a.quadXY(-3, -0.95, 3, 0.08, 0, WALL2, [1, 1, 1], 0); const p = a.done(); return { hi: p, mid: p, ph: p, lo: p, lop: p }; })();
 
-let preloaded = null;
+let preloaded = null, ATLAS = null;
+const UPPER = ['old1', 'old2', 'old3', 'old4', 'mid1', 'mid4'], SHOPS = ['shop1', 'shop3', 'shop5'];   // photo facades used on the slice (game/tex)
 export async function preloadKit() {
   if (preloaded) return preloaded;
   const loader = new GLTFLoader();
+  ATLAS = loadPhotoAtlases(UPPER, SHOPS);
   preloaded = Promise.all(Object.entries(FILES).map(async ([k, f]) => {
-    const g = await loader.loadAsync('models/' + f + '.glb'), src = preparePiece(g);
-    PIECE[k] = { hi: src.hi, mid: src.mid, lo: lightPiece(k, src) };
-  })).then(() => { PIECE.skirt = SKIRT; });
+    const g = await loader.loadAsync('models/' + f + '.glb'), src = preparePiece(g, k);
+    PIECE[k] = { hi: src.hi, mid: src.mid, ph: src.ph, lo: lightPiece(k, src), lop: lightPiece(k, src, true), parts: src.parts.map(p => [p.name, p.geo.index.count / 3]) };
+  })).then(async () => { ATLAS = await ATLAS; PIECE.skirt = SKIRT; PIECE.blade = BLADE; PIECE.pots = POTS; });
   return preloaded;
 }
 
@@ -147,6 +194,7 @@ const roofUV = i => { i %= ROOFC.cols * ROOFC.rows; const x = (i % ROOFC.cols) *
 const SIGN_UV = [...Array(WIDE.cols * WIDE.rows).keys()].map(wideUV), ROOF_UV = [...Array(ROOFC.cols * ROOFC.rows).keys()].map(roofUV);
 
 // ------------------------------------------------------------------------------------------------ planning
+const aoBays = [];                       // contact-shadow strip along every shop bay
 const bayPts = [];                       // map position of every planned bay (trees keep clear of shop fronts)
 const cells = new Map();                 // chunk key -> { items: [], fills: [], cx, cz, ... }
 const sliceC = () => ({ x: SL.spawn.x + Math.cos(SL.spawn.a) * SL.ahead, y: SL.spawn.y + Math.sin(SL.spawn.a) * SL.ahead });
@@ -163,7 +211,7 @@ export function planKit(id, poly, h) {
   const tower = h > KS.towerFrom, kitTop = KS.groundHeight + floors * KS.floorHeight;
   const rng = mulberry32(Math.imul(id | 0 || 1, 2246822519) ^ 0xC0FFEE);
   const wallC = lin(KS.walls[Math.floor(rng() * KS.walls.length)]), awnC = lin(KS.awnings[Math.floor(rng() * KS.awnings.length)]);
-  const seed = (id | 0) * 31 + 7;
+  const seed = (id | 0) * 31 + 7, upI = Math.floor(rng() * UPPER.length), shI = Math.floor(rng() * SHOPS.length), uOff = rng() * 40;   // which photo this building wears, and where along it the wall starts
   for (let i = 0; i < n; i++) {
     const A = poly[i], B = poly[(i + 1) % n], dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy);
     if (L < KS.minEdge) continue;
@@ -175,9 +223,12 @@ export function planKit(id, poly, h) {
     for (let k = 0; k < nb; k++) {
       const t = off0 + KS.bayWidth * (k + 0.5), px = A[0] + ux * t, py = A[1] + uy * t, gy = ground(px, py) - 0.05, wx = px, wz = -py;
       const ch = chunkOf(wx, wz), colBalc = rng() < KS.balconyShare, bs = seed * 131 + i * 17 + k;
-      const add = (piece, y, extra) => ch.items.push({ piece, x: wx, y, z: wz, c: cs, s: sn, wall: wallC, awn: awnC, seed: bs * 13 + Math.round(y * 10), ...extra });
+      const add = (piece, y, extra) => ch.items.push({ piece, x: wx, y, z: wz, c: cs, s: sn, gy, up: upI, sh: shI, uo: uOff, wall: wallC, awn: awnC, seed: bs * 13 + Math.round(y * 10), ...extra });
       add('skirt', gy, { floor: -1 });
       add(rng() < KS.canopyShare ? 'canopy' : 'awning', gy, { floor: -1, sign: Math.floor(rng() * SIGN_UV.length), shop: hash01(bs, 1) < KS.litShops });
+      if (hash01(bs, 5) < KS.bladeShare) add('blade', gy + KS.bladeHeight, { floor: -1, sign: Math.floor(hash01(bs, 6) * ROOF_UV.length), roofSign: true });
+      if (hash01(bs, 7) < KS.potShare) add('pots', gy, { floor: -1 });
+      aoBays.push([wx, gy, wz, cs, sn]);
       for (let f = 0; f < floors; f++) add(colBalc ? 'balcony' : 'windows', gy + KS.groundHeight + f * KS.floorHeight, { floor: f });
       if (!tower) add('roof', gy + kitTop, { floor: 99, sign: Math.floor(rng() * ROOF_UV.length), roofSign: true });
       bayPts.push([px, py]); stats.bays++;
@@ -186,7 +237,7 @@ export function planKit(id, poly, h) {
     const fillH = kitTop + (tower ? 0 : 0.9);
     for (const [s0, s1] of [[0, off0], [L - off0, L]]) if (s1 - s0 > 0.05) {
       const ax = A[0] + ux * s0, ay = A[1] + uy * s0, bx = A[0] + ux * s1, by = A[1] + uy * s1, g0 = ground((ax + bx) / 2, (ay + by) / 2) - 0.05;
-      chunkOf((ax + bx) / 2, -(ay + by) / 2).fills.push({ ax, ay, bx, by, y0: g0 - 0.95, y1: g0 + fillH, wall: wallC, nx, ny });
+      chunkOf((ax + bx) / 2, -(ay + by) / 2).fills.push({ ax, ay, bx, by, y0: g0 - 0.95, y1: g0 + fillH, wall: wallC, nx, ny, up: upI, uo: uOff });
     }
     edges.set(i, nb); stats.edges++; any = true;
   }
@@ -197,32 +248,88 @@ export function planKit(id, poly, h) {
 
 // ------------------------------------------------------------------------------------------------ material
 let MAT = null, UK = { value: new T.Vector2(0, 0.2) };
+const SURF = SETTINGS.surface;
+// Wall surface: plaster tone + stains + rain streaks + dirt at the base, drawn from a small tiling texture sampled by WORLD position
+// (so every bay matches its neighbours), corrugated roll-down shutters, woven awning cloth, and a little bump on the plaster.
 function kitMaterial(tex) {
-  const m = new T.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, map: tex, roughness: KS.roughness, metalness: 0 });
+  const plaster = plasterTexture(), fabric = fabricTexture();
+  const m = new T.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, map: tex, roughness: KS.roughness, metalness: 0, bumpMap: plaster, bumpScale: SURF.bump });
+  const wh = n => { const e = TEX.find(t => t.name === n); return e ? new T.Vector2(e.wm, e.hm) : new T.Vector2(12, 9.6); };
+  const U = { tUp: { value: ATLAS.upDay }, tUpL: { value: ATLAS.upLight }, tSh: { value: ATLAS.shDay }, tShL: { value: ATLAS.shLight }, uUpWH: { value: UPPER.map(wh) }, uShWH: { value: SHOPS.map(wh) }, uPh: { value: new T.Vector4(SURF.photoGain, SURF.photoLight, KS.groundHeight, 0) }, uKit: UK, tPlaster: { value: plaster }, tFabric: { value: fabric }, uSurf: { value: new T.Vector4(SURF.plasterScale, SURF.stain, SURF.streak, SURF.baseDirt) }, uSurf2: { value: new T.Vector4(SURF.baseHeight, SURF.weaveScale, SURF.shutterPitch, SURF.grain) } };
+  const bump = T.ShaderChunk.bumpmap_pars_fragment.replaceAll('vBumpMapUv', 'kitUV()').replaceAll('texture2D( bumpMap, ', 'kitBump( ').replace('vec2 dHdxy_fwd()', 'vec4 kitBump( vec2 p ) { return vec4( texture2D( bumpMap, p ).a * kitMask() ); } vec2 dHdxy_fwd()');
   m.onBeforeCompile = sh => {
-    sh.uniforms.uKit = UK;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aEmit; varying vec4 vEmit;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEmit = aEmit;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vEmit; uniform vec2 uKit;')
-      .replace('#include <map_fragment>', 'vec4 kitTex = texture2D( map, vMapUv );\n diffuseColor.rgb *= mix( vec3( 1.0 ), kitTex.rgb, vEmit.w );')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vEmit.rgb * uKit.x + kitTex.rgb * vEmit.w * uKit.y;');
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aEmit; attribute vec2 aG; attribute vec3 aP; varying vec4 vEmit; varying vec3 vKW, vKN, vKP; varying vec2 vKG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEmit = aEmit; vKG = aG; vKP = aP; vKW = ( modelMatrix * vec4( position, 1.0 ) ).xyz; vKN = normalize( mat3( modelMatrix ) * normal );');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec4 vEmit; varying vec3 vKW, vKN, vKP; varying vec2 vKG; uniform vec2 uKit; uniform sampler2D tUp, tUpL, tSh, tShL; uniform vec2 uUpWH[6], uShWH[3]; uniform vec4 uPh; vec3 phE = vec3( 0.0 ); uniform sampler2D tPlaster, tFabric; uniform vec4 uSurf, uSurf2;
+      // photo facade: wall coordinates in metres -> one cell of the atlas, mirrored so there are no seams; the light atlas lights the real windows at night
+      vec3 photoAlbedo( float kk ) {
+        vec3 n = normalize( vKN ); bool shop = kk > 10.5; int ci = int( shop ? vKP.y + 0.5 : vKP.x + 0.5 );
+        vec2 wh = shop ? uShWH[ci] : uUpWH[ci];
+        vec2 uvw = vec2( ( abs( n.x ) > abs( n.z ) ? vKW.z : vKW.x ) + vKP.z, shop ? vKG.y : vKG.y - uPh.z ) / wh;
+        vec2 m = clamp( abs( mod( uvw + 1.0, 2.0 ) - 1.0 ), 0.004, 0.996 );
+        vec4 rc = shop ? vec4( 0.0, float( ci ) * 0.33333, 1.0, 0.33333 ) : vec4( mod( float( ci ), 3.0 ) / 3.0, floor( float( ci ) / 3.0 ) * 0.5, 0.33333, 0.5 );
+        vec2 uv = rc.xy + m * rc.zw, dx = dFdx( uvw ) * rc.zw, dy = dFdy( uvw ) * rc.zw; vec3 c;
+        if ( shop ) { c = textureGrad( tSh, uv, dx, dy ).rgb; phE = textureGrad( tShL, uv, dx, dy ).rgb; } else { c = textureGrad( tUp, uv, dx, dy ).rgb; phE = textureGrad( tUpL, uv, dx, dy ).rgb; }
+        return c;
+      }
+      vec2 kitUV() { vec3 n = normalize( vKN ); return abs( n.y ) > 0.7 ? vKW.xz * uSurf.x : ( abs( n.x ) > abs( n.z ) ? vKW.zy : vKW.xy ) * uSurf.x; }
+      float kitMask() { float k = vKG.x; return step( 0.5, k ) * step( k, 2.5 ); }`)
+      .replace('#include <bumpmap_pars_fragment>', bump)
+      .replace('#include <map_fragment>', `vec4 kitTex = texture2D( map, vMapUv );
+        diffuseColor.rgb *= mix( vec3( 1.0 ), kitTex.rgb, vEmit.w );
+        float kK = vKG.x, kH = vKG.y;
+        float kWall = step( 0.5, kK ) * step( kK, 2.5 ), kAwn = step( 2.5, kK ) * step( kK, 3.5 ) + step( 8.5, kK ) * step( kK, 9.5 ), kPh = step( 9.5, kK ), kShut = step( 7.5, kK ) * step( kK, 8.5 ), kSolid = 1.0 - step( 0.5, kK );
+        vec2 pu = kitUV(); vec4 pl = texture2D( tPlaster, pu ), pl2 = texture2D( tPlaster, pu * 3.7 + 0.31 );
+        float dirt = ( 1.0 - smoothstep( 0.0, uSurf2.x, kH ) ) * ( 0.55 + 0.9 * pl2.g ) * uSurf.w;   // damp and splash at the foot of every wall
+        float stain = pl.g * uSurf.y, streak = pl.b * smoothstep( 1.2, 3.5, kH ) * uSurf.z;
+        vec3 mulW = vec3( 0.4 + pl.r * 1.2 ) * mix( vec3( 1.0 ), vec3( 0.66, 0.6, 0.54 ), clamp( stain, 0.0, 1.0 ) ) * mix( vec3( 1.0 ), vec3( 0.7, 0.7, 0.72 ), clamp( streak, 0.0, 1.0 ) );
+        vec3 dirtC = mix( vec3( 1.0 ), vec3( 0.42, 0.38, 0.34 ), clamp( dirt, 0.0, 0.85 ) );
+        vec3 mulA = vec3( 0.7 + 0.6 * texture2D( tFabric, pu * uSurf2.y ).r );
+        float cr = 0.5 + 0.5 * sin( kH * uSurf2.z ), rustK = clamp( pl.g * 1.4 + pl2.g * 0.6, 0.0, 1.0 );
+        vec3 mulS = vec3( 0.55 + 0.7 * cr ) * mix( vec3( 1.0 ), vec3( 0.9, 0.62, 0.45 ), rustK * 0.5 );
+        vec3 mulO = vec3( 1.0 - uSurf2.w + pl2.a * uSurf2.w * 2.0 ) * mix( vec3( 1.0 ), vec3( 0.75 ), pl.g * 0.5 );
+        vec3 phC = kPh > 0.5 ? photoAlbedo( kK ) * uPh.x : vec3( 1.0 );
+        vec3 mulP = phC * mix( vec3( 1.0 ), vec3( 0.8, 0.77, 0.74 ), clamp( stain * 0.5, 0.0, 1.0 ) ) * mix( vec3( 1.0 ), vec3( 0.82 ), streak * 0.5 );
+        diffuseColor.rgb *= ( kPh * mulP + kWall * mulW + kAwn * mulA + kShut * mulS + kSolid * mulO + ( 1.0 - kWall - kAwn - kShut - kSolid - kPh ) ) * mix( vec3( 1.0 ), dirtC, 1.0 - step( 3.5, kK ) * step( kK, 7.5 ) );`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        float kWin = step( 3.5, kK ) * step( kK, 5.5 );
+        roughnessFactor = clamp( roughnessFactor + kWall * ( pl2.a - 0.5 ) * 0.25 - kShut * 0.3 + kAwn * 0.1 - kWin * 0.6, 0.12, 1.0 );`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+        metalnessFactor = mix( metalnessFactor, 0.5, kWin );   // window glass picks up sky / room reflections from the environment map`)
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vEmit.rgb * uKit.x + kitTex.rgb * vEmit.w * uKit.y + phE * uKit.x * uPh.y;');
   };
   onTick(st => {
     const lum = st.facadeColor.r * 0.3 + st.facadeColor.g * 0.5 + st.facadeColor.b * 0.2;
-    m.color.setRGB(lum, lum, lum).lerp(st.facadeColor, KS.tintShare).multiplyScalar(KS.dayGain);   // palette tint, but the wall colours stay warm const f = KS.nightFloor; m.color.r = Math.max(m.color.r, f[0]); m.color.g = Math.max(m.color.g, f[1]); m.color.b = Math.max(m.color.b, f[2]);
+    m.color.setRGB(lum, lum, lum).lerp(st.facadeColor, KS.tintShare).multiplyScalar(KS.dayGain);   // palette tint, but the wall colours stay warm
     UK.value.set(st.lights, KS.signDay + (KS.signNight - KS.signDay) * st.lights);
     m.roughness = KS.roughness - 0.3 * weather.wet;
   });
   return m;
 }
 
+// contact shadow: a soft dark strip on the pavement along every shop front (one mesh, one draw call)
+function buildContact(scene) {
+  if (!aoBays.length) return;
+  const n = aoBays.length, pos = new Float32Array(n * 4 * 3), col = new Float32Array(n * 4 * 4), idx = new Uint32Array(n * 6), W = SURF.contactWidth, A = SURF.contactAlpha;
+  aoBays.forEach(([x, gy, z, c, s], b) => {
+    const pts = [[-3, 0, A], [3, 0, A], [3, -W, 0], [-3, -W, 0]];   // local x, local z (front = -z), alpha
+    pts.forEach(([lx, lz, a], i) => { const v = b * 4 + i; pos[v * 3] = x + c * lx + s * lz; pos[v * 3 + 1] = gy + 0.1; pos[v * 3 + 2] = z - s * lx + c * lz; col[v * 4 + 3] = a; });
+    idx.set([b * 4, b * 4 + 2, b * 4 + 1, b * 4, b * 4 + 3, b * 4 + 2], b * 6);
+  });
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('color', new T.BufferAttribute(col, 4)); g.setIndex(new T.BufferAttribute(idx, 1));
+  const mat = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
+  const mesh = new T.Mesh(g, mat); mesh.userData.noShadow = true; mesh.frustumCulled = false; mesh.renderOrder = 2; scene.add(mesh);
+}
+
 // ------------------------------------------------------------------------------------------------ baking one chunk
 const LIT_W = lin(KS.litWindowColour), LIT_S = lin(KS.litShopColour);
-const tierOf = (mode, it) => mode === 'far' ? 'lo' : mode === 'mid' ? 'mid' : (it.floor < KS.hiFloors ? 'hi' : 'mid');   // near: full detail on the lowest floors only
+const tierOf = (mode, it) => it.floor >= 0 && it.floor < 99 ? (mode === 'far' ? 'lop' : 'ph') : mode === 'far' ? 'lo' : mode === 'mid' ? 'mid' : (it.floor < KS.hiFloors ? 'hi' : 'mid');   // near: full detail on the lowest floors only
 function bake(ch, mode) {
   let nv = 0, nt = 0;
   for (const it of ch.items) { const p = PIECE[it.piece][tierOf(mode, it)]; nv += p.n; nt += p.t; }
   nv += ch.fills.length * 4; nt += ch.fills.length * 2;
-  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), col = new Float32Array(nv * 3), em = new Float32Array(nv * 4), idx = new Uint32Array(nt * 3);
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), col = new Float32Array(nv * 3), em = new Float32Array(nv * 4), gk = new Float32Array(nv * 2), ap = new Float32Array(nv * 3), idx = new Uint32Array(nt * 3);
   let v = 0, ti = 0;
   for (const it of ch.items) {
     const P = PIECE[it.piece][tierOf(mode, it)], c = it.c, s = it.s, sg = it.sign !== undefined ? (it.roofSign ? ROOF_UV[it.sign] : SIGN_UV[it.sign]) : null;
@@ -231,19 +338,19 @@ function bake(ch, mode) {
       pos[v * 3] = it.x + c * x + s * z; pos[v * 3 + 1] = it.y + y; pos[v * 3 + 2] = it.z - s * x + c * z;
       const nx = P.nor[i * 3], ny = P.nor[i * 3 + 1], nz = P.nor[i * 3 + 2]; nor[v * 3] = c * nx + s * nz; nor[v * 3 + 1] = ny; nor[v * 3 + 2] = -s * nx + c * nz;
       let u0 = P.uv[i * 2], u1 = P.uv[i * 2 + 1]; const k = P.kind[i], sc = P.col.subarray(i * 3, i * 3 + 3);
-      let r = sc[0], g = sc[1], b = sc[2], er = 0, eg = 0, eb = 0, ew = 0;
-      if (k === WALL) { r = it.wall[0]; g = it.wall[1]; b = it.wall[2]; }
+      let r = sc[0], g = sc[1], b = sc[2], er = 0, eg = 0, eb = 0, ew = 0, kc = k;
+      if (k === WALL) { r = g = b = 1; kc = it.floor === -1 ? PSHOP : PUP; }   // photo facade: the picture carries the colour
       else if (k === WALL2) { r = it.wall[0] * 0.6; g = it.wall[1] * 0.6; b = it.wall[2] * 0.6; }
       else if (k === AWN) { r = it.awn[0]; g = it.awn[1]; b = it.awn[2]; }
       else if (k === WIN) {
         if (hash01(it.seed, P.comp[i] + 11) < KS.litWindows) { r = LIT_W[0] * 0.4; g = LIT_W[1] * 0.4; b = LIT_W[2] * 0.4; er = LIT_W[0] * KS.windowNight; eg = LIT_W[1] * KS.windowNight; eb = LIT_W[2] * KS.windowNight; }
         else { r *= KS.darkWindow; g *= KS.darkWindow; b *= KS.darkWindow; }
       } else if (k === GLASS) {
-        if (it.shop) { r = LIT_S[0] * 0.4; g = LIT_S[1] * 0.4; b = LIT_S[2] * 0.4; er = LIT_S[0] * KS.shopNight; eg = LIT_S[1] * KS.shopNight; eb = LIT_S[2] * KS.shopNight; }
-        else { r *= 0.7; g *= 0.7; b *= 0.7; }
+        if (it.shop) { r = g = b = 1; kc = PSHOP; }   // shop photo (its own lit windows at night)
+        else { kc = SHUT; const q = 0.55 + hash01(it.seed, 3) * 0.5; r = 0.16 * q; g = 0.2 * q; b = 0.19 * q; }   // closed shop: roll-down shutter
       } else if (k === GLOW) { er = r * KS.glowNight; eg = g * KS.glowNight; eb = b * KS.glowNight; }
       else if (k === SIGN) { r = g = b = 1; ew = 1; if (sg) { u0 = sg[0] + u0 * (sg[2] - sg[0]); u1 = sg[1] + u1 * (sg[3] - sg[1]); } }
-      uv[v * 2] = u0; uv[v * 2 + 1] = u1; col[v * 3] = r; col[v * 3 + 1] = g; col[v * 3 + 2] = b; em[v * 4] = er; em[v * 4 + 1] = eg; em[v * 4 + 2] = eb; em[v * 4 + 3] = ew;
+      gk[v * 2] = kc; gk[v * 2 + 1] = it.y - it.gy + P.pos[i * 3 + 1]; ap[v * 3] = it.up; ap[v * 3 + 1] = it.sh; ap[v * 3 + 2] = it.uo; uv[v * 2] = u0; uv[v * 2 + 1] = u1; col[v * 3] = r; col[v * 3 + 1] = g; col[v * 3 + 2] = b; em[v * 4] = er; em[v * 4 + 1] = eg; em[v * 4 + 2] = eb; em[v * 4 + 3] = ew;
     }
     const base = v - P.n; for (let i = 0; i < P.idx.length; i++) idx[ti * 3 + i] = P.idx[i] + base; ti += P.t;
   }
@@ -251,7 +358,7 @@ function bake(ch, mode) {
     const base = v, n = [f.nx, 0, -f.ny];
     for (const [x, y, z, uu, vv] of [[f.ax, f.y0, -f.ay, 0, 0], [f.bx, f.y0, -f.by, 1, 0], [f.bx, f.y1, -f.by, 1, 1], [f.ax, f.y1, -f.ay, 0, 1]]) {
       pos[v * 3] = x; pos[v * 3 + 1] = y; pos[v * 3 + 2] = z; nor[v * 3] = n[0]; nor[v * 3 + 1] = 0; nor[v * 3 + 2] = n[2];
-      uv[v * 2] = uu; uv[v * 2 + 1] = vv; col[v * 3] = f.wall[0]; col[v * 3 + 1] = f.wall[1]; col[v * 3 + 2] = f.wall[2]; v++;
+      gk[v * 2] = PUP; ap[v * 3] = f.up; ap[v * 3 + 2] = f.uo; gk[v * 2 + 1] = y - (f.y0 + 0.95); uv[v * 2] = uu; uv[v * 2 + 1] = vv; col[v * 3] = 1; col[v * 3 + 1] = 1; col[v * 3 + 2] = 1; v++;
     }
     // winding: counter-clockwise seen from outside; (B-A) x up = (-ez, 0, ex) is the quad's front
     const ex = f.bx - f.ax, ez = -(f.by - f.ay);
@@ -261,7 +368,7 @@ function bake(ch, mode) {
   }
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3)); g.setAttribute('uv', new T.BufferAttribute(uv, 2));
-  g.setAttribute('color', new T.BufferAttribute(col, 3)); g.setAttribute('aEmit', new T.BufferAttribute(em, 4)); g.setIndex(new T.BufferAttribute(idx, 1));
+  g.setAttribute('color', new T.BufferAttribute(col, 3)); g.setAttribute('aEmit', new T.BufferAttribute(em, 4)); g.setAttribute('aG', new T.BufferAttribute(gk, 2)); g.setAttribute('aP', new T.BufferAttribute(ap, 3)); g.setIndex(new T.BufferAttribute(idx, 1));
   g.computeBoundingSphere(); stats.bakes++;
   return g;
 }
@@ -270,10 +377,11 @@ function bake(ch, mode) {
 const chunks = [];
 export function buildKit(scene) {
   if (!cells.size) return;
-  MAT = kitMaterial(signAtlas());
+  MAT = kitMaterial(signAtlas()); buildContact(scene);
   for (const ch of cells.values()) {
     ch.geo = { far: bake(ch, 'far') }; ch.mode = 'far';
     ch.mesh = new T.Mesh(ch.geo.far, MAT); ch.mesh.name = 'kit'; ch.mesh.userData.kit = true; scene.add(ch.mesh);
+    ch.proxy = makeShadowProxy(ch.geo.far); scene.add(ch.proxy);   // sun shadows: the light version of the cell
     stats.loTris += ch.geo.far.index.count / 3; chunks.push(ch);
   }
   let frame = 0;
@@ -283,7 +391,7 @@ export function buildKit(scene) {
     for (const ch of chunks) {
       const bs = ch.geo.far.boundingSphere, d = Math.hypot(cam.x - bs.center.x, cam.z - bs.center.z) - bs.radius, m = ch.mode, h = 5;   // h: hysteresis, metres
       let want = d < KS.hiRadius * rh + (m === 'near' ? h : 0) ? 'near' : d < KS.midRadius * rs + (m !== 'far' ? h : 0) ? 'mid' : 'far';
-      if (land && want === 'near' && Math.hypot(cam.x - bs.center.x, cam.z - bs.center.z) > KS.landNearR) want = 'mid';   // sideways view: the full-detail tier would blow the triangle budget
+      if (want === 'near' && Math.hypot(cam.x - bs.center.x, cam.z - bs.center.z) > (land ? KS.landNearR : KS.nearR)) want = 'mid';   // sideways view: the full-detail tier would blow the triangle budget
       if (want !== m && (want === 'far' || baked < KS.bakesPerTick)) {
         if (want !== 'far') { ch.geo[want] = ch.geo[want] || (baked++, bake(ch, want)); }
         ch.mesh.geometry = ch.geo[want];
@@ -295,7 +403,7 @@ export function buildKit(scene) {
     }
     stats.cells = num; stats.tris = tri;
   });
-  window.__kit = { stats, chunks, cells, KS, mat: MAT };
+  window.__kit = { stats, chunks, cells, KS, mat: MAT, PIECE };
   console.log(`[streetkit] ${stats.planned} buildings (${stats.tall} towers), ${stats.edges} edges, ${stats.bays} bays in ${chunks.length} cells, light version ${stats.loTris} tris`);
 }
 

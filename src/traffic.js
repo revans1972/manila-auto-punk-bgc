@@ -1,5 +1,6 @@
 // Moving traffic: 18 vehicles drive the OSM road graph on the right-hand side, slow for the vehicle ahead (and the player),
 // take random turns at junctions, and are recycled out of sight. Bumping one bounces both and raises the player's damage.
+import { vehicleProxy } from './shadows.js';
 import * as T from '../vendor/three.module.min.js';
 import { makeJeepney, makeTricycle, JEEPNEYS, TRICYCLES, addHeadlightPool } from './vehicles.js';
 import { makeTaxi, makeVan, makeBus, makeFarJeepney, makeFarTricycle } from './trafficmodels.js';
@@ -27,7 +28,7 @@ export function spawnVehicle(kind, liveryIndex = 0) {
   if (kind === 'jeepney' || kind === 'tricycle') {
     const o = pick(kind === 'jeepney' ? JEEPNEYS : TRICYCLES), near = (kind === 'jeepney' ? makeJeepney : makeTricycle)(o, true), u = near.userData;
     const far = (kind === 'jeepney' ? makeFarJeepney : makeFarTricycle)(o, u.length, u.width, u.height);
-    w.add(near, far); w.userData = { kind, length: u.length, width: u.width, name: u.name, setNear: (b) => { near.visible = b; far.visible = !b; } };
+    w.add(near, far); vehicleProxy(w, near, far); w.userData = { kind, length: u.length, width: u.width, name: u.name, setNear: (b) => { near.visible = b; far.visible = !b; } };
   } else {
     const m = kind === 'taxi' ? makeTaxi(pick(TAXI)) : kind === 'van' ? makeVan(pick(VAN)) : makeBus(pick(BUS));
     w.add(m); w.userData = { kind, length: m.userData.length, width: m.userData.width, setNear: () => {} };

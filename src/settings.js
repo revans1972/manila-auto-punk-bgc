@@ -57,10 +57,19 @@ export const SETTINGS = {
     autoWindow: 1.0,          // seconds measured per level (3 levels = 3 s at most)
     guardFps: 26,             // while raining: sustained fps below this drops a level
     levels: {
-      high:   { planar: true,  pixelRatio: 2,   rain: 3000, reflectScale: 0.5, streaks: false, post: true, bloom: true, bloomScale: 0.5,  msaa: 4, cones: 90, sprites: 220, headCones: true },
-      medium: { planar: false, pixelRatio: 1.5, rain: 1200, streaks: true,                    post: true, bloom: true, bloomScale: 0.25, msaa: 2, cones: 48, sprites: 140, headCones: true },
-      low:    { planar: false, pixelRatio: 1,   rain: 500,  streaks: true,                    post: true,  bloom: false,                  msaa: 2, cones: 0,   sprites: 70,  headCones: false },
+      high:   { planar: true,  pixelRatio: 2,   rain: 3000, reflectScale: 0.5, streaks: false, post: true, bloom: true, bloomScale: 0.5,  msaa: 4, shadowMap: 2048, cones: 90, sprites: 220, headCones: true },
+      medium: { planar: false, pixelRatio: 1.5, rain: 1200, streaks: true,                    post: true, bloom: true, bloomScale: 0.25, msaa: 2, shadowMap: 2048, cones: 48, sprites: 140, headCones: true },
+      low:    { planar: false, pixelRatio: 1,   rain: 500,  streaks: true,                    post: true,  bloom: false,                  msaa: 2, shadowMap: 0, cones: 0,   sprites: 70,  headCones: false },
     },
+  },
+  // ---- sun shadows (card t_0ad6b800): one directional shadow map that follows the car ----
+  light: { hemiDay: 0.34, sunDay: 1.9, envDay: 0.65, envNight: 0.12 },   // by day: sky fill x hemiDay, sun x sunDay (so shadows have contrast); environment map strength day / night
+  sun: { south: 0.72, lift: 0.62 },       // how far south of overhead the sun stands (0 = shadows only along the street)
+  shadows: {
+    box: 70,                 // metres: the shadow box around the car (square)
+    far: 260,                // metres from the light's back plane to the far plane (buildings up to ~100 m)
+    bias: -0.0004, normalBias: 0.04, radius: 2.2,   // acne / peter-panning trade-off; PCF soft radius
+    nightShadow: 0.45,       // share of the shadow kept when the moon is the light (moon is dim, shadows soft)
   },
   // ---- weather: showers come and go ----
   weather: {
@@ -87,6 +96,18 @@ export const SETTINGS = {
   streaks: { gain: 4.5, width: 0.7, maxDist: 150, fadeFrom: 70, limit: 2600, smear: 1.25, ripple: 1.0 },
   // ---- dirt at the base of walls and kerbs ----
   dirt: { baseHeight: 1.7, strength: 0.5, kerbStrength: 0.22 },
+  // ---- parked tricycles: [metres ahead of the spawn, metres right of the road centre (negative = left kerb), livery, extra turn in radians] ----
+  parked: { list: [[34, 3.05, 1, 0.12], [58, 3.1, 4, -0.1], [86, -3.1, 7, 0.08]] },
+  // ---- wall and cloth surfaces (card t_0ad6b800): textures drawn in code, sampled by world position ----
+  surface: {
+    photoGain: 1.0, photoLight: 1.6,   // facade photos on the kit walls: brightness, night window glow
+    plasterScale: 0.22,      // texture repeats per metre (the 256 px tile covers ~4.5 m)
+    bump: 0.55,              // plaster roughness / bump strength
+    stain: 0.9, streak: 0.8, // damp stains and rain streaks (share of full strength)
+    baseDirt: 0.9, baseHeight: 1.5,   // splash dirt at the foot of walls and kerbs: strength, height in metres
+    weaveScale: 6, shutterPitch: 55, grain: 0.18,   // awning cloth repeats per metre, shutter ribs per metre x 2pi, grain on trim
+    contactWidth: 0.9, contactAlpha: 0.5,   // dark strip on the pavement where walls meet it: width m, strength
+  },
   // ---- street kit (card t_f6cdfefb): modelled shop fronts, awnings, balconies, roofs along the slice ----
   slice: {
     // the slice: spawn street + first junction. Centre = spawn + `ahead` metres forward; radius covers ~300 m of street.
@@ -102,21 +123,24 @@ export const SETTINGS = {
     treeClear: 6.5,              // metres: street trees closer than this to a kit shop bay are left out (they hid the shop fronts)
     minEdge: 6.2,                // shorter edges keep the photo wall
     towerFrom: 22.4,             // buildings taller than this keep the photo surface above the kit floors
-    balconyShare: 0.45,          // share of upper bays that are balcony pieces (rest are plain window bays)
+    balconyShare: 0.22,          // share of upper bays that are balcony pieces (rest are plain window bays)
     canopyShare: 0.4,            // share of shop bays with the canopy design (rest have the striped awning)
     litWindows: 0.5,             // share of windows lit at night (stable per window)
     litShops: 0.8,               // share of shop glass lit at night
     hiRadius: 14, midRadius: 28, // metres from the camera: cells inside hiRadius get the full Blender detail on the lowest `hiFloors` floors,
-    landScale: 1, landHiScale: 1, landNearR: 14, farCutLand: 260,              // sideways view shows more street at once: detail radii shrink by this factor to stay inside the triangle budget
+    midSimplify: 0.22,           // metres: awning cloth in the mid tier merges vertices closer than this (0 = off)
+    nearR: 15, landScale: 1, landHiScale: 1, landNearR: 14,   // nearR / landNearR: full-detail cells must have their centre this close to the camera (shadows cost triangles, so the detailed tier stays under the car's nose)
+     farCutLand: 260,              // sideways view shows more street at once: detail radii shrink by this factor to stay inside the triangle budget
     hiFloors: 1,                 // cells inside midRadius the pieces without frames/trims/plants, further cells a light version (a few hundred tris per bay)
     bakesPerTick: 3,             // cells re-built per tick (spreads the work)
     hiDrop: ['shutter', 'chrome'],                      // parts always left out (triangle budget)
     midDrop: ['frame', 'trim', 'plant', 'pot', 'cloth1', 'cloth2', 'tank'],   // parts also left out of the mid version
+    bladeShare: 0.3, bladeHeight: 4.5, potShare: 0.35,   // projecting blade signs (share of shop bays, metres above the pavement) and potted plants
     chunk: 28,                   // metres, one merged mesh per cell
     dayGain: 4.6, tintShare: 0.3, nightFloor: [0.07, 0.065, 0.09],   // wall tint: palette facadeColor * dayGain, never darker than the floor
     signDay: 0.22, signNight: 1.15, windowNight: 1.5, shopNight: 1.0, glowNight: 2.6,   // emissive strengths
     roughness: 0.82,
-    walls: [0xe8d9b5, 0xd98f6a, 0x9cc4c0, 0xe6c84f, 0xc9d6e2, 0xe3a9b4, 0xb7c98a, 0xd8d2c4, 0xf0b27a, 0xcfa88a],   // warm Manila palette
+    walls: [0xe2d4b0, 0xcf9172, 0x9dbdb8, 0xdcc57a, 0xb6c5d4, 0xd9a3a6, 0xb2c586, 0xd0cabb, 0xe0ac80, 0xc09580],   // sun-faded paint: lower saturation, slight warm grey (signs, awnings and jeepneys stay bright)
     awnings: [0xc0122a, 0x0d5f8c, 0x0c7a4a, 0xd9541a, 0x6a1fc2, 0xe8a317, 0xb0306e],
     signColours: [['#b3122a', '#ffe9a8'], ['#0d3b8c', '#ffffff'], ['#f2b705', '#3a1500'], ['#0c7a4a', '#fff4c2'], ['#ffffff', '#c0122a'], ['#141414', '#39e6ff'], ['#6a1fc2', '#ffd9f4'], ['#d9541a', '#ffffff']],
     litWindowColour: 0xffc46b, litShopColour: 0xfff0c8, darkWindow: 0.55,
@@ -145,7 +169,7 @@ export const SETTINGS = {
       dusk:    { exposure: 1.35, sat: 1.12, contrast: 1.1, shadow: [0.05, 0.0, 0.07], cool: [0.0, 0.05, 0.1], warm: [0.16, 0.06, 0.0], split: 1.0, vig: 0.36 },
       sunset:  { exposure: 1.15, sat: 1.04, contrast: 1.05, shadow: [0.03, 0.01, 0.045], cool: [0.0, 0.02, 0.04], warm: [0.09, 0.04, -0.02], split: 1.0, vig: 0.3 },
       sunrise: { exposure: 1.1, sat: 1.05, contrast: 1.06, shadow: [0.03, 0.0, 0.05], cool: [0.0, 0.03, 0.05], warm: [0.1, 0.05, 0.0], split: 1.0, vig: 0.3 },
-      day:     { exposure: 1.1, sat: 1.04, contrast: 1.03, shadow: [0.012, 0.012, 0.03], cool: [0.0, 0.0, 0.0], warm: [0.025, 0.015, -0.01], split: 1.0, vig: 0.22 },
+      day:     { exposure: 1.1, sat: 0.94, contrast: 1.07, shadow: [0.012, 0.012, 0.03], cool: [0.0, 0.0, 0.0], warm: [0.025, 0.015, -0.01], split: 1.0, vig: 0.22 },
     },
     wetSat: 0.12, wetCool: 0.012,              // rain: less colour, a cooler cast
   },

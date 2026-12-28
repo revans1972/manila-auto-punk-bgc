@@ -5,7 +5,7 @@ import { st, createCar, step } from './car.js';
 import { createTraffic, updateTraffic, trafficDbg } from './traffic.js';
 import { keys, initControls } from './controls.js';
 import { camera, initCamera, updateCamera } from './camera.js';
-import { initVehicleLook, preloadVehicles } from './vehicles.js';
+import { initVehicleLook, preloadVehicles, ENV } from './vehicles.js';
 import { initDayCycle, updateDayCycle, state as time, setHour, lightsOn } from './daycycle.js';
 import { Q, onQuality, setQuality, qualityTick } from './quality.js';
 import { weather, initWeather, updateWeather } from './weather.js';
@@ -15,6 +15,8 @@ import { preloadKit } from './streetkit.js';
 import * as postDbg from './post.js';
 import * as airDbg from './air.js';
 import { initPost, renderFrame } from './post.js';
+import { addParked } from './parked.js';
+import { initShadows, markShadows, updateShadows } from './shadows.js';
 import { initAir, updateAir, tickHaze } from './air.js';
 import { car } from './car.js';
 import { initMap, updateMap, mapInfo, setDestination, openMap, closeMap } from './map.js';
@@ -29,7 +31,7 @@ initWeather(scene, renderer); initReflect(scene, renderer); // sky, fog, sun/moo
 
 await preloadKit(); // Blender street-kit pieces (shop fronts, balconies, roofs)
 await preloadVehicles(); // the Blender models are loaded once, before anything is built
-initVehicleLook(renderer); // chrome environment + lamp/board day cycle for every vehicle
+initVehicleLook(renderer); scene.environment = ENV.tex; // chrome environment + lamp/board day cycle for every vehicle
 buildWorld(scene);
 const spawn = findSpawn();
 createCar(scene, spawn);
@@ -37,6 +39,7 @@ createTraffic(scene, spawn);
 buildStreaks(scene); // fake wet-road light streaks (medium/low), after every light source is registered
 initControls(); initMap(); // big map + mini-map + route (map.js)
 initCamera();
+initShadows(renderer, time.sunLight, scene); markShadows(scene);
 initAir(scene, camera, car); initPost(renderer, scene, camera); // light in the air, then bloom + grading (quality-gated)
 
 const fit = () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
@@ -62,6 +65,7 @@ function loop(now) {
   ROAD.u.uWet.value = weather.wet; ROAD.u.uTime.value += dt; ROAD.u.uSky.value.copy(time.fogColor).add(cityGlow.setRGB(0.3, 0.14, 0.22).multiplyScalar(time.lights));
   updateReflect(camera, weather.wet, time.lights, ROAD.u, ROAD.u.uTime.value, ground(st.x, st.y));
   tickHaze(scene.fog, time, weather.wet); updateAir(dt, now, time.lights, weather.wet);
+  updateShadows(car.position.x, car.position.y, car.position.z, time.lightDir, time.shadowK);
   renderFrame(time.hour, weather.wet, time.lights);
   requestAnimationFrame(loop);
 }

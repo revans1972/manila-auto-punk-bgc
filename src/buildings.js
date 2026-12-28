@@ -114,7 +114,11 @@ export function addBuildings(scene) {
   });
 
   for (const b of buckets.values()) scene.add(new T.Mesh(b.geometry(), photoMaterial(b.entry)));
-  if (roofGeos.length) scene.add(new T.Mesh(mergeGeometries(roofGeos), roofMat));
+  if (roofGeos.length) {   // roofs: no shadows; one mesh per 160 m cell so the camera only draws the roofs around it (they were one city-wide mesh, 27k triangles every frame)
+    const cellsR = new Map();
+    for (const g of roofGeos) { g.computeBoundingBox(); const c = g.boundingBox.getCenter(new T.Vector3()), k = Math.floor(c.x / 160) + ',' + Math.floor(c.z / 160); (cellsR.get(k) || cellsR.set(k, []).get(k)).push(g); }
+    for (const list of cellsR.values()) { const rm = new T.Mesh(mergeGeometries(list), roofMat); rm.userData.noShadow = true; scene.add(rm); }
+  }
   if (darkFeatureGeos.length) scene.add(new T.Mesh(mergeGeometries(darkFeatureGeos), darkMat));
   glowGeos.forEach((list, k) => { if (list.length) scene.add(new T.Mesh(mergeGeometries(list), GLOW[k])); });
 

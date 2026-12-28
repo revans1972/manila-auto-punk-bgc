@@ -3,6 +3,7 @@
 // Front of every vehicle is -z, ground is y = 0, units are metres. lo = true uses the light model (traffic).
 // Per vehicle: meshes with the same material are merged (<= 9 draw calls + contact shadow); geometry is shared by every clone,
 // materials are shared by every vehicle of the same livery. Lamps follow the day cycle (daycycle.js).
+import { Q } from './quality.js';
 import * as T from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from '../vendor/jsm/utils/BufferGeometryUtils.js';
@@ -119,7 +120,7 @@ function tickVehicles(d) {
   VM.glow.color.setScalar(0.3 + 0.7 * L);                         // lamps: dull by day, full at night
   for (const m of LIVERY) m.emissiveIntensity = 0.12 + 0.55 * L;  // painted boards: faintly lit by day, glowing at night
   POOL.opacity = 0.75 * Math.min(1, L * 1.6);                     // headlight pool on the road
-  SHADOW.opacity = 1 - 0.35 * L;
+  SHADOW.opacity = (1 - 0.35 * L) * (Q.cfg.shadowMap ? 0.3 : 1);   // real sun shadows on: the soft blob under the car is only a hint of contact
   const k = 0.85 - 0.5 * L; if (Math.abs(k - envK) > 0.02) { envK = k; setEnv(k); }   // reflections fade as the city darkens
 }
 export function addHeadlightPool(grp) { const m = new T.Mesh(POOL_GEO, POOL); m.name = 'pool'; m.renderOrder = 5; m.frustumCulled = false; grp.add(m); return m; }

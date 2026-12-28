@@ -9,7 +9,7 @@ import { addAirLamp } from './air.js';
 import { mulberry32, mergeGeometries, splitInstanced } from './geom.js';
 import { SETTINGS } from './settings.js';
 import { weather } from './weather.js';
-import { kitFrontDist } from './streetkit.js';
+import { kitFrontDist, inSlice } from './streetkit.js';
 import * as M from './props-models.js';
 import { addSliceProps, sliceTrees } from './slice-props.js';
 
@@ -355,9 +355,11 @@ export function addStreetProps(scene) {
     // add a little randomness for "tangle"
     const c1 = new T.Vector3().lerpVectors(a, b, 0.25); c1.y -= 0.3 + rng() * 0.6; c1.x += (rng() - 0.5) * 1.5; c1.z += (rng() - 0.5) * 1.5;
     const c2 = new T.Vector3().lerpVectors(a, b, 0.75); c2.y -= 0.3 + rng() * 0.6; c2.x += (rng() - 0.5) * 1.5; c2.z += (rng() - 0.5) * 1.5;
-    const curve = new T.CatmullRomCurve3([a, c1, mid, c2, b]);
-    const tube = new T.TubeGeometry(curve, 6, 0.04, 4, false);
-    cableGeos.push(tube);
+    const strands = inSlice(a.x, -a.z) ? [[0, 0, 0], [0.13, -0.1, 0.07], [-0.11, -0.04, -0.09]] : [[0, 0, 0]];   // in the slice the cable is a bundle of three strands
+    for (const [ox, oy, oz] of strands) {
+      const off = new T.Vector3(ox, oy, oz), pts = [a, c1, mid, c2, b].map(p => p.clone().add(off));
+      cableGeos.push(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 6, 0.035, 4, false));
+    }
   }
 
   // apply instance matrices

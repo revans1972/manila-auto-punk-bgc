@@ -232,6 +232,8 @@ function groundMaterial(tex) {
           float fadeK = 1.0 - smoothstep( uPaveFade * 0.5, uPaveFade, fw / uPave.x * 3.0 );
           float tone = 1.0 + ( hash21( sc ) - 0.5 ) * 2.0 * uPave.w * fadeK;
           pav *= tone * ( 1.0 - uPave.z * ln * fadeK * step( 0.5, wV ) );
+          float gum = step( 0.88, hash21( floor( sp * 2.0 ) + 7.0 ) ) * smoothstep( 0.4, 0.05, length( fract( sp * 2.0 ) - 0.5 ) );   // dark stains and chewing-gum blots on the slabs
+          pav *= 1.0 - 0.3 * gum * fadeK * step( 0.5, wV );
         }
         float m = wA * dt.r * pt + pav + wG * dt.b;
         diffuseColor.rgb *= gs.rgb * m;
@@ -386,7 +388,7 @@ function addKerbs(scene, field) {
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = clamp( roughnessFactor + ( kd - 0.5 ) * 0.35 - 0.25 * uWetK, 0.1, 1.0 );`);
   };
-  scene.add(new T.Mesh(g, mat));
+  { const pm = new T.Mesh(g, mat); pm.userData.groundLike = true; scene.add(pm); }   // pavements + kerbs: receive shadows, never cast
   console.log(`[ground] kerbs: ${loops.length} loops, ${segs} pieces, ${pos.length / 9} tris, ${Math.round(performance.now() - t0)} ms`);
 }
 

@@ -17,6 +17,7 @@ import * as airDbg from './air.js';
 import { initPost, renderFrame } from './post.js';
 import { initAir, updateAir, tickHaze } from './air.js';
 import { car } from './car.js';
+import { initMap, updateMap, mapInfo, setDestination, openMap, closeMap } from './map.js';
 
 const renderer = new T.WebGLRenderer({ antialias: true });
 onQuality(() => { renderer.setPixelRatio(Math.min(devicePixelRatio, Q.cfg.pixelRatio)); renderer.setSize(innerWidth, innerHeight); });
@@ -34,7 +35,7 @@ const spawn = findSpawn();
 createCar(scene, spawn);
 createTraffic(scene, spawn);
 buildStreaks(scene); // fake wet-road light streaks (medium/low), after every light source is registered
-initControls();
+initControls(); initMap(); // big map + mini-map + route (map.js)
 initCamera();
 initAir(scene, camera, car); initPost(renderer, scene, camera); // light in the air, then bloom + grading (quality-gated)
 
@@ -47,7 +48,7 @@ if (signCam) { window.__game.signPos = signCam.pos; window.__game.signTarget = s
 Object.defineProperty(window.__game, 'wet', { get: () => weather.wet, set: v => { weather.wet = Math.max(0, Math.min(1, +v || 0)); weather.pinned = true; }, enumerable: true });
 Object.defineProperty(window.__game, 'quality', { get: () => Q.level, set: v => { Q.pinned = true; setQuality(v); }, enumerable: true });
 window.__game.renderOnce = () => { renderFrame(time.hour, weather.wet, time.lights); const gl = renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, PX); }; // check scripts: time one frame
-window.__game.traffic = trafficDbg; window.__game.qualityInfo = Q; window.__game.post = postDbg.dbg; window.__game.air = airDbg.dbg;
+window.__game.map = { info: mapInfo, setDestination, openMap, closeMap }; window.__game.traffic = trafficDbg; window.__game.qualityInfo = Q; window.__game.post = postDbg.dbg; window.__game.air = airDbg.dbg;
 Object.defineProperty(window.__game, 'time', { get: () => time.hour, enumerable: true }); // 0-24 h
 
 const PX = new Uint8Array(4);
@@ -55,7 +56,7 @@ const cityGlow = new T.Color();
 let prev = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
-  step(dt, keys); updateTraffic(dt); updateCamera();
+  step(dt, keys); updateTraffic(dt); updateCamera(); updateMap(now);
   updateWeather(dt, camera, time.fogColor, time.lights); updateDayCycle(dt); qualityTick(now, weather.wet);
   ROAD.u.uWet.value = weather.wet; ROAD.u.uTime.value += dt; ROAD.u.uSky.value.copy(time.fogColor).add(cityGlow.setRGB(0.3, 0.14, 0.22).multiplyScalar(time.lights));
   updateReflect(camera, weather.wet, time.lights, ROAD.u, ROAD.u.uTime.value, ground(st.x, st.y));

@@ -15,6 +15,7 @@ import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { SETTINGS } from './settings.js';
 import { SIGNS } from '../data/signs.js';
 import { onTick } from './daycycle.js';
+import { addAirSign } from './air.js';
 import { weather } from './weather.js';
 import { camera } from './camera.js';
 import { mulberry32 } from './geom.js';
@@ -24,7 +25,7 @@ import { plasterTexture, fabricTexture, loadPhotoAtlases } from './surfaces.js';
 import { TEX } from './photo.js';
 import { PHOTOWIN } from './photowin.js';
 
-const KS = SETTINGS.kit, SL = SETTINGS.slice;
+const KS = SETTINGS.kit, SL = SETTINGS.slice, NEO = SETTINGS.neon;
 const FILES = { awning: 'kit_shop_awning', canopy: 'kit_shop_canopy', balcony: 'kit_upper_balcony', windows: 'kit_upper_windows', roof: 'kit_roof' };
 const SOLID = 0, WALL = 1, WALL2 = 2, AWN = 3, WIN = 4, GLASS = 5, SIGN = 6, GLOW = 7, SHUT = 8, AWN2 = 9, PUP = 10, PSHOP = 11;   // PUP: upper wall = photo facade, PSHOP: shop front = shop photo (card t_0ad6b800)   // SHUT: closed shop shutter (baked from shop glass), AWN2: cloth that keeps its own colour (white stripe)
 const kindOf = n => n === 'wall' ? WALL : n === 'wall2' ? WALL2 : n === 'awn_a' ? AWN : n === 'window' ? WIN : n === 'shopglass' ? GLASS : n === 'sign' ? SIGN : n.startsWith('glow_') ? GLOW : n === 'awn_b' ? AWN2 : SOLID;
@@ -232,14 +233,24 @@ export async function preloadKit() {
 // ------------------------------------------------------------------------------------------------ sign atlas
 const SIGN_W = 1024, SIGN_H = 2048, WIDE = { w: 512, h: 64, cols: 2, rows: 24 }, ROOFC = { w: 256, h: 100, cols: 4, rows: 5, y0: 1536 };
 const NAMES = SIGNS.filter(s => s.kind === 'board').map(s => s.text);
+const mixWhite = (hex, k) => { const n = parseInt(hex.slice(1), 16), c = [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => Math.round(v + (255 - v) * k)); return `rgb(${c})`; };
+const wideK = i => i * 5 + Math.floor(i / 7), roofK = i => i * 3 + 1;   // which tube colour a cell of the atlas got
+const neonLin = k => new T.Color(NEO.colours[k % NEO.colours.length]).toArray();
 function signAtlas() {
   const c = document.createElement('canvas'); c.width = SIGN_W; c.height = SIGN_H; const g = c.getContext('2d');
   g.fillStyle = '#222'; g.fillRect(0, 0, SIGN_W, SIGN_H);
-  const cell = (x, y, w, h, text, k) => {
-    const [bg, fg] = KS.signColours[k % KS.signColours.length];
-    g.fillStyle = bg; g.fillRect(x, y, w, h); g.strokeStyle = fg; g.lineWidth = Math.max(2, h * 0.06); g.strokeRect(x + g.lineWidth, y + g.lineWidth, w - 2 * g.lineWidth, h - 2 * g.lineWidth);
-    g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 ${Math.round(h * 0.62)}px Impact, "Arial Black", sans-serif`;
-    g.fillText(text, x + w / 2, y + h / 2 + h * 0.04, w - 24);
+  const cell = (x, y, w, h, text, k) => {   // m21: dark panel, glowing tube border, tube lettering with a white-hot core
+    const col = NEO.colours[k % NEO.colours.length], hot = mixWhite(col, NEO.coreMix), bw = Math.max(2, h * NEO.tube * 0.5);
+    g.fillStyle = NEO.panel; g.fillRect(x, y, w, h);
+    g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+    g.lineJoin = 'round'; g.strokeStyle = col; g.lineWidth = bw; g.shadowColor = col; g.shadowBlur = h * NEO.glow * 0.5;
+    g.strokeRect(x + h * NEO.border + bw, y + h * NEO.border + bw, w - 2 * (h * NEO.border + bw), h - 2 * (h * NEO.border + bw));
+    g.shadowBlur = 0; g.strokeStyle = hot; g.lineWidth = bw * 0.35; g.strokeRect(x + h * NEO.border + bw, y + h * NEO.border + bw, w - 2 * (h * NEO.border + bw), h - 2 * (h * NEO.border + bw));
+    g.textAlign = 'center'; g.textBaseline = 'middle'; const fs = Math.round(h * NEO.letter); g.font = `900 ${fs}px "Arial Black", Impact, sans-serif`;
+    const tw = Math.min(w - h * 0.5, g.measureText(text).width), tx = x + w / 2, ty = y + h / 2 + h * 0.03;
+    g.lineJoin = 'round'; g.strokeStyle = col; g.lineWidth = h * NEO.tube; g.shadowColor = col; g.shadowBlur = h * NEO.glow;   // tube: coloured body with halo
+    g.strokeText(text, tx, ty, tw); g.shadowBlur = 0; g.fillStyle = hot; g.fillText(text, tx, ty, tw);   // white-hot core
+    g.restore();
   };
   for (let i = 0; i < WIDE.cols * WIDE.rows; i++) cell((i % WIDE.cols) * WIDE.w, Math.floor(i / WIDE.cols) * WIDE.h, WIDE.w, WIDE.h, NAMES[i % NAMES.length], i * 5 + Math.floor(i / 7));
   for (let i = 0; i < ROOFC.cols * ROOFC.rows; i++) cell((i % ROOFC.cols) * ROOFC.w, ROOFC.y0 + Math.floor(i / ROOFC.cols) * ROOFC.h, ROOFC.w, ROOFC.h, NAMES[(i * 3 + 7) % NAMES.length], i * 3 + 1);
@@ -259,6 +270,20 @@ const lin = hex => new T.Color(hex).toArray();
 const hash01 = (a, b) => { let h = Math.imul(a ^ 0x9E3779B9, 2654435761) ^ Math.imul(b + 0x7F4A7C15, 1597334677); h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
 const chunkOf = (x, z) => { const k = KS.chunk, i = Math.floor(x / k), j = Math.floor(z / k), key = i * 100003 + j; let c = cells.get(key); if (!c) cells.set(key, c = { key, items: [], fills: [], cx: (i + 0.5) * k, cz: (j + 0.5) * k }); return c; };
 
+const SCEN = {};   // piece name -> { x, y, z, nx, nz, w }: centre, outward normal and width of its sign quad (piece space)
+function signCentre(name) {
+  if (SCEN[name]) return SCEN[name];
+  const P = PIECE[name].hi; let sx = 0, sy = 0, sz = 0, nx = 0, nz = 0, n = 0, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+  for (let i = 0; i < P.n; i++) if (P.kind[i] === SIGN) { const x = P.pos[i * 3], z = P.pos[i * 3 + 2]; sx += x; sy += P.pos[i * 3 + 1]; sz += z; nx += P.nor[i * 3]; nz += P.nor[i * 3 + 2]; n++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+  const l = Math.hypot(nx, nz) || 1;
+  return SCEN[name] = n ? { x: sx / n, y: sy / n, z: sz / n, nx: nx / l, nz: nz / l, w: Math.max(x1 - x0, z1 - z0) } : { x: 0, y: 3.2, z: -0.5, nx: 0, nz: -1, w: 4 };
+}
+/** a sign in the world: where its light is, its colour, how wide it is */
+function neonAt(name, it, k) {
+  const L = signCentre(name), o = NEO.haloLift, lx = L.x + L.nx * o, lz = L.z + L.nz * o;
+  return { col: neonLin(k), x: it.x + it.c * lx + it.s * lz, y: it.y + L.y, z: it.z - it.s * lx + it.c * lz, w: Math.max(1.5, L.w) };
+}
+const halo = nb => addAirSign(nb.x, nb.y, nb.z, nb.col, nb.w * NEO.haloSize * NEO.haloGain / SETTINGS.air.signSprite);
 /** Called once per building. poly: CCW footprint [[x,y]...] (map metres), h: real height. Returns null when no edge gets kit pieces. */
 export function planKit(id, poly, h) {
   if (!PIECE.awning) return null;
@@ -279,10 +304,13 @@ export function planKit(id, poly, h) {
     for (let k = 0; k < nb; k++) {
       const t = off0 + KS.bayWidth * (k + 0.5), px = A[0] + ux * t, py = A[1] + uy * t, gy = ground(px, py) - 0.05, wx = px, wz = -py;
       const ch = chunkOf(wx, wz), bs = seed * 131 + i * 17 + k;
-      const add = (piece, y, extra) => ch.items.push({ piece, x: wx, y, z: wz, c: cs, s: sn, gy, tint, up: upI, sh: shI, uo: uOff, wall: wallC, awn: awnC, seed: bs * 13 + Math.round(y * 10), ...extra });
+      let bayNeon = null;   // m21: the shop sign of this bay lights the wall and awning around it
+      const add = (piece, y, extra) => { const it = { piece, x: wx, y, z: wz, c: cs, s: sn, gy, tint, up: upI, sh: shI, uo: uOff, wall: wallC, awn: awnC, seed: bs * 13 + Math.round(y * 10), neon: bayNeon, ...extra }; ch.items.push(it); return it; };
+      const flick = u => hash01(bs, u) < NEO.flickerShare ? hash01(bs, u + 40) : 0;   // 0 = steady, else a flicker phase
       add('skirt', gy, { floor: -1 });
-      add(rng() < KS.canopyShare ? 'canopy' : 'awning', gy, { floor: -1, sign: Math.floor(rng() * SIGN_UV.length), shop: hash01(bs, 1) < KS.litShops });
-      if (hash01(bs, 5) < KS.bladeShare) add('blade', gy + KS.bladeHeight, { floor: -1, sign: Math.floor(hash01(bs, 6) * ROOF_UV.length), roofSign: true });
+      { const pn = rng() < KS.canopyShare ? 'canopy' : 'awning', si = Math.floor(rng() * SIGN_UV.length), it = add(pn, gy, { floor: -1, sign: si, shop: hash01(bs, 1) < KS.litShops, flick: flick(9) });
+        bayNeon = neonAt(pn, it, wideK(si)); halo(bayNeon); }
+      if (hash01(bs, 5) < KS.bladeShare) { const ri = Math.floor(hash01(bs, 6) * ROOF_UV.length), it = add('blade', gy + KS.bladeHeight, { floor: -1, sign: ri, roofSign: true, flick: flick(10), neon: null }); halo(neonAt('blade', it, roofK(ri))); }
       if (hash01(bs, 7) < KS.potShare) add('pots', gy, { floor: -1 });
       aoBays.push([wx, gy, wz, cs, sn]);
       for (let f = 0; f < floors; f++) {
@@ -290,7 +318,7 @@ export function planKit(id, poly, h) {
         const dp = decoPiece({ c: cs, s: sn, x: wx, z: wz, uo: uOff, seed: bs * 13 + Math.round(yy * 10) }, PW, f, tint);
         if (dp) { const key = 'deco' + (decoN++); PIECE[key] = dp; add(key, yy, { floor: f, tint }); }
       }
-      if (!tower) add('roof', gy + kitTop, { floor: 99, sign: Math.floor(rng() * ROOF_UV.length), roofSign: true });
+      if (!tower) { const ri = Math.floor(rng() * ROOF_UV.length), it = add('roof', gy + kitTop, { floor: 99, sign: ri, roofSign: true, flick: flick(11), neon: null }); halo(neonAt('roof', it, roofK(ri))); }
       bayPts.push([px, py]); stats.bays++;
     }
     // plain wall on the leftover at both ends of the edge (and the little gap pieces never leave a hole)
@@ -307,6 +335,7 @@ export function planKit(id, poly, h) {
 }
 
 // ------------------------------------------------------------------------------------------------ material
+const NT_U = { value: 0 };
 let MAT = null, UK = { value: new T.Vector2(0, 0.2) }, UTONE = { value: new T.Vector3(1, 1, 1) };
 const SURF = SETTINGS.surface, NT = SETTINGS.night;
 // Wall surface: plaster tone + stains + rain streaks + dirt at the base, drawn from a small tiling texture sampled by WORLD position
@@ -315,13 +344,13 @@ function kitMaterial(tex) {
   const plaster = plasterTexture(), fabric = fabricTexture();
   const m = new T.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, map: tex, roughness: KS.roughness, metalness: 0, bumpMap: plaster, bumpScale: SURF.bump });
   const wh = n => { const e = TEX.find(t => t.name === n); return e ? new T.Vector2(e.wm, e.hm) : new T.Vector2(12, 9.6); };
-  const U = { tUp: { value: ATLAS.upDay }, tUpL: { value: ATLAS.upLight }, tSh: { value: ATLAS.shDay }, tShL: { value: ATLAS.shLight }, uUpWH: { value: [...Array(12).keys()].map(i => wh(UPPER[i % UPPER.length])) }, uShWH: { value: SHOPS.map(wh) }, uPh: { value: new T.Vector4(SURF.photoGain, SURF.photoLight, KS.groundHeight, 3.2 / KS.floorHeight) }, uKit: UK, uTone: UTONE, uNG: { value: new T.Vector4(NT.glowLo, NT.glowHi, NT.glowGain, 0) }, tPlaster: { value: plaster }, tFabric: { value: fabric }, uSurf: { value: new T.Vector4(SURF.plasterScale, SURF.stain, SURF.streak, SURF.baseDirt) }, uSurf2: { value: new T.Vector4(SURF.baseHeight, SURF.weaveScale, SURF.shutterPitch, SURF.grain) } };
+  const U = { uNT: NT_U, tUp: { value: ATLAS.upDay }, tUpL: { value: ATLAS.upLight }, tSh: { value: ATLAS.shDay }, tShL: { value: ATLAS.shLight }, uUpWH: { value: [...Array(12).keys()].map(i => wh(UPPER[i % UPPER.length])) }, uShWH: { value: SHOPS.map(wh) }, uPh: { value: new T.Vector4(SURF.photoGain, SURF.photoLight, KS.groundHeight, 3.2 / KS.floorHeight) }, uKit: UK, uTone: UTONE, uNG: { value: new T.Vector4(NT.glowLo, NT.glowHi, NT.glowGain, 0) }, tPlaster: { value: plaster }, tFabric: { value: fabric }, uSurf: { value: new T.Vector4(SURF.plasterScale, SURF.stain, SURF.streak, SURF.baseDirt) }, uSurf2: { value: new T.Vector4(SURF.baseHeight, SURF.weaveScale, SURF.shutterPitch, SURF.grain) } };
   const bump = T.ShaderChunk.bumpmap_pars_fragment.replaceAll('vBumpMapUv', 'kitUV()').replaceAll('texture2D( bumpMap, ', 'kitBump( ').replace('vec2 dHdxy_fwd()', 'vec4 kitBump( vec2 p ) { return vec4( texture2D( bumpMap, p ).a * kitMask() ); } vec2 dHdxy_fwd()');
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aEmit; attribute vec2 aG; attribute vec3 aP; varying vec4 vEmit; varying vec3 vKW, vKN, vKP; varying vec2 vKG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEmit = aEmit; vKG = aG; vKP = aP; vKW = ( modelMatrix * vec4( position, 1.0 ) ).xyz; vKN = normalize( mat3( modelMatrix ) * normal );');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec4 vEmit; varying vec3 vKW, vKN, vKP; varying vec2 vKG; uniform vec2 uKit; uniform vec3 uTone; uniform sampler2D tUp, tUpL, tSh, tShL; uniform vec2 uUpWH[12], uShWH[3]; uniform vec4 uPh; vec3 phE = vec3( 0.0 ); uniform vec4 uNG; vec3 phGlow( vec3 e ) { float l = dot( e, vec3( 0.299, 0.587, 0.114 ) ); return e * smoothstep( uNG.x, uNG.y, l ) * uNG.z; }   // light map as a soft mask: only the bright window patches glow
+      varying vec4 vEmit; varying vec3 vKW, vKN, vKP; varying vec2 vKG; uniform vec2 uKit; uniform float uNT; float neonW( float w ) { if ( w < 1.5 ) return w; float ph = w - 2.0, ft = floor( uNT * ${NEO.flickerRate.toFixed(1)} + ph * 7.0 ), h = fract( sin( ft * 12.9898 + ph * 78.233 ) * 43758.5453 ); return h > 0.7 ? ${NEO.flickerDip.toFixed(2)} : 1.0; } uniform vec3 uTone; uniform sampler2D tUp, tUpL, tSh, tShL; uniform vec2 uUpWH[12], uShWH[3]; uniform vec4 uPh; vec3 phE = vec3( 0.0 ); uniform vec4 uNG; vec3 phGlow( vec3 e ) { float l = dot( e, vec3( 0.299, 0.587, 0.114 ) ); return e * smoothstep( uNG.x, uNG.y, l ) * uNG.z; }   // light map as a soft mask: only the bright window patches glow
       uniform sampler2D tPlaster, tFabric; uniform vec4 uSurf, uSurf2;
       // photo facade: wall coordinates in metres -> one cell of the atlas, mirrored so there are no seams; the light atlas lights the real windows at night
       vec3 photoAlbedo( float kk ) {
@@ -339,7 +368,7 @@ function kitMaterial(tex) {
       float kitMask() { float k = vKG.x; return step( 0.5, k ) * step( k, 2.5 ); }`)
       .replace('#include <bumpmap_pars_fragment>', bump)
       .replace('#include <map_fragment>', `vec4 kitTex = texture2D( map, vMapUv );
-        diffuseColor.rgb *= mix( vec3( 1.0 ), kitTex.rgb, vEmit.w );
+        diffuseColor.rgb *= mix( vec3( 1.0 ), kitTex.rgb, min( vEmit.w, 1.0 ) );
         float kK = vKG.x, kH = vKG.y;
         float kWall = step( 0.5, kK ) * step( kK, 2.5 ), kAwn = step( 2.5, kK ) * step( kK, 3.5 ) + step( 8.5, kK ) * step( kK, 9.5 ), kPh = step( 9.5, kK ), kShut = step( 7.5, kK ) * step( kK, 8.5 ), kSolid = 1.0 - step( 0.5, kK );
         diffuseColor.rgb = mix( diffuseColor.rgb, uTone, step( 9.5, kK ) );   // photo walls keep the photo's own brightness; only a light time-of-day tint (the paint palette would darken them to a third)
@@ -360,13 +389,13 @@ function kitMaterial(tex) {
         roughnessFactor = clamp( roughnessFactor + kWall * ( pl2.a - 0.5 ) * 0.25 - kShut * 0.3 + kAwn * 0.1 - kWin * 0.6, 0.12, 1.0 );`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
         metalnessFactor = mix( metalnessFactor, 0.5, kWin );   // window glass picks up sky / room reflections from the environment map`)
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vEmit.rgb * uKit.x + kitTex.rgb * vEmit.w * uKit.y + phGlow( phE ) * uKit.x * uKit.x * uPh.y;');
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vEmit.rgb * uKit.x + kitTex.rgb * neonW( vEmit.w ) * uKit.y + phGlow( phE ) * uKit.x * uKit.x * uPh.y;');
   };
   onTick(st => {
     const lum = st.facadeColor.r * 0.3 + st.facadeColor.g * 0.5 + st.facadeColor.b * 0.2;
     m.color.setRGB(lum, lum, lum).lerp(st.facadeColor, KS.tintShare).multiplyScalar(KS.dayGain);   // palette tint, but the wall colours stay warm
     { const c = m.color, mean = (c.r + c.g + c.b) / 3 || 1e-3, k = Math.min(KS.photoDay, mean / KS.photoRef * KS.photoDay); UTONE.value.set(1 + (c.r / mean - 1) * KS.photoTint, 1 + (c.g / mean - 1) * KS.photoTint, 1 + (c.b / mean - 1) * KS.photoTint).multiplyScalar(Math.max(k, NT.photoFloor * st.lights)); const nb = st.lights; UTONE.value.x *= 1 + (NT.photoTint[0] - 1) * nb; UTONE.value.y *= 1 + (NT.photoTint[1] - 1) * nb; UTONE.value.z *= 1 + (NT.photoTint[2] - 1) * nb; }   // photo walls: brightness follows the time of day (same curve the paint palette used), colour only lightly tinted
-    UK.value.set(st.lights, KS.signDay + (KS.signNight - KS.signDay) * st.lights);
+    NT_U.value = performance.now() / 1000; UK.value.set(st.lights, KS.signDay + (KS.signNight - KS.signDay) * st.lights);
     m.roughness = KS.roughness - 0.3 * weather.wet;
   });
   return m;
@@ -414,7 +443,11 @@ function bake(ch, mode) {
         if (it.shop) { r = g = b = 1; kc = PSHOP; }   // shop photo (its own lit windows at night)
         else { kc = SHUT; const q = 0.55 + hash01(it.seed, 3) * 0.5; r = 0.16 * q; g = 0.2 * q; b = 0.19 * q; }   // closed shop: roll-down shutter
       } else if (k === GLOW) { er = r * KS.glowNight; eg = g * KS.glowNight; eb = b * KS.glowNight; }
-      else if (k === SIGN) { r = g = b = 1; ew = 1; if (sg) { u0 = sg[0] + u0 * (sg[2] - sg[0]); u1 = sg[1] + u1 * (sg[3] - sg[1]); } }
+      else if (k === SIGN) { r = g = b = 1; ew = it.flick ? 2 + it.flick : 1; if (sg) { u0 = sg[0] + u0 * (sg[2] - sg[0]); u1 = sg[1] + u1 * (sg[3] - sg[1]); } }
+      if (it.neon && k !== SIGN) {   // m21: coloured light from the sign falls on the wall, awning and glass near it
+        const wx = pos[v * 3] - it.neon.x, wy = pos[v * 3 + 1] - it.neon.y, wz = pos[v * 3 + 2] - it.neon.z, f = 1 - Math.hypot(wx, wy, wz) / NEO.spillRadius;
+        if (f > 0) { const q = f * f * NEO.spillGain; er += it.neon.col[0] * q; eg += it.neon.col[1] * q; eb += it.neon.col[2] * q; }
+      }
       gk[v * 2] = kc; gk[v * 2 + 1] = it.y - it.gy + P.pos[i * 3 + 1]; ap[v * 3] = it.up; ap[v * 3 + 1] = it.sh; ap[v * 3 + 2] = it.uo; uv[v * 2] = u0; uv[v * 2 + 1] = u1; col[v * 3] = r; col[v * 3 + 1] = g; col[v * 3 + 2] = b; em[v * 4] = er; em[v * 4 + 1] = eg; em[v * 4 + 2] = eb; em[v * 4 + 3] = ew;
     }
     const base = v - P.n; for (let i = 0; i < P.idx.length; i++) idx[ti * 3 + i] = P.idx[i] + base; ti += P.t;

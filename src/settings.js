@@ -162,12 +162,21 @@ export const SETTINGS = {
     bladeShare: 0.3, bladeHeight: 4.5, potShare: 0.35,   // projecting blade signs (share of shop bays, metres above the pavement) and potted plants
     chunk: 28,                   // metres, one merged mesh per cell
     dayGain: 4.6, tintShare: 0.3, nightFloor: [0.07, 0.065, 0.09],   // wall tint: palette facadeColor * dayGain, never darker than the floor
-    signDay: 0.22, signNight: 1.15, windowNight: 1.5, shopNight: 1.0, glowNight: 2.6,   // emissive strengths
+    signDay: 0.22, signNight: 1.7, windowNight: 1.5, shopNight: 1.0, glowNight: 2.6,   // emissive strengths
     roughness: 0.82,
     walls: [0xe2d4b0, 0xcf9172, 0x9dbdb8, 0xdcc57a, 0xb6c5d4, 0xd9a3a6, 0xb2c586, 0xd0cabb, 0xe0ac80, 0xc09580],   // sun-faded paint: lower saturation, slight warm grey (signs, awnings and jeepneys stay bright)
     awnings: [0xc0122a, 0x0d5f8c, 0x0c7a4a, 0xd9541a, 0x6a1fc2, 0xe8a317, 0xb0306e],
     signColours: [['#b3122a', '#ffe9a8'], ['#0d3b8c', '#ffffff'], ['#f2b705', '#3a1500'], ['#0c7a4a', '#fff4c2'], ['#ffffff', '#c0122a'], ['#141414', '#39e6ff'], ['#6a1fc2', '#ffd9f4'], ['#d9541a', '#ffffff']],
     litWindowColour: 0xffc46b, litShopColour: 0xfff0c8, darkWindow: 0.55,
+  },
+  // ---- neon signs (m21): tube lettering, halo sprite, light spill on the wall/awning, flicker ----
+  neon: {
+    colours: ['#3ef0ff', '#ff33cc', '#ffb02e', '#4dff7a', '#ff4a3a', '#b78cff'],   // tube colours; each sign cell takes one
+    panel: '#07040d', border: 0.07, tube: 0.15, coreMix: 0.78, glow: 0.3,           // dark panel; border / tube width (x cell height); how white the hot core is; baked glow blur (x cell height)
+    letter: 0.7,                 // letter height as a share of the cell height
+    haloSize: 1.6, haloGain: 1.15, haloLift: 0.45,   // halo sprite: size x sign width, strength, metres out from the wall
+    spillRadius: 4.8, spillGain: 0.9,                 // coloured light on the wall, awning and shop glass around the sign: metres, strength
+    flickerShare: 0.16, flickerRate: 7.0, flickerDip: 0.2,   // share of signs that flicker, flickers per second, brightness when dipped
   },
   // ---- glow, light in the air, colour grading (card grade) ----
   bloom: {

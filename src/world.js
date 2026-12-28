@@ -5,6 +5,7 @@ import { registerTint } from './daycycle.js';
 import { buildGround } from './ground.js';
 import { addStreetProps } from './street-props.js';
 import { SETTINGS } from './settings.js';
+import { addInfill } from './infill.js';
 
 const tinted = (mat, c) => { registerTint(mat, c); return mat; }; // colour follows the hour (daycycle.js)
 const TG = window.BGC.elev;
@@ -41,6 +42,8 @@ export function laneCount(r, w) {
 }
 
 // ---- collision (2D footprints) ----
+export function bboxOf(poly) { return bbox(poly); }
+export function insidePoly(x, y, poly) { return inside(x, y, poly); }
 function bbox(poly) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; poly.forEach(q => { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); }); return [x0, y0, x1, y1]; }
 function inside(x, y, poly) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1]; if (((yi > y) != (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) c = !c; } return c; }
 D.B.forEach(b => b.bb = bbox(b.p));
@@ -86,7 +89,7 @@ export function roadDist(x, y, skipNarrow = false) {
 // No footprint may sit closer than the pavement edge (3 m) to a street (service alleys: just off the tarmac).
 // Offending footprints are shrunk toward their centre (down to 50 %), or dropped if they still do not clear.
 const PAVE = 3;
-function footprintClearance(p) {
+export function footprintClearance(p) {
   let m = 99; const n = p.length;
   for (let i = 0; i < n; i++) {
     const a = p[i], b = p[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(1, Math.ceil(L / 2.5));
@@ -150,6 +153,7 @@ export function findSpawn() {
 // add every world feature here (one add... function per feature, called from buildWorld)
 export function buildWorld(scene) {
   trimBuildings();                        // footprints first: ground raster and collision use the trimmed list
+  addInfill();                            // infill shop buildings 3 m behind the kerb where the slice street has gaps (infill.js)
   buildGround(scene); addBuildings(scene); // ground.js: terrain, road surface, pavements, kerbs, paint
   addStreetProps(scene);                  // lamps, trees, stops, bollards, bins, cables
 }

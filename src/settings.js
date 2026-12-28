@@ -75,9 +75,11 @@ export const SETTINGS = {
   // ---- street kit (card t_f6cdfefb): modelled shop fronts, awnings, balconies, roofs along the slice ----
   slice: {
     // the slice: spawn street + first junction. Centre = spawn + `ahead` metres forward; radius covers ~300 m of street.
-    spawn: { x: -288, y: -334, a: 4.374, lane: 2.4 },   // map metres (y north), heading radians, lane = metres to the right of the road centre
+    spawn: { x: 148, y: -257.5, a: 2.8205, lane: 2.0 },   // map metres (y north), heading radians, lane = metres to the right of the road centre
     ahead: 45, radius: 125,
   },
+  // ---- infill (card t_2c5b4ea3): shop buildings placed 3 m behind the kerb on both sides of the slice street, in the gaps between real footprints ----
+  infill: { roads: ['27th Street'], gap: 3.2, depths: [11, 8, 6], widths: [12, 18, 24], floorsMin: 2, floorsMax: 5 },
   kit: {
     bayWidth: 6,                 // metres, one kit piece (the Blender pieces are exactly this wide)
     groundHeight: 4.2, floorHeight: 3.3, maxFloors: 5,
@@ -89,8 +91,8 @@ export const SETTINGS = {
     canopyShare: 0.4,            // share of shop bays with the canopy design (rest have the striped awning)
     litWindows: 0.5,             // share of windows lit at night (stable per window)
     litShops: 0.8,               // share of shop glass lit at night
-    hiRadius: 22, midRadius: 46, // metres from the camera: cells inside hiRadius get the full Blender detail on the lowest `hiFloors` floors,
-    hiFloors: 2,                 // cells inside midRadius the pieces without frames/trims/plants, further cells a light version (a few hundred tris per bay)
+    hiRadius: 14, midRadius: 28, // metres from the camera: cells inside hiRadius get the full Blender detail on the lowest `hiFloors` floors,
+    hiFloors: 1,                 // cells inside midRadius the pieces without frames/trims/plants, further cells a light version (a few hundred tris per bay)
     bakesPerTick: 3,             // cells re-built per tick (spreads the work)
     hiDrop: ['shutter', 'chrome'],                      // parts always left out (triangle budget)
     midDrop: ['frame', 'trim', 'plant', 'pot', 'cloth1', 'cloth2', 'tank'],   // parts also left out of the mid version

@@ -242,4 +242,16 @@ export const SETTINGS = {
     bulbs: { n: 9, size: 0.14, colours: [0xffd9a0, 0xff7ad9, 0x7affc8, 0xffe14d], y: 0.1, inset: 0.05 },  // string lights: bulbs per run, radius (m), colours, drop under the roof edge (m), inset from the roof edge (m)
     flags: { n: 7, w: 0.2, h: 0.28, colours: [0xd61f26, 0xffd60a, 0x1746c9, 0xffffff, 0x0f8a4b], tassel: 0.32 },
   },
+  // ---- audio (card m17): everything is synthesised with WebAudio, no files. volume 0..1 is the master level. ----
+  audio: {
+    volume: 0.55, storeKey: 'manila-audio-v1',
+    horns: ['CLASSIC HONK', 'JEEPNEY TWO-TONE', 'AIR HORN', 'ICE-CREAM CART'],
+    longPressMs: 650,                         // hold the HORN button this long to switch to the next horn
+    engine: { idle: 0.05, drive: 0.11, base: 42, perMs: 3.1, gearEvery: 4.5, gearStep: 9, cutoff: 260, cutoffPerMs: 38 },
+    tyre: { gain: 0.16, perMs: 0.012, maxMs: 22 },
+    rain: { gain: 0.34 }, bed: { gain: 0.05, perCar: 0.012, near: 45 },
+    crash: { gain: 0.9 },
+    honk: { minGap: 3.5, maxGap: 9, range: 110, ref: 14, gain: 0.5, maxAtOnce: 3 },   // traffic honks: gap between honks (s), audible range (m), full-volume distance (m)
+    melody: [392, 440, 523, 440, 392, 330, 392, 0, 392, 440, 523, 587, 523, 440, 392, 0], noteLen: 0.17,   // ice-cream-cart tune (0 = rest)
+  },
 };

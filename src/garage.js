@@ -6,6 +6,7 @@ import { mergeGeometries } from '../vendor/jsm/utils/BufferGeometryUtils.js';
 import { makeJeepney, JEEPNEYS, VM } from './vehicles.js';
 import { car, SIZE } from './car.js';
 import { onTick } from './daycycle.js';
+import { audio, previewHorn } from './audio.js';
 import { SETTINGS } from './settings.js';
 
 const S = SETTINGS.garage;
@@ -95,6 +96,7 @@ function build() {
   const g2 = section('Body colour'); els.col = S.colours.map((c, i) => { const e = $c('div', 'gs', c == null ? '\u2022' : '', g2, () => { garage.colour = i; applyGarage(); }); e.style.background = c == null ? '#ffffff22' : hex(c); return e; });
   const g3 = section('Roof sign'); els.roof = S.roofNames.map((n, i) => $c('div', 'gn', n ?? 'ORIGINAL', g3, () => { garage.roof = i; applyGarage(); }));
   const g4 = section('Decoration'); els.lights = $c('div', 'gt', 'STRING LIGHTS', g4, () => { garage.lights = !garage.lights; applyGarage(); }); els.flags = $c('div', 'gt', 'TASSELS + FLAGS', g4, () => { garage.flags = !garage.flags; applyGarage(); });
+  const g6 = section('Horn (tap to hear)'); els.horn = SETTINGS.audio.horns.map((n, i) => { const e = $c('div', 'gt ghorn', n, g6, () => previewHorn(i)); if (i === audio.horn) e.classList.add('sel'); return e; });
   const g5 = section('Underglow'); els.glow = S.glows.map((c, i) => { const e = $c('div', 'gs', c == null ? 'off' : '', g5, () => { garage.glow = i; applyGarage(); }); e.style.background = c == null ? '#ffffff22' : hex(c); return e; });
 }
 function refresh() {

@@ -37,13 +37,16 @@ export function createCar(scene, spawn) {
   car.position.set(st.x, ground(st.x, st.y), -st.y); car.rotation.y = st.a + Math.PI / 2;
 }
 
+const SLOW = new URLSearchParams(location.search).has('slow');
+
 export function step(dt, keys) {
   const throttle = keys.up || keys.gas, reverse = keys.down, brake = keys.brake;
   const steer = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
   st.a += steer * dt * Math.min(1.6, Math.abs(st.v) / 10);
-  if (throttle) st.v += 34 * dt; else if (reverse) st.v -= 14 * dt; else st.v *= 0.995;
+  const accel = SLOW ? 6 : 34, rev = SLOW ? 4 : 14, vmax = SLOW ? 5 : 48, vmin = SLOW ? -2 : -8;
+  if (throttle) st.v += accel * dt; else if (reverse) st.v -= rev * dt; else st.v *= 0.995;
   if (brake) st.v *= 0.85;
-  st.v = Math.max(-8, Math.min(48, st.v));
+  st.v = Math.max(vmin, Math.min(vmax, st.v));
   if (surfaceAt(st.x, st.y) === 0) { st.v *= Math.pow(0.3, dt); st.v = Math.max(-5, Math.min(13, st.v)); } // off road and pavement: dirt plot, slow down
   const nx = st.x + Math.cos(st.a) * st.v * dt, ny = st.y + Math.sin(st.a) * st.v * dt;
   if (hitsBuilding(nx, ny)) st.v = 0; else { st.x = nx; st.y = ny; }

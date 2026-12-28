@@ -21,6 +21,7 @@ import { initAir, updateAir, tickHaze } from './air.js';
 import { car } from './car.js';
 import { buildWalker, updateWalker, walker, exitCar, enterCar, doorDist } from './walker.js';
 import { initRace, updateRace, race } from './race.js';
+import { initGarage, garage, applyGarage } from './garage.js';
 import { initMap, updateMap, mapInfo, setDestination, openMap, closeMap } from './map.js';
 
 const renderer = new T.WebGLRenderer({ antialias: true });
@@ -42,7 +43,7 @@ buildStreaks(scene); // fake wet-road light streaks (medium/low), after every li
 initControls(); initMap(); // big map + mini-map + route (map.js)
 initCamera();
 initShadows(renderer, time.sunLight, scene); markShadows(scene);
-initAir(scene, camera, car); initPost(renderer, scene, camera); initRace(scene); // race gate, rings and trail are added after the shadow pass is set up (no shadow casting) // light in the air, then bloom + grading (quality-gated)
+initAir(scene, camera, car); initPost(renderer, scene, camera); initRace(scene); initGarage(); // race gate, rings and trail are added after the shadow pass is set up (no shadow casting) // light in the air, then bloom + grading (quality-gated)
 
 const fit = () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
 addEventListener('resize', fit); addEventListener('orientationchange', () => { setTimeout(fit, 150); setTimeout(fit, 500); }); // rotate live, no reload
@@ -58,7 +59,7 @@ window.__game.map = { info: mapInfo, setDestination, openMap, closeMap }; window
 Object.defineProperty(window.__game, 'time', { get: () => time.hour, enumerable: true }); // 0-24 h
 
 const NOKEYS = { up: false, down: false, left: false, right: false, gas: false, brake: false, boost: false };
-window.__game.race = race; window.__game.walker = walker; window.__game.exitCar = exitCar; window.__game.enterCar = enterCar; window.__game.doorDist = doorDist;
+window.__game.car = car; window.__game.garage = garage; window.__game.applyGarage = applyGarage; window.__game.race = race; window.__game.walker = walker; window.__game.exitCar = exitCar; window.__game.enterCar = enterCar; window.__game.doorDist = doorDist;
 const PX = new Uint8Array(4);
 const cityGlow = new T.Color();
 let prev = performance.now();

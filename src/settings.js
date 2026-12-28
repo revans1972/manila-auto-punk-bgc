@@ -232,4 +232,14 @@ export const SETTINGS = {
     colours: { next: [4.0, 0.7, 2.6], after: [0.3, 1.4, 1.8], trim: [0.2, 1.6, 2.2], trimB: [2.6, 0.25, 1.9], chevron: [0.5, 2.4, 3.2] },
     storeKey: 'manila-race-best-v1',
   },
+  // ---- garage (card m16): jeepney paint and decoration; everything tunable here ----
+  garage: {
+    storeKey: 'manila-garage-v1',
+    colours: [null, 0xd61f26, 0xff7a1a, 0xf2b705, 0x19a35a, 0x19c2d8, 0x1746c9, 0x6a1fb5, 0xe6358a, 0x101014, 0xdfe5ea],   // null = the livery's own colour
+    roofNames: [null, 'TALA EXPRESS', 'BAHAGHARI', 'LAKAN DAKILA', 'PUSO NG BGC', 'ALON-ALON', 'KIDLAT BOY', 'SAMPAGUITA', 'BINIBINING GABI', 'DIWA 99', 'LUNES-LINGGO', 'MAYNILA 24/7'],   // null = the livery's own name; all invented
+    glows: [null, 0x00e5ff, 0xff2fd0, 0x39ff6a, 0xffb020, 0x8a5cff],   // underglow colours, null = off
+    glowSize: [3.6, 8.2], glowY: 0.09, glowStrength: 0.95,   // underglow pool on the road: width, length (m), height above road, opacity
+    bulbs: { n: 9, size: 0.14, colours: [0xffd9a0, 0xff7ad9, 0x7affc8, 0xffe14d], y: 0.1, inset: 0.05 },  // string lights: bulbs per run, radius (m), colours, drop under the roof edge (m), inset from the roof edge (m)
+    flags: { n: 7, w: 0.2, h: 0.28, colours: [0xd61f26, 0xffd60a, 0x1746c9, 0xffffff, 0x0f8a4b], tassel: 0.32 },
+  },
 };

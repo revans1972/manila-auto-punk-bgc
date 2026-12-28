@@ -133,7 +133,7 @@ function boardMat(canvas) { const t = texFrom(canvas, false); const m = std({ ma
 
 function build(kind, o, lo) {
   const M = MODELS[kind + (lo ? '-lo' : '')]; if (!M) throw new Error('vehicles: call await preloadVehicles() first');
-  const key = kind + (lo ? '-lo:' : ':') + o.name + o.seed;
+  const key = kind + (lo ? '-lo:' : ':') + (o.key || o.name + o.seed);
   let mats = CACHE.get(key);
   if (!mats) {
     mats = { paint_a: paintMat(o.base), paint_b: paintMat(o.a), paint_c: paintMat(o.b), roof: paintMat(kind === 'jeepney' ? (o.roof ?? 0xf2f2ee) : (o.roof ?? 0xf0f0ea), 0.4, 0.1) };

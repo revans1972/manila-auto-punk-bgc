@@ -362,6 +362,21 @@ export function addStreetProps(scene) {
     }
   }
 
+  // card m13: thin catenary bundles across the street between lamp poles (slice only)
+  const CB = S.detail.cables;
+  if (CB.cross) for (let i = 0; i < poleTops.length; i++) {
+    const a = poleTops[i]; if (!inSlice(a.x, -a.z)) continue;
+    let best = null, bd = 1e9;
+    for (let j = 0; j < poleTops.length; j++) { if (j === i) continue; const b = poleTops[j], d = Math.hypot(a.x - b.x, a.z - b.z); if (d > CB.crossMin && d < CB.crossMax && d < bd) { bd = d; best = j; } }
+    if (best == null || best < i) continue;
+    const b = poleTops[best], sag = bd * CB.sag + 0.2, ny = new T.Vector3(a.z - b.z, 0, b.x - a.x).normalize();
+    for (let k = 0; k < CB.strands; k++) {
+      const pts = [], ox = (k - 1) * 0.1, oy = -(k % 2) * 0.12, drop = rng() * 0.3 + sag;
+      for (let u = 0; u <= 8; u++) { const t = u / 8, c = 4 * t * (1 - t); pts.push(new T.Vector3(a.x + (b.x - a.x) * t + ny.x * ox, a.y + (b.y - a.y) * t - drop * c + oy, a.z + (b.z - a.z) * t + ny.z * ox)); }
+      cableGeos.push(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 10, CB.radius, 4, false));
+    }
+  }
+
   // apply instance matrices
   function fill(mesh, mats, count) {
     mesh.count = Math.min(mats.length, count);

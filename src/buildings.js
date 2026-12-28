@@ -7,7 +7,8 @@ import { photoMaterial, photoMaterialCount, pick } from './photo.js';
 import { registerLight, onTick } from './daycycle.js';
 import { Bucket, mergeGeometries, mulberry32 } from './geom.js';
 import { addSigns } from './signs.js';
-import { planKit, buildKit } from './streetkit.js';
+import { planKit, buildKit, inSlice } from './streetkit.js';
+import { addRoofDetail, flushRoofDetail } from './detail.js';
 
 const PODIUM = 5.5;           // ground floor, metres
 const TALL_H = 40, MID_H = 14; // height bands -> photo group
@@ -85,6 +86,7 @@ export function addBuildings(scene) {
       }
     }
     roofCap(topPoly, gy + topY);
+    if (inSlice(cx, cy)) addRoofDetail(topPoly, gy + topY + (kit && !kit.tower ? 0.4 : 0), b.id || i + 1);   // cornice, parapet, rooftop clutter (detail.js)
     signSites.push({ id: b.id || i, h, gy, sites, pod, rng: mulberry32((b.id || i + 7) ^ 0x51A9), poly });
 
     if (h >= 60) {
@@ -132,7 +134,7 @@ export function addBuildings(scene) {
     registerLight(lm, 1.5);
   }
 
-  buildKit(scene);
+  buildKit(scene); flushRoofDetail(scene);
   addSigns(scene, signSites);
   console.log(`[buildings] ${D.B.length} buildings, photo materials: ${photoMaterialCount()}, meshes merged per texture`);
 }

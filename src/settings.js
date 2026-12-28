@@ -108,6 +108,17 @@ export const SETTINGS = {
     weaveScale: 6, shutterPitch: 55, grain: 0.18,   // awning cloth repeats per metre, shutter ribs per metre x 2pi, grain on trim
     contactWidth: 0.9, contactAlpha: 0.5,   // dark strip on the pavement where walls meet it: width m, strength
   },
+  // ---- building detail (card m13): roof edge, rooftop clutter, window sills, cross-street cables, horizon towers ----
+  detail: {
+    concrete: [0xb9b3a6, 0xa8a49c, 0xc9c0ae, 0x9c9a96, 0xbfae98], coping: 0xd2cdc2, steel: 0x4a4e56, acFan: 0x1c1d20,
+    tanks: [0x2f5f9a, 0x8b8f94, 0x2a7a64, 0xb06a2c], dish: [0xe6e6e6, 0xc8d4e0, 0xd9cdb8], ac: [0xb8bdc2, 0xd6d2c4, 0x9aa1a8, 0xc4c7b8],
+    roof: { corniceH: 0.32, corniceOut: 0.5, parapetH: 0.85, itemsMin: 2, itemsMax: 5, tank: 0.22, antenna: 0.42, dish: 0.6, plant: 0.8 },   // item mix: cumulative shares (rest are stair heads)
+    sill: { share: 0.8, width: 1.25, depth: 0.16, thick: 0.09, drop: 0.78 },   // window sills under the photo windows: share of windows, size, metres below the window centre
+    pipes: { share: 0.35, radius: 0.045 },                                        // vertical drain pipes at the bay edge
+    acVariants: { split: 0.3, stacked: 0.15 },                                    // of the air-cons: large split units with slats / two stacked units
+    cables: { cross: 1, crossMin: 7, crossMax: 26, radius: 0.018, sag: 0.045, strands: 3 },   // across-the-street bundles between lamp poles (catenary: sag = share of span)
+    skyline: { count: 4, seed: 41, spread: 0.2, distMin: 430, distMax: 700, hMin: 150, hMax: 235, wMin: 30, wMax: 50 },   // glass towers ahead of the spawn
+  },
   // ---- street kit (card t_f6cdfefb): modelled shop fronts, awnings, balconies, roofs along the slice ----
   slice: {
     // the slice: spawn street + first junction. Centre = spawn + `ahead` metres forward; radius covers ~300 m of street.

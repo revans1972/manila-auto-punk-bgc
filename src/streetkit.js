@@ -179,6 +179,11 @@ function decoPiece(it, ph, floor, tint) {
   for (const fc of ph.cols) for (let n = nmin; n <= nmax; n++) for (const sg of [1, -1]) {
     const u = (sg * fc + 2 * n) * wm, x = U0 - u; if (Math.abs(x) > 2.45) continue;
     const r = hash01(it.seed + Math.round(x * 10), 91 + floor);
+    const SD = SETTINGS.detail;
+    if (hash01(it.seed + Math.round(x * 10), 133 + floor) < SD.sill.share) {   // sill under the window + a small lintel, so the window reads as set into the wall
+      const sw = SD.sill.width / 2, sy = yc - SD.sill.drop;
+      boxD(full, [x - sw, x + sw, sy, sy + SD.sill.thick, -SD.sill.depth, 0], conc); boxD(full, [x - sw + 0.1, x + sw - 0.1, yc + 0.74, yc + 0.8, -0.05, 0], conc); any = true;
+    }
     if (r > KS.decoShare) continue; any = true;
     const k = r / KS.decoShare, hw = 0.55;
     if (k < 0.3) {          // balcony: slab, front parapet, top rail on two end posts
@@ -187,9 +192,13 @@ function decoPiece(it, ph, floor, tint) {
       boxD(full, [x - w, x + w, y0 + 0.12, y0 + 0.55, -d, -d + 0.07], conc);
       boxD(full, [x - w, x - w + 0.07, y0 + 0.12, y0 + 1.0, -d, -d + 0.07], dark); boxD(full, [x + w - 0.07, x + w, y0 + 0.12, y0 + 1.0, -d, -d + 0.07], dark); boxD(full, [x - w, x + w, y0 + 0.95, y0 + 1.0, -d, -d + 0.07], dark);
       boxD(full, [x - w, x - w + 0.06, y0 + 0.12, y0 + 0.55, -d, 0], conc); boxD(full, [x + w - 0.06, x + w, y0 + 0.12, y0 + 0.55, -d, 0], conc);
-    } else if (k < 0.65) {  // window air-con: box under the sill with a darker grille
-      const y0 = yc - 0.95, w = 0.38 + hs * 0.08;
-      boxD(full, [x - w, x + w, y0, y0 + 0.5, -0.42, 0], grey); full.quadXY(x - w + 0.06, y0 + 0.08, x + w - 0.06, y0 + 0.42, -0.425, SOLID, dark, 0);
+    } else if (k < 0.65 && hash01(it.seed + Math.round(x * 10), 201) < SETTINGS.detail.acVariants.split) {   // big split unit: wide cream box, slatted face, drip pipe down the wall
+      const y0 = yc - 0.55, w = 0.62 + hs * 0.2, cream = [0.82, 0.8, 0.74];
+      boxD(full, [x - w, x + w, y0, y0 + 0.36, -0.22, 0], cream); for (let sl = 0; sl < 3; sl++) full.quadXY(x - w + 0.05, y0 + 0.07 + sl * 0.09, x + w - 0.05, y0 + 0.11 + sl * 0.09, -0.225, SOLID, dark, 0);
+      boxD(full, [x + w - 0.1, x + w - 0.04, y0 - 0.9, y0, -0.05, 0], grey); boxD(slabs, [x - w, x + w, y0, y0 + 0.36, -0.22, 0], cream);
+    } else if (k < 0.65) {  // window air-con: box under the sill with a darker grille (two stacked on some windows)
+      const y0 = yc - 0.95, w = 0.38 + hs * 0.08, two = hash01(it.seed + Math.round(x * 10), 202) < SETTINGS.detail.acVariants.stacked;
+      for (let st = 0; st < (two ? 2 : 1); st++) { const yy = y0 - st * 0.58 - (two ? 0.12 : 0); boxD(full, [x - w, x + w, yy, yy + 0.5, -0.42, 0], st ? tint.map(v => v * 0.9 + 0.1) : grey); full.quadXY(x - w + 0.06, yy + 0.08, x + w - 0.06, yy + 0.42, -0.425, SOLID, dark, 0); }
       boxD(slabs, [x - w, x + w, y0, y0 + 0.5, -0.42, 0], grey);
     } else {                // hood over the window: sloping shade
       const y0 = yc + 0.62, w = 0.75;
@@ -198,6 +207,7 @@ function decoPiece(it, ph, floor, tint) {
       full.quadQ([x - w, y0, -0.55], [x - w, y0 + 0.28, 0], [x - w, y0, 0], [x - w, y0, 0], [-1, 0, 0], SOLID, hood, 0);
     }
   }
+  if (hash01(it.seed, 301) < SETTINGS.detail.pipes.share) { const px = (hash01(it.seed, 302) < 0.5 ? -1 : 1) * 2.88, pr = SETTINGS.detail.pipes.radius; boxD(full, [px - pr, px + pr, 0, KS.floorHeight, -pr * 2, 0], grey); any = true; }
   if (!any) return null;
   const F = full.done(), S = slabs.done(); return { hi: F, mid: F, ph: F, lo: S, lop: S };
 }

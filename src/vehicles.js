@@ -1,72 +1,18 @@
-// Jeepneys and tricycles for the Manila game - original low-poly designs, built in code (no downloaded models).
-// Each vehicle is merged into 5 meshes (paint, chrome, glow, glass, livery) so 12+ of them stay cheap.
-// Front of every vehicle is -z, ground is y = 0, units are metres.
-//   makeJeepney(JEEPNEYS[i])  makeTricycle(TRICYCLES[i])  -> THREE.Group
-// The livery (stripes, names, slogans, route boards) is drawn on a canvas per vehicle. All names are invented.
+// Jeepneys and tricycles for the Manila game: Blender models (game/models/*.glb) loaded once, cloned and painted per livery.
+//   await preloadVehicles();  makeJeepney(JEEPNEYS[i], lo?)  makeTricycle(TRICYCLES[i], lo?)  -> THREE.Group
+// Front of every vehicle is -z, ground is y = 0, units are metres. lo = true uses the light model (traffic).
+// Per vehicle: meshes with the same material are merged (<= 9 draw calls + contact shadow); geometry is shared by every clone,
+// materials are shared by every vehicle of the same livery. Lamps follow the day cycle (daycycle.js).
 import * as T from '../vendor/three.module.min.js';
-import { onTick, state as DAY } from './daycycle.js';
+import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
+import { mergeGeometries } from '../vendor/jsm/utils/BufferGeometryUtils.js';
+import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
+import { onTick } from './daycycle.js';
 
-// ---------------------------------------------------------------- part builder
-class Parts {
-  constructor() { this.b = { paint: [], chrome: [], glow: [], glass: [], livery: [] }; }
-  add(bucket, geo, x, y, z, color = 0xffffff, rot = [0, 0, 0], rect = null) {
-    const g = geo.index ? geo.toNonIndexed() : geo;
-    g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rot[0], rot[1], rot[2])), new T.Vector3(1, 1, 1)));
-    const n = g.attributes.position.count, c = new T.Color(color), col = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
-    g.setAttribute('color', new T.BufferAttribute(col, 3));
-    if (rect) { const uv = g.attributes.uv; for (let i = 0; i < n; i++) uv.setXY(i, rect[0] + uv.getX(i) * (rect[2] - rect[0]), rect[1] + uv.getY(i) * (rect[3] - rect[1])); }
-    this.b[bucket].push(g); return this;
-  }
-  box(bucket, w, h, d, x, y, z, color, rot) { return this.add(bucket, new T.BoxGeometry(w, h, d), x, y, z, color, rot); }
-  cyl(bucket, r, len, axis, x, y, z, color, seg = 14, r2 = r) { const rot = axis === 'x' ? [0, 0, Math.PI / 2] : axis === 'z' ? [Math.PI / 2, 0, 0] : [0, 0, 0]; return this.add(bucket, new T.CylinderGeometry(r2, r, len, seg), x, y, z, color, rot); }
-  panel(w, h, x, y, z, rot, rect) { return this.add('livery', new T.PlaneGeometry(w, h), x, y, z, 0xffffff, rot, rect); }
-  build(mats) { const grp = new T.Group();
-    for (const k in this.b) { const L = this.b[k]; if (!L.length) continue; let n = 0; L.forEach(g => n += g.attributes.position.count);
-      const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3), U = new Float32Array(n * 2); let o = 0;
-      L.forEach(g => { P.set(g.attributes.position.array, o * 3); N.set(g.attributes.normal.array, o * 3); C.set(g.attributes.color.array, o * 3); U.set(g.attributes.uv.array, o * 2); o += g.attributes.position.count; g.dispose(); });
-      const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(P, 3)); geo.setAttribute('normal', new T.BufferAttribute(N, 3)); geo.setAttribute('color', new T.BufferAttribute(C, 3)); geo.setAttribute('uv', new T.BufferAttribute(U, 2));
-      const m = new T.Mesh(geo, mats[k]); m.name = k; grp.add(m); }
-    return grp; }
-}
-// shared materials (one set for every vehicle; livery material is per vehicle because the picture differs)
-export const VM = {
-  paint: new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.15 }),
-  chrome: new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.55 }),   // needs scene.environment to shine
-  glow: new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),                      // lamps: the game can dim this by day
-  glass: new T.MeshStandardMaterial({ color: 0x1c2a36, roughness: 0.08, metalness: 0.6, transparent: true, opacity: 0.72 }),
-};
-// ---------------------------------------------------------------- day cycle: lamps, sign boards, chrome environment, headlight pools
-export const ENV = { tex: null, k: 1, set: {} };
-function grad(stops, w = 16, h = 256) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, h); stops.forEach(([p, col]) => gr.addColorStop(p, col)); g.fillStyle = gr; g.fillRect(0, 0, w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.mapping = T.EquirectangularReflectionMapping; return t; }
-const SKIES = { day: [[0, '#6aa2e0'], [0.48, '#f4f6f8'], [0.52, '#8c8a84'], [1, '#55534e']], dusk: [[0, '#4a4a8a'], [0.48, '#f0a070'], [0.52, '#48403c'], [1, '#2a2628']], night: [[0, '#20264a'], [0.5, '#4a3a66'], [0.52, '#181820'], [1, '#0c0c10']] };
-/** Call once with the renderer: builds three tiny gradient environments (day/dusk/night) used only by vehicle materials. */
-export function initVehicleLook(renderer) {
-  const pm = new T.PMREMGenerator(renderer);
-  for (const k in SKIES) { const t = grad(SKIES[k]); ENV.set[k] = pm.fromEquirectangular(t).texture; t.dispose(); }
-  pm.dispose(); ENV.tex = ENV.set.day; applyEnv(1);
-  onTick(tickVehicles);
-}
-function applyEnv(k) { for (const m of [VM.paint, VM.chrome, VM.glass, ...LIVERY]) { m.envMap = ENV.tex; m.envMapIntensity = k; } ENV.k = k; }
-const poolTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, 'rgba(255,240,200,0.9)'); gr.addColorStop(0.5, 'rgba(255,225,160,0.35)'); gr.addColorStop(1, 'rgba(255,220,150,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new T.CanvasTexture(c); })();
-const POOL = new T.MeshBasicMaterial({ map: poolTex, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, fog: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-const POOL_GEO = new T.PlaneGeometry(6, 11).rotateX(-Math.PI / 2).translate(0, 0.07, -8.5);
-function tickVehicles(d) {
-  const L = d.lights, dusk = Math.min(1, Math.max(0, (L - 0.2) / 0.5));
-  VM.glow.color.setScalar(0.35 + 0.65 * L);                     // lamps: dim by day, full at night
-  for (const m of LIVERY) m.emissiveIntensity = 0.22 + 0.58 * L; // painted boards: 0.22 by day, 0.8 at night
-  POOL.opacity = 0.75 * Math.min(1, L * 1.6);                   // soft light pool on the road, no real lights
-  if (ENV.set.day) { const e = L < 0.3 ? ENV.set.day : (L < 0.75 ? ENV.set.dusk : ENV.set.night); const k = L < 0.3 ? 1 : (L < 0.75 ? 0.8 : 0.5); if (e !== ENV.tex || k !== ENV.k) { ENV.tex = e; applyEnv(k); } }
-}
-export function addHeadlightPool(grp) { const m = new T.Mesh(POOL_GEO, POOL); m.name = 'pool'; m.renderOrder = 5; m.frustumCulled = false; grp.add(m); return m; }
-
-const TYRE = 0x121316, DARK = 0x1b1512, STEEL = 0xdfe5ea, WARM = 0xfff1c4, RED = 0xff2a22, AMBER = 0xffa51e;
-const LAMPS = [0xff3b30, 0xffd60a, 0x34e06b, 0x2fb7ff, 0xff4fd8, 0xffffff];
-const hex = (n) => '#' + n.toString(16).padStart(6, '0');
-const rect = (W, H) => (x, y, w, h) => [x / W, 1 - (y + h) / H, (x + w) / W, 1 - y / H];
-
-// ---------------------------------------------------------------- livery painting helpers
+// ---------------------------------------------------------------- livery painting helpers (canvas pictures)
 function rng(seed) { let s = seed * 9301 + 49297; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+const hex = (n) => '#' + n.toString(16).padStart(6, '0');
+
 function fancy(g, text, x, y, size, fill, edge, maxW, italic = true) {
   g.font = `${italic ? 'italic ' : ''}900 ${size}px Impact, "Arial Black", Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
   g.lineWidth = size * 0.26; g.strokeStyle = '#101014'; g.strokeText(text, x + size * 0.05, y + size * 0.06, maxW);
@@ -85,15 +31,8 @@ function pattern(g, x, y, w, h, o, R) { const [A, B, C] = [hex(o.base), hex(o.a)
   for (let i = 0; i < 7; i++) star(g, x + w * (0.05 + R() * 0.9), y + h * (R() < 0.5 ? 0.13 : 0.87), h * 0.055, R() < 0.5 ? '#ffffff' : '#ffd60a');
   g.fillStyle = '#d9dee4'; g.fillRect(x, y, w, h * 0.035); g.fillRect(x, y + h * 0.965, w, h * 0.035); g.restore(); }
 function board(g, x, y, w, h, bg, edge) { g.fillStyle = bg; g.fillRect(x, y, w, h); g.strokeStyle = edge; g.lineWidth = Math.max(3, h * 0.07); g.strokeRect(x + g.lineWidth / 2, y + g.lineWidth / 2, w - g.lineWidth, h - g.lineWidth); }
-// painted panels glow a little so names and slogans stay readable in shade; the game can raise emissiveIntensity at night (lit sign boards)
-const LIVERY = []; // every livery material: the day cycle raises emissiveIntensity at night (lit sign boards)
-function liveryMat(c) { const t = tex(c); const m = new T.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.22, roughness: 0.45, metalness: 0.1 }); m.envMap = ENV.tex; m.envMapIntensity = ENV.k; LIVERY.push(m); return m; }
-function tex(c) { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; }
-
-// ---------------------------------------------------------------- JEEPNEY
-// o = { base, a, b, roof, style, name, slogan, route, seed }
-export function makeJeepney(o) {
-  const R = rng(o.seed || 1), W = 1024, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), rc = rect(W, H);
+export function drawJeepneyLivery(o) {
+  const R = rng(o.seed || 1), W = 1024, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
   g.fillStyle = hex(o.base); g.fillRect(0, 0, W, H);
   // side panel 1024x160
   pattern(g, 0, 0, 1024, 160, o, R); fancy(g, o.name, 512, 78, 96, '#ffffff', hex(o.b), 560); fancy(g, o.route, 150, 132, 22, '#ffd60a', '#101014', 260, false); fancy(g, 'No. ' + (100 + Math.floor(R() * 899)), 905, 132, 26, '#ffffff', '#101014', 150, false);
@@ -106,81 +45,112 @@ export function makeJeepney(o) {
   // bonnet top 126x136
   g.fillStyle = hex(o.base); g.fillRect(0, 376, 126, 136); g.fillStyle = hex(o.a); g.beginPath(); g.moveTo(0, 376); g.lineTo(63, 500); g.lineTo(126, 376); g.fill(); g.fillStyle = hex(o.b); g.beginPath(); g.moveTo(30, 376); g.lineTo(63, 450); g.lineTo(96, 376); g.fill(); star(g, 63, 400, 14, '#ffffff');
 
-  const p = new Parts(), B = o.base, A = o.a, C2 = o.b, RF = o.roof ?? 0xf2f2ee, q = Math.PI / 2;
-  // chassis + wheels (dual at the back)
-  p.box('paint', 1.7, 0.26, 6.0, 0, 0.55, 0.15, DARK);
-  [[-2.05, [0.93]], [1.6, [0.86, 1.08]]].forEach(([z, xs]) => [-1, 1].forEach(s => xs.forEach(x => { p.cyl('paint', 0.43, 0.24, 'x', s * x, 0.43, z, TYRE, 18); p.cyl('chrome', 0.21, 0.26, 'x', s * x, 0.43, z, STEEL, 10); })));
-  // bonnet, grille, fenders, bumper
-  p.box('paint', 1.22, 0.52, 1.36, 0, 1.15, -2.32, B); p.panel(1.18, 1.3, 0, 1.415, -2.32, [-q, 0, 0], rc(0, 376, 126, 136));
-  p.box('chrome', 1.26, 0.64, 0.08, 0, 1.1, -3.02, STEEL); for (let i = 0; i < 7; i++) p.box('paint', 0.075, 0.5, 0.03, -0.42 + i * 0.14, 1.1, -3.065, DARK);
-  p.box('chrome', 1.3, 0.05, 0.1, 0, 1.44, -3.02, STEEL);
-  [-1, 1].forEach(s => { p.box('paint', 0.44, 0.3, 1.3, s * 0.84, 0.98, -2.22, A); p.box('paint', 0.44, 0.34, 0.1, s * 0.84, 0.82, -2.84, A);
-    p.cyl('chrome', 0.18, 0.1, 'z', s * 0.84, 1.0, -2.9, STEEL, 16); p.cyl('glow', 0.145, 0.04, 'z', s * 0.84, 1.0, -2.955, WARM, 16);
-    p.cyl('glow', 0.07, 0.04, 'z', s * 0.5, 0.74, -3.07, AMBER, 10); p.box('glow', 0.12, 0.07, 0.16, s * 0.84, 1.165, -2.6, AMBER);
-    p.cyl('chrome', 0.012, 1.25, 'y', s * 1.0, 1.72, -2.82, STEEL, 5); p.box('paint', 0.02, 0.15, 0.26, s * 1.0, 2.26, -2.68, s > 0 ? C2 : A); // whip aerial + pennant
-    p.cyl('chrome', 0.015, 0.5, 'x', s * 1.2, 1.62, -1.72, STEEL, 5); p.box('chrome', 0.05, 0.2, 0.14, s * 1.43, 1.66, -1.72, STEEL); p.box('chrome', 0.05, 0.14, 0.1, s * 1.3, 1.86, -1.72, STEEL); });
-  p.box('chrome', 2.16, 0.2, 0.16, 0, 0.62, -3.14, STEEL); [-1, 1].forEach(s => { p.box('paint', 0.34, 0.21, 0.17, s * 0.92, 0.62, -3.14, C2); p.cyl('glow', 0.06, 0.04, 'z', s * 0.25, 0.62, -3.23, 0xffd60a, 10); });
-  // bonnet ornaments: three little horses and two trumpet horns
-  [-0.34, 0, 0.34].forEach(x => { p.box('chrome', 0.07, 0.1, 0.26, x, 1.56, -2.72, STEEL); p.box('chrome', 0.06, 0.16, 0.07, x, 1.67, -2.84, STEEL, [0.5, 0, 0]); p.box('chrome', 0.05, 0.06, 0.13, x, 1.75, -2.91, STEEL); [-0.09, 0.09].forEach(z => p.box('chrome', 0.03, 0.12, 0.03, x, 1.46, -2.72 + z, STEEL)); });
-  [-0.2, 0.2].forEach(x => p.cyl('chrome', 0.02, 0.55, 'z', x, 1.5, -2.1, STEEL, 10, 0.075));
-  // cab: cowl, windscreen (two panes), visor with the route board, roof sign with the name
-  p.box('paint', 1.96, 0.55, 0.5, 0, 1.25, -1.42, B); p.box('paint', 1.96, 0.9, 0.07, 0, 1.92, -1.62, RF, [0.12, 0, 0]);
-  [-1, 1].forEach(s => p.box('glass', 0.86, 0.68, 0.03, s * 0.47, 1.93, -1.67, 0xffffff, [0.12, 0, 0]));
-  p.box('paint', 2.1, 0.07, 0.55, 0, 2.4, -1.88, A, [0.16, 0, 0]); p.panel(1.95, 0.26, 0, 2.28, -2.17, [0, Math.PI, 0], rc(380, 270, 640, 88)); p.box('paint', 2.0, 0.3, 0.05, 0, 2.28, -2.14, DARK);
-  p.box('paint', 1.46, 0.34, 0.08, 0, 2.66, -1.5, DARK); p.panel(1.4, 0.3, 0, 2.66, -1.545, [0, Math.PI, 0], rc(380, 368, 640, 137));
-  for (let i = 0; i < 7; i++) p.cyl('glow', 0.05, 0.05, 'z', -0.78 + i * 0.26, 2.47, -2.16, LAMPS[i % 5], 8);
-  // roof with a chrome luggage rack, a spare tyre and a box on it
-  p.box('paint', 2.1, 0.1, 5.0, 0, 2.4, 0.78, RF); p.box('paint', 2.14, 0.1, 5.04, 0, 2.33, 0.78, A);
-  [-1, 1].forEach(s => { p.box('chrome', 0.04, 0.04, 4.0, s * 0.92, 2.62, 1.0, STEEL); for (let i = 0; i < 6; i++) p.box('chrome', 0.03, 0.18, 0.03, s * 0.92, 2.53, -1.0 + i * 0.8, STEEL); });
-  [-1.0, 3.0].forEach(z => p.box('chrome', 1.84, 0.04, 0.04, 0, 2.62, z, STEEL)); p.cyl('paint', 0.4, 0.22, 'y', 0.25, 2.58, 0.2, TYRE, 16); p.box('paint', 0.7, 0.3, 0.9, -0.35, 2.62, 1.9, 0x8a5a2a);
-  // passenger body: painted lower panel, open window band with pillars, dark inside, chrome step rail
-  p.box('paint', 2.0, 0.76, 4.62, 0, 1.1, 0.9, B); p.box('paint', 1.86, 0.74, 4.5, 0, 1.86, 0.9, DARK);
-  [-1, 1].forEach(s => { p.panel(4.6, 0.72, s * 1.006, 1.1, 0.9, [0, s * q, 0], rc(0, 0, 1024, 160)); p.box('chrome', 0.1, 0.06, 4.62, s * 1.04, 0.7, 0.9, STEEL); p.box('chrome', 0.05, 0.05, 4.62, s * 1.01, 1.49, 0.9, STEEL);
-    for (let i = 0; i < 6; i++) p.box('paint', 0.07, 0.82, 0.09, s * 0.97, 1.9, -1.36 + i * 0.9, RF); p.box('paint', 0.06, 0.14, 4.62, s * 0.98, 2.24, 0.9, A);
-    for (let i = 0; i < 13; i++) p.box('glow', 0.05, 0.06, 0.09, s * 1.07, 2.34, -1.5 + i * 0.39, LAMPS[i % 5]);
-    for (let i = 0; i < 12; i++) p.add('paint', new T.ConeGeometry(0.09, 0.16, 3), s * 1.06, 2.2, -1.3 + i * 0.4, [A, C2, 0xffffff, 0xffd60a][i % 4], [Math.PI, 0, 0]); }); // pennant garland
-  p.cyl('paint', 0.4, 0.22, 'x', -1.12, 1.12, -1.05, TYRE, 16); p.cyl('chrome', 0.19, 0.24, 'x', -1.13, 1.12, -1.05, STEEL, 10); // spare on the driver's side
-  // rear: two painted panels either side of the open doorway, slogan board above, step, bumper, lamps, mud flaps
-  [-1, 1].forEach((s, i) => { p.box('paint', 0.66, 0.76, 0.06, s * 0.67, 1.1, 3.2, B); p.panel(0.65, 0.72, s * 0.67, 1.1, 3.236, [0, 0, 0], i ? rc(190, 170, 180, 200) : rc(0, 170, 180, 200));
-    p.box('paint', 0.1, 0.82, 0.1, s * 0.95, 1.9, 3.2, RF); p.box('chrome', 0.04, 0.9, 0.04, s * 0.36, 1.85, 3.24, STEEL);
-    p.box('glow', 0.16, 0.2, 0.04, s * 0.84, 0.62, 3.3, RED); p.box('glow', 0.12, 0.12, 0.04, s * 0.62, 0.62, 3.3, AMBER); p.box('chrome', 0.6, 0.16, 0.12, s * 0.72, 0.62, 3.24, STEEL);
-    p.box('paint', 0.5, 0.36, 0.02, s * 0.96, 0.3, 2.2, DARK); p.box('glow', 0.3, 0.05, 0.03, s * 0.96, 0.2, 2.215, RED); });
-  p.box('paint', 2.04, 0.3, 0.06, 0, 2.2, 3.22, DARK); p.panel(2.0, 0.28, 0, 2.2, 3.255, [0, 0, 0], rc(380, 170, 640, 90)); p.box('chrome', 0.78, 0.05, 0.36, 0, 0.5, 3.4, STEEL);
-  for (let i = 0; i < 7; i++) p.cyl('glow', 0.045, 0.05, 'z', -0.78 + i * 0.26, 2.4, 3.26, LAMPS[(i + 2) % 5], 8);
-  const grp = p.build({ ...VM, livery: liveryMat(c) });
-  grp.userData = { kind: 'jeepney', length: 6.6, width: 2.2, height: 2.85, name: o.name }; return grp;
+  return c;
 }
 
-// ---------------------------------------------------------------- TRICYCLE (motorbike + roofed sidecar on its right)
-// o = { base, a, b, style, name, toda, seed }
-export function makeTricycle(o) {
-  const R = rng(o.seed || 1), W = 512, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), rc = rect(W, H), q = Math.PI / 2;
-  pattern(g, 0, 0, 512, 210, o, R); fancy(g, o.name, 256, 100, 78, '#ffffff', hex(o.b), 440); fancy(g, o.toda, 256, 176, 26, '#ffd60a', '#101014', 400, false);
-  g.fillStyle = hex(o.a); g.fillRect(0, 220, 300, 174); g.fillStyle = hex(o.base); g.fillRect(10, 230, 280, 154); sun(g, 60, 280, 20, '#ffd60a'); fancy(g, String(100 + Math.floor(R() * 899)), 190, 285, 76, '#ffffff', hex(o.b), 190); fancy(g, o.toda, 150, 355, 24, '#ffd60a', '#101014', 260, false);
-  board(g, 0, 400, 512, 100, '#101014', hex(o.a)); fancy(g, o.name, 256, 452, 62, hex(o.a), '#ffffff', 470);
-  const p = new Parts(), B = o.base, A = o.a, C2 = o.b, bx = -0.62, sx = 0.42;
-  // motorbike
-  [-0.8, 0.72].forEach(z => { p.cyl('paint', 0.3, 0.1, 'x', bx, 0.3, z, TYRE, 16); p.cyl('chrome', 0.12, 0.12, 'x', bx, 0.3, z, STEEL, 8); });
-  p.box('paint', 0.1, 0.1, 1.3, bx, 0.52, 0, DARK); p.box('paint', 0.26, 0.3, 0.38, bx, 0.48, 0.02, 0x3a3d42); p.box('paint', 0.27, 0.22, 0.52, bx, 0.88, -0.16, A); p.box('paint', 0.26, 0.1, 0.66, bx, 0.86, 0.48, DARK);
-  p.cyl('chrome', 0.03, 0.95, 'y', bx, 0.72, -0.66, STEEL, 6); p.cyl('chrome', 0.02, 0.62, 'x', bx, 1.16, -0.56, STEEL, 6); p.cyl('glow', 0.09, 0.06, 'z', bx, 1.02, -0.74, WARM, 12); p.box('paint', 0.14, 0.05, 0.5, bx, 0.63, -0.8, A);
-  p.cyl('chrome', 0.035, 0.7, 'z', bx + 0.14, 0.36, 0.55, STEEL, 8); p.box('glow', 0.12, 0.07, 0.03, bx, 0.78, 0.83, RED);
-  // rider
-  p.box('paint', 0.34, 0.5, 0.24, bx, 1.2, 0.2, 0x2a6fb0); p.add('paint', new T.SphereGeometry(0.15, 10, 8), bx, 1.6, 0.16, 0x23262c); p.box('paint', 0.1, 0.1, 0.5, bx - 0.2, 1.22, -0.15, 0x2a6fb0, [0.5, 0, 0]); p.box('paint', 0.1, 0.1, 0.5, bx + 0.2, 1.22, -0.15, 0x2a6fb0, [0.5, 0, 0]);
-  // sidecar body, nose, dark inside, wheel, floor
-  p.box('paint', 1.02, 0.72, 1.7, sx, 0.72, 0.1, B); p.box('paint', 1.02, 0.56, 0.5, sx, 0.64, -0.98, B, [-0.28, 0, 0]); p.box('paint', 0.9, 0.62, 1.5, sx, 1.32, 0.12, DARK);
-  p.cyl('paint', 0.3, 0.12, 'x', sx + 0.56, 0.3, 0.25, TYRE, 16); p.cyl('chrome', 0.12, 0.14, 'x', sx + 0.57, 0.3, 0.25, STEEL, 8); p.box('paint', 0.16, 0.06, 0.7, sx + 0.56, 0.64, 0.25, A);
-  p.panel(1.7, 0.7, sx + 0.516, 0.72, 0.1, [0, q, 0], rc(0, 0, 512, 210)); p.panel(0.95, 0.52, sx, 0.66, -1.245, [-0.28, Math.PI, 0], rc(0, 220, 300, 174));
-  p.box('chrome', 1.1, 0.07, 0.07, sx, 0.4, -1.26, STEEL); [-1, 1].forEach(s => p.cyl('glow', 0.06, 0.04, 'z', sx + s * 0.36, 0.98, -1.18, s > 0 ? AMBER : WARM, 10));
-  p.box('paint', 1.02, 0.5, 0.05, sx, 0.84, 0.96, A); p.box('glow', 0.14, 0.09, 0.03, sx + 0.36, 0.72, 0.99, RED); p.box('glow', 0.14, 0.09, 0.03, sx - 0.36, 0.72, 0.99, AMBER);
-  // roof over bike and sidecar, posts, front sign, lamps, fringe
-  p.box('paint', 2.0, 0.07, 2.4, -0.08, 1.8, 0.0, C2); p.box('paint', 2.04, 0.1, 2.44, -0.08, 1.74, 0.0, A);
-  [[sx - 0.47, -0.72], [sx + 0.47, -0.72], [sx - 0.47, 0.92], [sx + 0.47, 0.92], [bx - 0.3, 0.9], [bx - 0.3, -0.5]].forEach(([x, z]) => p.cyl('chrome', 0.018, 1.02, 'y', x, 1.26, z, STEEL, 5));
-  p.box('glass', 0.9, 0.5, 0.02, sx, 1.42, -0.74, 0xffffff); p.box('paint', 1.24, 0.27, 0.05, sx - 0.1, 1.96, -1.1, DARK); p.panel(1.2, 0.235, sx - 0.1, 1.96, -1.13, [0, Math.PI, 0], rc(0, 400, 512, 100));
-  for (let i = 0; i < 8; i++) p.cyl('glow', 0.04, 0.05, 'z', -0.95 + i * 0.25, 1.74, -1.23, LAMPS[i % 5], 8);
-  for (let i = 0; i < 9; i++) p.add('paint', new T.ConeGeometry(0.07, 0.13, 3), 0.95, 1.65, -1.0 + i * 0.25, [A, C2, 0xffffff, 0xffd60a][i % 4], [Math.PI, 0, 0]);
-  const grp = p.build({ ...VM, livery: liveryMat(c) });
-  grp.userData = { kind: 'tricycle', length: 2.6, width: 2.1, height: 2.1, name: o.name }; return grp;
+function drawTricycleSign(o) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 96; const x = c.getContext('2d');
+  x.fillStyle = '#101018'; x.fillRect(0, 0, 512, 96); x.strokeStyle = hex(o.a); x.lineWidth = 8; x.strokeRect(4, 4, 504, 88);
+  x.font = 'italic 900 62px Impact, Arial Black, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+  x.lineWidth = 7; x.strokeStyle = '#111'; x.strokeText(o.name, 256, 52, 470); x.fillStyle = hex(o.a); x.fillText(o.name, 256, 52, 470); return c;
 }
+
+// ---------------------------------------------------------------- model loading
+const MODELS = {};          // 'jeepney' | 'jeepney-lo' | ... -> { parts: {category: BufferGeometry}, size: {length,width,height} }
+const FILES = ['jeepney', 'jeepney-lo', 'tricycle', 'tricycle-lo'];
+const MATTE = new Set(['dark', 'tyre', 'skin', 'cloth', 'denim', 'seat', 'steel']);   // merged, colour baked into vertices
+const catOf = (n) => n.startsWith('glow_') ? 'glow' : MATTE.has(n) ? 'matte' : n;      // paint_a/b/c, roof, livery, sign, chrome, glass keep their own mesh
+
+function vertexColour(geo, hexColour) { const c = new T.Color(hexColour), n = geo.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } geo.setAttribute('color', new T.BufferAttribute(a, 3)); }
+
+function prepare(gltf) {
+  gltf.scene.updateMatrixWorld(true);
+  const lists = {};
+  gltf.scene.traverse(m => {
+    if (!m.isMesh) return;
+    const g = m.geometry.clone().applyMatrix4(m.matrixWorld), src = m.material, cat = catOf(src.name);
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+    if (!g.attributes.uv) g.setAttribute('uv', new T.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+    if (cat === 'glow') vertexColour(g, src.emissive.getHex() ? src.emissive : src.color); else if (cat === 'matte') vertexColour(g, src.color);
+    (lists[cat] ||= []).push(g);
+  });
+  const parts = {};
+  for (const k in lists) parts[k] = mergeGeometries(lists[k], false);
+  const box = new T.Box3(); for (const k in parts) { parts[k].computeBoundingBox(); box.union(parts[k].boundingBox); }
+  const s = box.getSize(new T.Vector3());
+  return { parts, size: { length: s.z, width: s.x, height: s.y }, box };
+}
+
+/** Load all four models once. await this before the first makeJeepney / makeTricycle call. */
+export async function preloadVehicles() {
+  const loader = new GLTFLoader();
+  await Promise.all(FILES.map(f => loader.loadAsync('models/' + f + '.glb').then(g => { MODELS[f] = prepare(g); })));
+}
+
+// ---------------------------------------------------------------- shared materials and the day cycle
+const std = (o) => new T.MeshStandardMaterial(o);
+export const VM = {
+  matte: std({ vertexColors: true, roughness: 0.7, metalness: 0.05 }),
+  chrome: std({ color: 0xdde3e8, roughness: 0.18, metalness: 1.0 }),
+  glass: std({ color: 0x1c2a36, roughness: 0.05, metalness: 0.5, transparent: true, opacity: 0.5, depthWrite: false }),
+  glow: new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),               // lamps: dull by day, bright at night
+};
+const PAINTED = [];   // every per-livery paint material (for the environment strength)
+const LIVERY = [];    // every livery / sign material (lit boards at night)
+export const ENV = { tex: null };
+
+/** Call once with the renderer: builds the reflection environment used by vehicle materials, and hooks the day cycle. */
+export function initVehicleLook(renderer) {
+  const pm = new T.PMREMGenerator(renderer);
+  ENV.tex = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
+  for (const m of [VM.matte, VM.chrome, VM.glass]) m.envMap = ENV.tex;
+  setEnv(0.8); onTick(tickVehicles);
+}
+function setEnv(k) { for (const m of [VM.matte, VM.chrome, VM.glass, ...PAINTED, ...LIVERY]) { m.envMap = ENV.tex; m.envMapIntensity = k * (m === VM.chrome ? 1.3 : 1); } }
+
+const poolTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, 'rgba(255,240,200,0.9)'); gr.addColorStop(0.5, 'rgba(255,225,160,0.35)'); gr.addColorStop(1, 'rgba(255,220,150,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new T.CanvasTexture(c); })();
+const POOL = new T.MeshBasicMaterial({ map: poolTex, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, fog: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+const POOL_GEO = new T.PlaneGeometry(6, 11).rotateX(-Math.PI / 2).translate(0, 0.07, -8.5);
+const shadowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 6, 64, 64, 62); gr.addColorStop(0, 'rgba(0,0,0,0.75)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.42)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new T.CanvasTexture(c); })();
+const SHADOW = new T.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+let envK = 0.8;
+function tickVehicles(d) {
+  const L = d.lights;
+  VM.glow.color.setScalar(0.3 + 0.7 * L);                         // lamps: dull by day, full at night
+  for (const m of LIVERY) m.emissiveIntensity = 0.12 + 0.55 * L;  // painted boards: faintly lit by day, glowing at night
+  POOL.opacity = 0.75 * Math.min(1, L * 1.6);                     // headlight pool on the road
+  SHADOW.opacity = 1 - 0.35 * L;
+  const k = 0.85 - 0.5 * L; if (Math.abs(k - envK) > 0.02) { envK = k; setEnv(k); }   // reflections fade as the city darkens
+}
+export function addHeadlightPool(grp) { const m = new T.Mesh(POOL_GEO, POOL); m.name = 'pool'; m.renderOrder = 5; m.frustumCulled = false; grp.add(m); return m; }
+
+// ---------------------------------------------------------------- building one vehicle
+const CACHE = new Map();   // per livery: shared paint materials
+const paintMat = (color, rough = 0.32, metal = 0.25) => { const m = std({ color, roughness: rough, metalness: metal, envMap: ENV.tex, envMapIntensity: envK }); PAINTED.push(m); return m; };
+function texFrom(canvas, flip) { const t = new T.CanvasTexture(canvas); t.flipY = flip; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; }
+function boardMat(canvas) { const t = texFrom(canvas, false); const m = std({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.12, roughness: 0.45, metalness: 0.1, envMap: ENV.tex, envMapIntensity: envK }); LIVERY.push(m); return m; }
+
+function build(kind, o, lo) {
+  const M = MODELS[kind + (lo ? '-lo' : '')]; if (!M) throw new Error('vehicles: call await preloadVehicles() first');
+  const key = kind + (lo ? '-lo:' : ':') + o.name + o.seed;
+  let mats = CACHE.get(key);
+  if (!mats) {
+    mats = { paint_a: paintMat(o.base), paint_b: paintMat(o.a), paint_c: paintMat(o.b), roof: paintMat(kind === 'jeepney' ? (o.roof ?? 0xf2f2ee) : (o.roof ?? 0xf0f0ea), 0.4, 0.1) };
+    if (kind === 'jeepney') mats.livery = boardMat(drawJeepneyLivery(o)); else mats.sign = boardMat(drawTricycleSign(o));
+    CACHE.set(key, mats);
+  }
+  const grp = new T.Group();
+  for (const k in M.parts) {
+    const m = new T.Mesh(M.parts[k], mats[k] || VM[k] || VM.matte); m.name = k; if (k === 'glass') m.renderOrder = 2; grp.add(m);
+  }
+  // soft contact shadow: a dark blob decal under the vehicle
+  const { size, box } = M, sh = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), SHADOW);
+  sh.scale.set(size.width * 1.35, 1, size.length * 1.3); sh.position.set((box.min.x + box.max.x) / 2, 0.04, (box.min.z + box.max.z) / 2); sh.renderOrder = 1; sh.name = 'shadow'; grp.add(sh);
+  grp.userData = { kind, length: size.length, width: size.width, height: size.height, name: o.name };
+  return grp;
+}
+export const makeJeepney = (o, lo = false) => build('jeepney', o, lo);
+export const makeTricycle = (o, lo = false) => build('tricycle', o, lo);
 
 // ---------------------------------------------------------------- liveries (all names invented; add as many rows as you like)
 export const JEEPNEYS = [
@@ -223,3 +193,4 @@ export const TRICYCLES = [
   { base: 0x7fd62a, a: 0xd61f26, b: 0xffffff, style: 'sunburst', name: 'INDAY', toda: 'MARKET TODA', seed: 21 },
   { base: 0xd61f26, a: 0xffd60a, b: 0x0f8a4b, style: 'stripes', name: 'KABAYAN', toda: 'UPTOWN TODA', seed: 22 },
 ];
+

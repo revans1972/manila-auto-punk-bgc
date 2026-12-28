@@ -10,7 +10,7 @@ let live = 0;
 export function spawnVehicle(kind, liveryIndex = 0) {
   if (live >= MAX_VEHICLES - 1) return null; // -1: the player
   const rows = kind === 'tricycle' ? TRICYCLES : JEEPNEYS;
-  const v = (kind === 'tricycle' ? makeTricycle : makeJeepney)(rows[((liveryIndex % rows.length) + rows.length) % rows.length]);
+  const v = (kind === 'tricycle' ? makeTricycle : makeJeepney)(rows[((liveryIndex % rows.length) + rows.length) % rows.length], true); // traffic uses the -lo models
   addHeadlightPool(v); v.userData.liveryIndex = liveryIndex; live++; return v;
 }
 
@@ -18,7 +18,7 @@ export function spawnVehicle(kind, liveryIndex = 0) {
 function seeded(n) { let s = n; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 
 export function createTraffic(scene, spawn) {
-  const R = seeded(4242), COUNT = 11, jOrder = [...Array(JEEPNEYS.length).keys()].slice(1), tOrder = [...Array(TRICYCLES.length).keys()];
+  const R = seeded(4242), COUNT = 9, jOrder = [...Array(JEEPNEYS.length).keys()].slice(1), tOrder = [...Array(TRICYCLES.length).keys()];
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   shuffle(jOrder); shuffle(tOrder);
   const fx = Math.cos(spawn.a), fy = Math.sin(spawn.a), lx = -fy, ly = fx; // forward and left on the ground plane

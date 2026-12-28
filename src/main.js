@@ -12,6 +12,11 @@ import { weather, initWeather, updateWeather } from './weather.js';
 import { initReflect, buildStreaks, updateReflect } from './reflect.js';
 import { ROAD } from './ground.js';
 import { preloadKit } from './streetkit.js';
+import * as postDbg from './post.js';
+import * as airDbg from './air.js';
+import { initPost, renderFrame } from './post.js';
+import { initAir, updateAir, tickHaze } from './air.js';
+import { car } from './car.js';
 
 const renderer = new T.WebGLRenderer({ antialias: true });
 onQuality(() => { renderer.setPixelRatio(Math.min(devicePixelRatio, Q.cfg.pixelRatio)); renderer.setSize(innerWidth, innerHeight); });
@@ -31,8 +36,9 @@ createTraffic(scene, spawn);
 buildStreaks(scene); // fake wet-road light streaks (medium/low), after every light source is registered
 initControls();
 initCamera();
+initAir(scene, camera, car); initPost(renderer, scene, camera); // light in the air, then bloom + grading (quality-gated)
 
-addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight);  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 
 const build = document.querySelector('meta[name=build]')?.content || 'dev';
 const signCam = window.__signCam || window.__streetCam || null;
@@ -40,9 +46,11 @@ window.__game = { ground, st, keys, renderer, scene, camera, build, setHour, lig
 if (signCam) { window.__game.signPos = signCam.pos; window.__game.signTarget = signCam.target; }
 Object.defineProperty(window.__game, 'wet', { get: () => weather.wet, set: v => { weather.wet = Math.max(0, Math.min(1, +v || 0)); weather.pinned = true; }, enumerable: true });
 Object.defineProperty(window.__game, 'quality', { get: () => Q.level, set: v => { Q.pinned = true; setQuality(v); }, enumerable: true });
-window.__game.qualityInfo = Q;
+window.__game.renderOnce = () => { renderFrame(time.hour, weather.wet, time.lights); const gl = renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, PX); }; // check scripts: time one frame
+window.__game.qualityInfo = Q; window.__game.post = postDbg.dbg; window.__game.air = airDbg.dbg;
 Object.defineProperty(window.__game, 'time', { get: () => time.hour, enumerable: true }); // 0-24 h
 
+const PX = new Uint8Array(4);
 const cityGlow = new T.Color();
 let prev = performance.now();
 function loop(now) {
@@ -51,7 +59,8 @@ function loop(now) {
   updateWeather(dt, camera, time.fogColor, time.lights); updateDayCycle(dt); qualityTick(now, weather.wet);
   ROAD.u.uWet.value = weather.wet; ROAD.u.uTime.value += dt; ROAD.u.uSky.value.copy(time.fogColor).add(cityGlow.setRGB(0.3, 0.14, 0.22).multiplyScalar(time.lights));
   updateReflect(camera, weather.wet, time.lights, ROAD.u, ROAD.u.uTime.value, ground(st.x, st.y));
-  renderer.render(scene, camera);
+  tickHaze(scene.fog, time, weather.wet); updateAir(dt, now, time.lights, weather.wet);
+  renderFrame(time.hour, weather.wet, time.lights);
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);

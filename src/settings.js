@@ -42,9 +42,9 @@ export const SETTINGS = {
     autoWindow: 1.0,          // seconds measured per level (3 levels = 3 s at most)
     guardFps: 26,             // while raining: sustained fps below this drops a level
     levels: {
-      high:   { planar: true,  pixelRatio: 2,   rain: 3000, reflectScale: 0.5, streaks: false },
-      medium: { planar: false, pixelRatio: 1.5, rain: 1200, streaks: true },
-      low:    { planar: false, pixelRatio: 1,   rain: 500,  streaks: true },
+      high:   { planar: true,  pixelRatio: 2,   rain: 3000, reflectScale: 0.5, streaks: false, post: true, bloom: true, bloomScale: 0.5,  msaa: 4, cones: 90, sprites: 220, headCones: true },
+      medium: { planar: false, pixelRatio: 1.5, rain: 1200, streaks: true,                    post: true, bloom: true, bloomScale: 0.25, msaa: 2, cones: 48, sprites: 140, headCones: true },
+      low:    { planar: false, pixelRatio: 1,   rain: 500,  streaks: true,                    post: true,  bloom: false,                  msaa: 2, cones: 0,   sprites: 70,  headCones: false },
     },
   },
   // ---- weather: showers come and go ----
@@ -102,5 +102,33 @@ export const SETTINGS = {
     awnings: [0xc0122a, 0x0d5f8c, 0x0c7a4a, 0xd9541a, 0x6a1fc2, 0xe8a317, 0xb0306e],
     signColours: [['#b3122a', '#ffe9a8'], ['#0d3b8c', '#ffffff'], ['#f2b705', '#3a1500'], ['#0c7a4a', '#fff4c2'], ['#ffffff', '#c0122a'], ['#141414', '#39e6ff'], ['#6a1fc2', '#ffd9f4'], ['#d9541a', '#ffffff']],
     litWindowColour: 0xffc46b, litShopColour: 0xfff0c8, darkWindow: 0.55,
+  },
+  // ---- glow, light in the air, colour grading (card grade) ----
+  bloom: {
+    dayStrength: 0.08, nightStrength: 0.75, radius: 0.55,   // bloom share added to the picture (day / night), blur spread
+    dayThreshold: 1.8, nightThreshold: 1.3, smooth: 0.6,   // linear brightness above which things glow: daytime sky and white walls stay under it
+    wetBoost: 0.35,                                         // extra strength in rain
+  },
+  air: {
+    range: 150, refresh: 0.4, fadeFrom: 25,                 // metres around the camera that get cones/sprites, seconds between re-picks
+    coneHeight: 7.0, coneRadius: 3.4, coneOpacity: 0.75, coneWet: 1.1, coneColour: [1.0, 0.76, 0.42],   // street lamp cones (night, + wet share)
+    head: { length: 14, radius: 2.8, opacity: 0.16, drop: 0.03, colour: [1.0, 0.93, 0.76], spread: 0.32, height: 0.85 },   // headlight cones of the player's jeepney
+    lampSprite: 2.6, signSprite: 1.5, lampGain: 0.8, signGain: 0.6, headSprite: 1.6, tailSprite: 0.8, tailColour: [1.0, 0.1, 0.06],
+    distGrow: 0.0025,                           // sprites grow with distance so far lights still read
+    hazeNight: [0.03, 0.012, 0.028], hazeWarm: [0.3, 0.14, 0.04], hazeWet: 0.02,   // added to the fog colour: city glow at night, low-sun haze at sunrise/sunset
+    fogNightNear: 0.8,                         // fog starts this share nearer at night (soft glow in the distance)
+  },
+  grade: {
+    // one look per palette; blended by the clock with the same key hours as daycycle.js. exposure/sat/contrast, shadow tint (added in the darks),
+    // highlight tints (cool = the blue-ish brights, warm = the orange-ish brights), split = strength of both tints, vig = vignette strength
+    keys: [[0, 'night'], [4.5, 'night'], [6, 'sunrise'], [8, 'day'], [16, 'day'], [18, 'sunset'], [19.5, 'dusk'], [21, 'night'], [24, 'night']],
+    looks: {
+      night:   { exposure: 1.25, sat: 1.12, contrast: 1.12, shadow: [0.015, 0.0, 0.09], cool: [0.0, 0.11, 0.17], warm: [0.2, 0.0, 0.12], split: 1.0, vig: 0.42 },
+      dusk:    { exposure: 1.35, sat: 1.12, contrast: 1.1, shadow: [0.05, 0.0, 0.07], cool: [0.0, 0.05, 0.1], warm: [0.16, 0.06, 0.0], split: 1.0, vig: 0.36 },
+      sunset:  { exposure: 1.15, sat: 1.04, contrast: 1.05, shadow: [0.03, 0.01, 0.045], cool: [0.0, 0.02, 0.04], warm: [0.09, 0.04, -0.02], split: 1.0, vig: 0.3 },
+      sunrise: { exposure: 1.1, sat: 1.05, contrast: 1.06, shadow: [0.03, 0.0, 0.05], cool: [0.0, 0.03, 0.05], warm: [0.1, 0.05, 0.0], split: 1.0, vig: 0.3 },
+      day:     { exposure: 1.1, sat: 1.04, contrast: 1.03, shadow: [0.012, 0.012, 0.03], cool: [0.0, 0.0, 0.0], warm: [0.025, 0.015, -0.01], split: 1.0, vig: 0.22 },
+    },
+    wetSat: 0.12, wetCool: 0.012,              // rain: less colour, a cooler cast
   },
 };

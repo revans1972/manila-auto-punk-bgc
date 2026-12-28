@@ -5,6 +5,7 @@ import * as T from '../vendor/three.module.min.js';
 import { ground, D, roadWidth, roadDist, findSpawn } from './world.js';
 import { registerLight, registerTint, onTick } from './daycycle.js';
 import { addGlow } from './reflect.js';
+import { addAirLamp } from './air.js';
 import { mulberry32, mergeGeometries, splitInstanced } from './geom.js';
 import { SETTINGS } from './settings.js';
 import { kitFrontDist } from './streetkit.js';
@@ -454,6 +455,7 @@ export function addStreetProps(scene) {
     p.add(fwd.multiplyScalar(1.05));
     m.compose(p, q, s);
     lanternMesh.setMatrixAt(i, m);
+    addAirLamp(p.x, p.y, p.z); // glow sprite + light cone (air.js)
     addGlow(p.x, p.y - (S.street.lampHeight - 0.1), p.z, S.street.lampHeight - 0.1, 1.7, [1.0, 0.78, 0.4], 1.0); // wet-road streak
   }
   lanternMesh.instanceMatrix.needsUpdate = true;

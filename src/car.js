@@ -21,7 +21,7 @@ function blocked(x, y) {
 
 export function createCar(scene, spawn) {
   Object.assign(st, spawn, { v: 0 });
-  const body = makeJeepney(JEEPNEYS[0]); car.add(body); addHeadlightPool(car); SIZE.length = body.userData.length; SIZE.width = body.userData.width; scene.add(car); car.userData.length = body.userData.length; trackVehicle(car, true);
+  const body = makeJeepney(JEEPNEYS[0]); car.add(body); addHeadlightPool(car); SIZE.length = body.userData.length; SIZE.width = body.userData.width; scene.add(car); car.userData.length = body.userData.length; car.userData.width = body.userData.width; trackVehicle(car, true);
   car.position.set(st.x, ground(st.x, st.y), -st.y); car.rotation.y = yaw();
 }
 

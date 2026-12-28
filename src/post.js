@@ -1,0 +1,122 @@
+// Glow + colour grading (card grade). One quality-gated post chain:
+//   high/medium : scene -> HDR target (MSAA on high) -> UnrealBloom (half / quarter res, only things brighter than the threshold) -> grade pass
+//                 (filmic tone map, per-hour split toning, vignette, dither, sRGB) -> screen.
+//   low         : the same HDR target + grade pass, no bloom (so stepping down never recompiles the materials for another colour space).
+// The look per hour comes from SETTINGS.grade, blended with the same key hours as daycycle.js.
+import * as T from '../vendor/three.module.min.js';
+import { EffectComposer } from '../vendor/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from '../vendor/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from '../vendor/jsm/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from '../vendor/jsm/postprocessing/ShaderPass.js';
+import { SETTINGS } from './settings.js';
+import { Q, onQuality } from './quality.js';
+
+const G = SETTINGS.grade, B = SETTINGS.bloom;
+const GRADE = {
+  uniforms: {
+    tDiffuse: { value: null }, uExposure: { value: 1 }, uSat: { value: 1 }, uContrast: { value: 1 }, uVig: { value: 0.3 }, uAspect: { value: 1 },
+    uShadow: { value: new T.Vector3() }, uCool: { value: new T.Vector3() }, uWarm: { value: new T.Vector3() }, uSeed: { value: 0 },
+  },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
+  fragmentShader: `
+    uniform sampler2D tDiffuse; uniform float uExposure, uSat, uContrast, uVig, uAspect, uSeed; uniform vec3 uShadow, uCool, uWarm; varying vec2 vUv;
+    vec3 aces( vec3 x ) { return clamp( ( x * ( 2.51 * x + 0.03 ) ) / ( x * ( 2.43 * x + 0.59 ) + 0.14 ), 0.0, 1.0 ); }
+    vec3 toSRGB( vec3 c ) { return mix( c * 12.92, 1.055 * pow( c, vec3( 1.0 / 2.4 ) ) - 0.055, step( 0.0031308, c ) ); }
+    void main() {
+      vec3 c = texture2D( tDiffuse, vUv ).rgb * uExposure;
+      if ( c.r != c.r || c.g != c.g || c.b != c.b ) c = vec3( 0.0 );
+      c = toSRGB( aces( max( c, 0.0 ) ) );                                   // filmic tone map, then display encoding
+      float l = dot( c, vec3( 0.299, 0.587, 0.114 ) );
+      c = mix( vec3( l ), c, uSat );                                         // saturation
+      float sh = 1.0 - smoothstep( 0.0, 0.45, l ), hi = smoothstep( 0.3, 0.95, l );
+      float warm = clamp( ( c.r - c.b ) * 2.0, -1.0, 1.0 ) * 0.5 + 0.5;     // orange-ish brights vs blue-ish brights
+      c += uShadow * sh + mix( uCool, uWarm, warm ) * hi;                    // split toning: tinted shadows, tinted highlights
+      c = ( c - 0.5 ) * uContrast + 0.5;                                     // contrast about mid grey
+      vec2 q = ( vUv - 0.5 ) * vec2( 1.0, 1.15 );
+      c *= 1.0 - uVig * smoothstep( 0.28, 0.82, length( q ) );               // vignette
+      float n = fract( sin( dot( gl_FragCoord.xy + uSeed, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
+      c += ( n - 0.5 ) / 255.0;                                              // dither against banding in the dark blues
+      gl_FragColor = vec4( clamp( c, 0.0, 1.0 ), 1.0 );
+    }`,
+};
+
+const OFF = new URLSearchParams(location.search).get('post') === '0';   // ?post=0: plain render (before/after comparisons)
+export const tweak = { exp: 1 };
+const L = {};   // the live blended look
+const cur = { exposure: 1, sat: 1, contrast: 1, split: 1, vig: 0.3, shadow: [0, 0, 0], cool: [0, 0, 0], warm: [0, 0, 0] };
+const smooth = x => x * x * (3 - 2 * x);
+function look(hour, wet) {
+  const K = G.keys; let i = 0; while (i < K.length - 2 && hour >= K[i + 1][0]) i++;
+  const [h0, n0] = K[i], [h1, n1] = K[i + 1], k = smooth(Math.min(1, Math.max(0, (hour - h0) / (h1 - h0)))), a = G.looks[n0], b = G.looks[n1];
+  const m = (x, y) => x + (y - x) * k, v = (x, y) => x.map((u, j) => m(u, y[j]));
+  cur.exposure = m(a.exposure, b.exposure); cur.sat = m(a.sat, b.sat) * (1 - G.wetSat * wet); cur.contrast = m(a.contrast, b.contrast);
+  cur.split = m(a.split, b.split); cur.vig = m(a.vig, b.vig);
+  cur.shadow = v(a.shadow, b.shadow); cur.cool = v(a.cool, b.cool); cur.warm = v(a.warm, b.warm);
+  cur.shadow[2] += G.wetCool * wet; cur.cool[2] += G.wetCool * wet;
+  return cur;
+}
+
+let renderer, scene, camera, composer, bloom, gradePass, built = null, sceneRef;
+
+function build() {
+  const size = renderer.getDrawingBufferSize(new T.Vector2());
+  const rt = new T.WebGLRenderTarget(size.x, size.y, { type: T.HalfFloatType, samples: Q.cfg.msaa || 0, depthBuffer: true });
+  composer = new EffectComposer(renderer, rt);
+  composer.setPixelRatio(1); composer.setSize(size.x, size.y);
+  composer.addPass(new RenderPass(sceneRef, camera));
+  bloom = null;
+  if (Q.cfg.bloom) {
+    const k = Q.cfg.bloomScale || 0.5;
+    bloom = new UnrealBloomPass(new T.Vector2(Math.round(size.x * k * 2), Math.round(size.y * k * 2)), B.nightStrength, B.radius, B.nightThreshold);
+    composer.addPass(bloom);
+  }
+  gradePass = new ShaderPass(GRADE); gradePass.renderToScreen = true;
+  composer.addPass(gradePass);
+  built = Q.level;
+}
+
+function applySize() {
+  if (!composer) return;
+  const sz = renderer.getDrawingBufferSize(new T.Vector2());
+  composer.setPixelRatio(1); composer.setSize(sz.x, sz.y);
+  if (bloom) { const k = Q.cfg.bloomScale || 0.5; bloom.setSize(Math.round(sz.x * k * 2), Math.round(sz.y * k * 2)); }   // the pass starts its blur chain at half of what it is given
+  gradePass.uniforms.uAspect.value = sz.x / sz.y;
+}
+
+export const dbg = { get tweak() { return tweak; },  get composer() { return composer; }, get bloom() { return bloom; }, get grade() { return gradePass; } };
+export function initPost(rend, scn, cam) {
+  renderer = rend; renderer.info.autoReset = false; sceneRef = scn; scene = scn; camera = cam;
+  onQuality(() => {
+    if (Q.cfg.post && !OFF) {
+      renderer.toneMapping = T.NoToneMapping;
+      if (composer && built !== Q.level) { composer.dispose?.(); composer = null; }
+      if (!composer) build();
+      applySize();
+    } else {
+      if (composer) { composer.dispose?.(); composer = null; built = null; }
+    }
+    renderer.toneMapping = T.NoToneMapping;
+  });
+  addEventListener('resize', () => applySize());
+}
+
+/** Draw the frame. hour 0-24, wet 0..1, lights = lightsOn(). */
+export function renderFrame(hour, wet, lights) {
+  const c = look(hour, wet);
+  renderer.info.reset();   // autoReset is off (the chain makes several render calls): count the whole main frame, not just the last pass
+  if (!composer) {   // ?post=0: plain render
+    if (OFF) { renderer.render(scene, camera); return; }
+    renderer.render(scene, camera);
+    return;
+  }
+  const u = gradePass.uniforms;
+  u.uExposure.value = c.exposure * tweak.exp; u.uSat.value = c.sat; u.uContrast.value = c.contrast; u.uVig.value = c.vig;
+  u.uShadow.value.set(...c.shadow).multiplyScalar(c.split); u.uCool.value.set(...c.cool).multiplyScalar(c.split); u.uWarm.value.set(...c.warm).multiplyScalar(c.split);
+  u.uSeed.value = (u.uSeed.value + 1.7) % 97;
+  if (bloom) {
+    bloom.strength = (B.dayStrength + (B.nightStrength - B.dayStrength) * lights) * (1 + B.wetBoost * wet);
+    bloom.threshold = B.dayThreshold + (B.nightThreshold - B.dayThreshold) * lights;
+    bloom.radius = B.radius; bloom.highPassUniforms.smoothWidth.value = B.smooth;
+  }
+  composer.render();
+}

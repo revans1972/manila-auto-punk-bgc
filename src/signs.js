@@ -4,6 +4,7 @@ import * as T from '../vendor/three.module.min.js';
 import { SIGNS } from '../data/signs.js';
 import { registerLight, onTick } from './daycycle.js';
 import { addGlow } from './reflect.js';
+import { addAirSign } from './air.js';
 import { Bucket } from './geom.js';
 import { roadDist, D } from './world.js';
 
@@ -49,9 +50,10 @@ function signMaterial(tex) {
 
 const UP = [0, 1, 0];
 const GLOWCOL = [[0.24, 0.94, 1.0], [1.0, 0.2, 0.8], [1.0, 0.69, 0.18], [0.3, 1.0, 0.48]];
-let glowGy = 0, glowN = 0;
+let glowGy = 0, glowN = 0, airN = 0;
 function face(b, c, n, w, h, r) {
   if (glowGy !== null && (glowN++ % 2 === 0)) addGlow(c[0], glowGy, c[2], c[1] - glowGy, Math.min(w, 5) * 0.7, GLOWCOL[(glowN >> 1) % 4], 0.8); // wet-road streak
+  addAirSign(c[0] + n[0] * 0.3, c[1], c[2] + n[2] * 0.3, GLOWCOL[(airN++) % 4], Math.min(w, h, 5)); // glow sprite (air.js)
   const dx = -n[0], dy = -n[1], dz = -n[2];
   const rgt = [dy * UP[2] - dz * UP[1], dz * UP[0] - dx * UP[2], dx * UP[1] - dy * UP[0]];
   const l = Math.hypot(rgt[0], rgt[1], rgt[2]) || 1; rgt[0] /= l; rgt[1] /= l; rgt[2] /= l;

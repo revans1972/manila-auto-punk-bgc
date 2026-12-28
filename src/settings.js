@@ -36,6 +36,21 @@ export const SETTINGS = {
     bollards: 600,
     bins: 200,
   },
+  // ---- street props (card m12): smooth modelled trees, shelters, lamps, bins, bollards, pavement detail, market stalls ----
+  props: {
+    sliceTrees: { spacing: 34, offset: 0.95, scale: 0.9, palmShare: 0.65, lampClear: 4.5, junctionClear: 14 },   // trees planted along the slice street itself
+    palmShare: 0.3,                                  // share of trees that are coconut palms (rest are rain trees)
+    rain: { trunk: 0x4a3524, trunkLight: 0x6b4f38, crownDark: 0x143f26, crownLight: 0x5c9a3c, layers: [[3.5, 2.15, 0.46], [4.2, 1.75, 0.5], [4.8, 1.05, 0.55]], cards: 10, cardSize: [1.5, 1.2], cardLight: 0x6fb040 },   // layers: [height, radius, squash]
+    palm: { trunk: 0x8a7459, trunkRing: 0x6e5a42, height: 5.2, lean: 0.55, fronds: 9, frondLength: 2.6, frondWidth: 0.9, frondColour: 0x4f9a35, nut: 0x6a8a2a },
+    lamp: { metal: 0x34363e, housing: 0x5a6070, baseRing: 0x8a8d96, poleBottom: 0.17, poleTop: 0.095, plinth: 0.52 },
+    shelter: { frame: 0x56626e, roof: 0x2f9d8f, roofEdge: 0x1f6f66, bench: 0x7a5a3a, glass: 0xaad6e6, glassOpacity: 0.28, lightbox: 0x3b4450, signDisc: 0x1666c0, w: 3.0, d: 1.4, h: 2.55, poster: ['#e8a317', '#d9541a', '#0d8f7a', '#6a1fc2'], posterGlow: 0.9 },
+    bollard: { body: 0xd05a34, band: 0xf2f0e6, cap: 0x8a3a20 },
+    bin: { body: 0x3f6a58, lid: 0x2a3d4e, band: 0xe8d58a },
+    pavement: { tile: 0.6, joint: 0.02, jointDark: 0.3, tileVar: 0.07, fadeAt: 0.35 },   // paving slabs: size m, joint width m, joint darkening, slab-to-slab tone change, fade-out when slabs are < 1/fadeAt pixels
+    manholes: { spacing: 21, size: 0.82, colour: 0x2d2f33, rim: 0x6c6d70, limit: 24 },
+    ramps: { width: 1.5, depth: 0.95, farFromJunction: 9.5, colour: 0xd9b320, limit: 16 },   // tactile kerb-ramp slabs
+    stalls: { count: 7, spacing: 24, minLampGap: 2.6, width: 2.5, depth: 1.5, tarps: [0xd9541a, 0x0d5f8c, 0xc0122a, 0xe8a317, 0x0c7a4a, 0x6a1fc2, 0x2f9d8f], frame: 0x707880, table: 0x8a6a46, goods: [0xd9541a, 0xe8c317, 0x4a9a35, 0xc0122a, 0xf0e6c8] },
+  },
   // ---- quality levels (card wet): window.__game.quality = high | medium | low; ?q= pins it ----
   quality: {
     autoFps: 40,              // below this fps over the test window, drop one level

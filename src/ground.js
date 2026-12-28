@@ -200,13 +200,14 @@ function groundMaterial(tex) {
     Object.assign(sh.uniforms, ROAD.u, { tDetail: { value: det }, tPatch: { value: patch }, tNorm: { value: nrm },
       uRoad: { value: new T.Vector4(R.dryRough, R.trackRough, R.wetRough, R.puddleRough) },
       uDark: { value: new T.Vector4(R.wetDark, R.puddleDark, R.puddleThresholdDry, R.puddleThresholdWet) },
-      uGlossK: { value: new T.Vector4(R.reflectGain, R.reflectFilm, R.grainSlope, R.pavementWetDark) } });
+      uGlossK: { value: new T.Vector4(R.reflectGain, R.reflectFilm, R.grainSlope, R.pavementWetDark) },
+      uPave: { value: new T.Vector4(SETTINGS.props.pavement.tile, SETTINGS.props.pavement.joint, SETTINGS.props.pavement.jointDark, SETTINGS.props.pavement.tileVar) }, uPaveFade: { value: SETTINGS.props.pavement.fadeAt } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec2 vWP;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xyz; vWP = vW.xz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vW; varying vec2 vWP;
       uniform sampler2D tDetail, tPatch, tNorm, tReflect;
-      uniform float uWet, uTime, uPlaneY, uRefl; uniform mat4 uReflMat; uniform vec3 uSky; uniform vec4 uRoad, uDark, uGlossK;
+      uniform float uWet, uTime, uPlaneY, uRefl; uniform mat4 uReflMat; uniform vec3 uSky; uniform vec4 uRoad, uDark, uGlossK, uPave; uniform float uPaveFade;
       float hash21( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
       float wA, wV, wG, track, puddle;`)
       .replace('#include <map_fragment>', `
@@ -224,6 +225,14 @@ function groundMaterial(tex) {
         float dip = pt4.g * 0.62 + track * 0.5 * ( 0.6 + 0.8 * pt4.b ) + 0.06 * sin( vWP.x * 0.7 + vWP.y * 0.5 );
         puddle = smoothstep( thr, thr + 0.2, dip ) * wA * uWet;
         float pav = wV * ( 0.86 + 0.14 * dt.g ) * ( 0.88 + 0.12 * smoothstep( 0.3, 0.7, pt4.g ) );
+        {   // paving slabs: dark joints between tiles + a slight tone change per slab; fades out where slabs are only a few pixels
+          vec2 sp = vWP / uPave.x, sc = floor( sp ), sf = abs( fract( sp ) - 0.5 ) * uPave.x;
+          float fw = max( fwidth( vWP.x ), fwidth( vWP.y ) );
+          float ln = 1.0 - smoothstep( uPave.y * 0.5, uPave.y * 0.5 + fw, min( sf.x, sf.y ) );
+          float fadeK = 1.0 - smoothstep( uPaveFade * 0.5, uPaveFade, fw / uPave.x * 3.0 );
+          float tone = 1.0 + ( hash21( sc ) - 0.5 ) * 2.0 * uPave.w * fadeK;
+          pav *= tone * ( 1.0 - uPave.z * ln * fadeK * step( 0.5, wV ) );
+        }
         float m = wA * dt.r * pt + pav + wG * dt.b;
         diffuseColor.rgb *= gs.rgb * m;
         diffuseColor.rgb *= 1.0 - uDark.x * uWet * wA - ( uDark.y - uDark.x ) * puddle - uGlossK.w * uWet * wV;

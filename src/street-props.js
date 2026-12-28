@@ -10,6 +10,8 @@ import { mulberry32, mergeGeometries, splitInstanced } from './geom.js';
 import { SETTINGS } from './settings.js';
 import { weather } from './weather.js';
 import { kitFrontDist } from './streetkit.js';
+import * as M from './props-models.js';
+import { addSliceProps, sliceTrees } from './slice-props.js';
 
 const WALK = /footway|path|steps|pedestrian/;
 const WIDE = /primary|secondary|tertiary/;
@@ -23,19 +25,6 @@ function boxGeo(w, h, d) {
   const g = new T.BoxGeometry(w, h, d); return g;
 }
 
-function streetLightGeo() {
-  // round pole + curved arm + large downward glowing lantern; no bare boxes
-  const h = SETTINGS.street.lampHeight;
-  const pole = cylGeo(0.13, 0.17, h, 10);
-  const arm = cylGeo(0.09, 0.1, 1.05, 8); arm.rotateX(Math.PI / 2); arm.translate(0, h, 0.52);
-  const shade = new T.ConeGeometry(0.5, 0.3, 12, 1, true);
-  shade.rotateX(Math.PI / 2); shade.translate(0, h + 0.12, 1.05);
-  return mergeGeometries([pole, arm, shade]);
-}
-
-function lanternGeo() { // flattened glowing globe hanging under the shade
-  const g = new T.SphereGeometry(0.4, 14, 10); g.scale(1, 0.55, 1); return g;
-}
 function lightPoolTex() {
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const x = c.getContext('2d');
@@ -45,75 +34,6 @@ function lightPoolTex() {
   g.addColorStop(1, 'rgba(255,220,120,0)');
   x.fillStyle = g; x.fillRect(0, 0, 64, 64);
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
-}
-
-// merge keeping a per-vertex colour (geom.js mergeGeometries drops it); every part is made non-indexed
-function mergeColoured(parts) {
-  const gs = parts.map(g => g.index ? g.toNonIndexed() : g);
-  let n = 0; for (const g of gs) n += g.attributes.position.count;
-  const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3);
-  let o = 0;
-  for (const g of gs) {
-    const p = g.attributes.position, nn = g.attributes.normal, c = g.attributes.color;
-    for (let i = 0; i < p.count; i++, o++) {
-      P.set([p.getX(i), p.getY(i), p.getZ(i)], o * 3); N.set([nn.getX(i), nn.getY(i), nn.getZ(i)], o * 3);
-      C.set(c ? [c.getX(i), c.getY(i), c.getZ(i)] : [1, 1, 1], o * 3);
-    }
-  }
-  const out = new T.BufferGeometry();
-  out.setAttribute('position', new T.BufferAttribute(P, 3)); out.setAttribute('normal', new T.BufferAttribute(N, 3)); out.setAttribute('color', new T.BufferAttribute(C, 3));
-  return out;
-}
-function treeGeo() {
-  // trunk + 4 overlapping rounded crown blobs, smooth-shaded, lit underside via vertex colour
-  const trunk = new T.CylinderGeometry(0.11, 0.2, 3.0, 7, 1, true); trunk.translate(0, 1.5, 0);
-  const tc = new Float32Array(trunk.attributes.position.count * 3);
-  for (let k = 0; k < tc.length; k += 3) { tc[k] = 0.3; tc[k + 1] = 0.21; tc[k + 2] = 0.15; }
-  trunk.setAttribute('color', new T.BufferAttribute(tc, 3));
-  const dark = new T.Color(SETTINGS.colours.treeDark), light = new T.Color(SETTINGS.colours.treeLight);
-  const blobs = [[0, 4.3, 0, 1.7], [0.95, 3.7, 0.3, 1.2], [-0.8, 3.9, -0.4, 1.2]];
-  const parts = [trunk];
-  for (const [x, y, z, r] of blobs) {
-    const g = new T.IcosahedronGeometry(r, 1).toNonIndexed();
-    const pos = g.attributes.position, nor = new Float32Array(pos.count * 3), col = new Float32Array(pos.count * 3);
-    for (let k = 0; k < pos.count; k++) {
-      let px = pos.getX(k), py = pos.getY(k), pz = pos.getZ(k);
-      const l = Math.hypot(px, py, pz) || 1;
-      nor[k * 3] = px / l; nor[k * 3 + 1] = py / l; nor[k * 3 + 2] = pz / l;   // smooth: normal = direction from centre
-      const wob = 1 + 0.12 * Math.sin(px * 3.1 + pz * 2.3 + y * 5);
-      px *= wob; pz *= wob; py *= 0.82 * (1 + 0.06 * Math.sin(px * 4 + pz * 3));
-      pos.setXYZ(k, px + x, py + y, pz + z);
-      const f = (py / (r * 0.82) + 1) / 2;                                       // 0 underside .. 1 top
-      const c = light.clone().lerp(dark, Math.min(1, f * 1.25));
-      col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b;
-    }
-    g.setAttribute('normal', new T.BufferAttribute(nor, 3)); g.setAttribute('color', new T.BufferAttribute(col, 3));
-    parts.push(g);
-  }
-  return mergeColoured(parts);
-}
-
-function busStopGeo() {
-  // open-fronted shelter: curved canopy (half barrel), rear glass panel, two round posts, curved bench
-  const h = 2.6, w = 2.9, d = 1.3;
-  const post = (x, z) => { const g = cylGeo(0.055, 0.065, h, 8); g.translate(x, 0, z); return g; };
-  const canopy = new T.CylinderGeometry(d * 0.75, d * 0.75, w + 0.3, 14, 1, false, 0, Math.PI);
-  canopy.rotateZ(Math.PI / 2); canopy.rotateX(Math.PI / 2); canopy.scale(1, 1, 0.55); canopy.translate(0, h + 0.02, 0);
-  const rear = new T.PlaneGeometry(w - 0.1, 1.5); rear.translate(0, 1.55, -d / 2 + 0.05);
-  const benchSeat = new T.CylinderGeometry(0.2, 0.2, w - 0.4, 10, 1, false, 0, Math.PI); benchSeat.rotateZ(Math.PI / 2); benchSeat.rotateY(Math.PI); benchSeat.scale(1, 0.35, 1); benchSeat.translate(0, 0.5, -d / 2 + 0.35);
-  const leg = x => { const g = cylGeo(0.03, 0.03, 0.5, 5); g.translate(x, 0, -d / 2 + 0.35); return g; };
-  return mergeGeometries([post(-w / 2 + 0.1, -d / 2 + 0.1), post(w / 2 - 0.1, -d / 2 + 0.1), post(-w / 2 + 0.1, d / 2 - 0.1), post(w / 2 - 0.1, d / 2 - 0.1), canopy, rear, benchSeat, leg(-w / 2 + 0.4), leg(w / 2 - 0.4)]);
-}
-
-function bollardGeo() {
-  const g = new T.CylinderGeometry(0.09, 0.10, 0.78, 8);
-  g.translate(0, 0.39, 0); return g;
-}
-
-function binGeo() {
-  // round bin, slightly tapered
-  const g = new T.CylinderGeometry(0.22, 0.18, 0.7, 8);
-  g.translate(0, 0.35, 0); return g;
 }
 
 // ---------- placement helpers ----------
@@ -143,21 +63,20 @@ export function addStreetProps(scene) {
   const S = SETTINGS;
 
   // shared geometries
-  const lampGeoBase = streetLightGeo();
+  const lampGeoBase = M.lampGeo();
   const poolGeoBase = new T.PlaneGeometry(S.street.poolSize, S.street.poolSize);
   poolGeoBase.rotateX(-Math.PI / 2);
-  const treeGeoBase = treeGeo();
-  const stopGeoBase = busStopGeo();
-  const bollGeoBase = bollardGeo();
-  const binGeoBase = binGeo();
+  const stopGeoBase = M.shelterGeo();
+  const bollGeoBase = M.bollardGeo();
+  const binGeoBase = M.binGeo();
 
   // instanced meshes
-  const lampMat = new T.MeshStandardMaterial({ color: S.colours.lampMetal, roughness: 0.6, metalness: 0.5 });
-  registerTint(lampMat, S.colours.lampMetal);
+  const lampMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.4 });
+  registerTint(lampMat, 0xffffff);
   const lanternMat = new T.MeshStandardMaterial({ color: 0xfff8d8, emissive: S.colours.lampGlow, emissiveIntensity: 0 });
   registerLight(lanternMat, 3.2);
   const lampMesh = new T.InstancedMesh(lampGeoBase, lampMat, S.limits.lamps);
-  const lanternMesh = new T.InstancedMesh(new T.SphereGeometry(0.42, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), lanternMat, S.limits.lamps);
+  const lanternMesh = new T.InstancedMesh(M.lanternGeo(), lanternMat, S.limits.lamps);
   // pool decal
   const poolTex = lightPoolTex();
   const poolMat = new T.MeshBasicMaterial({ map: poolTex, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, color: S.colours.pool, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
@@ -167,18 +86,29 @@ export function addStreetProps(scene) {
   const treeMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 });
   registerTint(treeMat, 0xffffff);
   treeMat.emissive.set(S.colours.treeDark); registerLight(treeMat, 0.18);
-  const treeMesh = new T.InstancedMesh(treeGeoBase, treeMat, S.limits.trees);
+  const mkCardMat = tex => { const m = new T.MeshStandardMaterial({ map: tex, vertexColors: true, alphaTest: 0.5, side: T.DoubleSide, roughness: 0.85, metalness: 0 }); registerTint(m, 0xffffff); m.emissive.set(S.colours.treeDark); registerLight(m, 0.18); return m; };
+  const rainMesh = new T.InstancedMesh(M.rainTreeGeo(), treeMat, S.limits.trees);
+  const rainCardMesh = new T.InstancedMesh(M.rainCardsGeo(), mkCardMat(M.clumpTexture()), S.limits.trees);
+  const palmMesh = new T.InstancedMesh(M.palmGeo(), treeMat, S.limits.trees);
+  const palmFrondMesh = new T.InstancedMesh(M.frondsGeo(), mkCardMat(M.frondTexture()), S.limits.trees);
 
-  const stopMat = new T.MeshStandardMaterial({ color: S.colours.busStop, roughness: 0.5, metalness: 0.2, side: T.DoubleSide });
-  registerTint(stopMat, S.colours.busStop);
+  const stopMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.25, side: T.DoubleSide });
+  registerTint(stopMat, 0xffffff);
   const stopMesh = new T.InstancedMesh(stopGeoBase, stopMat, S.limits.stops);
+  const glassMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.1, transparent: true, opacity: S.props.shelter.glassOpacity, side: T.DoubleSide, depthWrite: false });
+  registerTint(glassMat, 0xffffff);
+  const glassMesh = new T.InstancedMesh(M.shelterGlassGeo(), glassMat, S.limits.stops);
+  const posterTex = M.posterTexture();
+  const posterMat = new T.MeshStandardMaterial({ map: posterTex, emissive: 0xffffff, emissiveMap: posterTex, roughness: 0.4, side: T.DoubleSide, vertexColors: true });
+  registerTint(posterMat, 0xffffff); registerLight(posterMat, S.props.shelter.posterGlow);
+  const posterMesh = new T.InstancedMesh(M.posterGeo(), posterMat, S.limits.stops);
 
-  const bollMat = new T.MeshStandardMaterial({ color: S.colours.bollard, roughness: 0.7 });
-  registerTint(bollMat, S.colours.bollard);
+  const bollMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
+  registerTint(bollMat, 0xffffff);
   const bollMesh = new T.InstancedMesh(bollGeoBase, bollMat, S.limits.bollards);
 
-  const binMat = new T.MeshStandardMaterial({ color: S.colours.bin, roughness: 0.6 });
-  registerTint(binMat, S.colours.bin);
+  const binMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 });
+  registerTint(binMat, 0xffffff);
   const binMesh = new T.InstancedMesh(binGeoBase, binMat, S.limits.bins);
 
   const dummy = new T.Object3D();
@@ -441,8 +371,13 @@ export function addStreetProps(scene) {
   fill(lampMesh, lamps, 2000);
   fill(lanternMesh, lamps, 2000);
   fill(poolMesh, pools, 2000);
-  fill(treeMesh, trees, 1200);
-  fill(stopMesh, stops, 120);
+  // split trees: palm or rain tree, decided from the position (placement itself is unchanged)
+  const rainTrees = [], palmTrees = [];
+  for (const t of sliceTrees(lamps)) { trees.push(t.m); (t.palm ? palmTrees : rainTrees).push(t.m); }
+  const forced = new Set([...rainTrees, ...palmTrees]);
+  for (const m of trees) { if (forced.has(m)) continue; const e = m.elements, h = Math.abs(Math.sin(e[12] * 12.9898 + e[14] * 78.233) * 43758.5453) % 1; (h < S.props.palmShare ? palmTrees : rainTrees).push(m); }
+  fill(rainMesh, rainTrees, 1200); fill(rainCardMesh, rainTrees, 1200); fill(palmMesh, palmTrees, 1200); fill(palmFrondMesh, palmTrees, 1200);
+  fill(stopMesh, stops, 120); fill(glassMesh, stops, 120); fill(posterMesh, stops, 120);
   fill(bollMesh, bollards, 600);
   fill(binMesh, bins, 200);
 
@@ -461,7 +396,11 @@ export function addStreetProps(scene) {
     addGlow(p.x, p.y - (S.street.lampHeight - 0.1), p.z, S.street.lampHeight - 0.1, 1.7, [1.0, 0.78, 0.4], 1.4); // wet-road streak
   }
   lanternMesh.instanceMatrix.needsUpdate = true;
-  for (const im of [lampMesh, lanternMesh, poolMesh, treeMesh, stopMesh, bollMesh, binMesh]) splitInstanced(scene, im, 100); // frustum culling per 100 m cell
+  for (const im of [lampMesh, lanternMesh, poolMesh, rainMesh, rainCardMesh, palmMesh, palmFrondMesh, stopMesh, glassMesh, posterMesh, bollMesh, binMesh]) splitInstanced(scene, im, 100); // frustum culling per 100 m cell
+
+  const pos3 = l => l.map(m => [m.elements[12], m.elements[13], m.elements[14]]);
+  window.__propsDbg = { lamps: pos3(lamps), rain: pos3(rainTrees), palm: pos3(palmTrees), stops: pos3(stops), bollards: pos3(bollards), bins: pos3(bins) };   // check scripts aim cameras with these
+  addSliceProps(scene, { lamps, trees, bollards, bins, stops });
 
   if (cableGeos.length) {
     const cabMat = new T.MeshStandardMaterial({ color: S.colours.cable, roughness: 0.9 });

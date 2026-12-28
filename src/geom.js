@@ -72,3 +72,22 @@ export class Bucket {
     return g;
   }
 }
+
+// Cut one big InstancedMesh into one per map cell (same geometry + material, same look) so the renderer's frustum culling
+// can skip the cells that are out of view. Without it every instance of a mesh counts in every frame.
+export function splitInstanced(scene, mesh, cell) {
+  const m = new T.Matrix4(), groups = new Map();
+  for (let i = 0; i < mesh.count; i++) {
+    mesh.getMatrixAt(i, m);
+    const key = Math.floor(m.elements[12] / cell) * 100003 + Math.floor(m.elements[14] / cell);
+    let l = groups.get(key); if (!l) groups.set(key, l = []); l.push(i);
+  }
+  scene.remove(mesh);
+  for (const ids of groups.values()) {
+    const sub = new T.InstancedMesh(mesh.geometry, mesh.material, ids.length);
+    ids.forEach((src, k) => { mesh.getMatrixAt(src, m); sub.setMatrixAt(k, m); });
+    sub.instanceMatrix.needsUpdate = true; sub.userData = mesh.userData; sub.renderOrder = mesh.renderOrder; sub.name = mesh.name;
+    if (sub.computeBoundingSphere) sub.computeBoundingSphere();
+    scene.add(sub);
+  }
+}

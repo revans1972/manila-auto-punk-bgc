@@ -5,8 +5,9 @@ import * as T from '../vendor/three.module.min.js';
 import { ground, D, roadWidth, roadDist, findSpawn } from './world.js';
 import { registerLight, registerTint, onTick } from './daycycle.js';
 import { addGlow } from './reflect.js';
-import { mulberry32, mergeGeometries } from './geom.js';
+import { mulberry32, mergeGeometries, splitInstanced } from './geom.js';
 import { SETTINGS } from './settings.js';
+import { kitFrontDist } from './streetkit.js';
 
 const WALK = /footway|path|steps|pedestrian/;
 const WIDE = /primary|secondary|tertiary/;
@@ -434,6 +435,7 @@ export function addStreetProps(scene) {
     mesh.instanceMatrix.needsUpdate = true;
     scene.add(mesh);
   }
+  for (let i = trees.length - 1; i >= 0; i--) { const e = trees[i].elements; if (kitFrontDist(e[12], -e[14]) < SETTINGS.kit.treeClear) trees.splice(i, 1); }   // no tree hides a kit shop front
   fill(lampMesh, lamps, 2000);
   fill(lanternMesh, lamps, 2000);
   fill(poolMesh, pools, 2000);
@@ -455,6 +457,7 @@ export function addStreetProps(scene) {
     addGlow(p.x, p.y - (S.street.lampHeight - 0.1), p.z, S.street.lampHeight - 0.1, 1.7, [1.0, 0.78, 0.4], 1.0); // wet-road streak
   }
   lanternMesh.instanceMatrix.needsUpdate = true;
+  for (const im of [lampMesh, lanternMesh, poolMesh, treeMesh, stopMesh, bollMesh, binMesh]) splitInstanced(scene, im, 100); // frustum culling per 100 m cell
 
   if (cableGeos.length) {
     const cabMat = new T.MeshStandardMaterial({ color: S.colours.cable, roughness: 0.9 });

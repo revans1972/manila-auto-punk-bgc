@@ -11,6 +11,7 @@ import { Q, onQuality, setQuality, qualityTick } from './quality.js';
 import { weather, initWeather, updateWeather } from './weather.js';
 import { initReflect, buildStreaks, updateReflect } from './reflect.js';
 import { ROAD } from './ground.js';
+import { preloadKit } from './streetkit.js';
 
 const renderer = new T.WebGLRenderer({ antialias: true });
 onQuality(() => { renderer.setPixelRatio(Math.min(devicePixelRatio, Q.cfg.pixelRatio)); renderer.setSize(innerWidth, innerHeight); });
@@ -20,6 +21,7 @@ const scene = new T.Scene();
 initDayCycle(scene, camera);
 initWeather(scene, renderer); initReflect(scene, renderer); // sky, fog, sun/moon, lights: all driven by the clock (daycycle.js)
 
+await preloadKit(); // Blender street-kit pieces (shop fronts, balconies, roofs)
 await preloadVehicles(); // the Blender models are loaded once, before anything is built
 initVehicleLook(renderer); // chrome environment + lamp/board day cycle for every vehicle
 buildWorld(scene);

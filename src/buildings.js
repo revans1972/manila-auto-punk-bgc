@@ -7,6 +7,7 @@ import { photoMaterial, photoMaterialCount, pick } from './photo.js';
 import { registerLight, onTick } from './daycycle.js';
 import { Bucket, mergeGeometries, mulberry32 } from './geom.js';
 import { addSigns } from './signs.js';
+import { planKit, buildKit } from './streetkit.js';
 
 const PODIUM = 5.5;           // ground floor, metres
 const TALL_H = 40, MID_H = 14; // height bands -> photo group
@@ -26,7 +27,7 @@ export function addBuildings(scene) {
   const GLOW = [0x3ef0ff, 0xff33cc, 0xffb02e].map(c => { const m = new T.MeshStandardMaterial({ color: 0x000000, emissive: c, emissiveIntensity: 0 }); registerLight(m, 2.4); return m; });
 
   // one wall ring: footprint poly (CCW), from y0 to y1 (relative to gy), texture entry e; v origin at vBase
-  function walls(poly, gy, y0, y1, e, vBase, rng, edgesOut) {
+  function walls(poly, gy, y0, y1, e, vBase, rng, edgesOut, kit) {   // kit: { edges: Map, tower, kitTop } -> those edges are built by streetkit.js
     const b = bucketOf(e);
     let cum = rng() * e.wm;
     const n = poly.length;
@@ -36,8 +37,10 @@ export function addBuildings(scene) {
       if (L < 0.2) continue;
       const nx = dy / L, nz = dx / L;                    // outward normal in world xz (x east, z = -y)
       const u0 = cum / e.wm, u1 = (cum + L) / e.wm; cum += L;
-      const v0 = (y0 - vBase) / e.hm, v1 = (y1 - vBase) / e.hm;
-      b.quad([A[0], gy + y0, -A[1]], [B[0], gy + y0, -B[1]], [B[0], gy + y1, -B[1]], [A[0], gy + y1, -A[1]],
+      let ya = y0;
+      if (kit && kit.edges.has(i)) { if (!kit.tower) continue; ya = Math.max(y0, kit.kitTop); if (ya >= y1) continue; }   // kit floors stand here: stop the photo below them
+      const v0 = (ya - vBase) / e.hm, v1 = (y1 - vBase) / e.hm;
+      b.quad([A[0], gy + ya, -A[1]], [B[0], gy + ya, -B[1]], [B[0], gy + y1, -B[1]], [A[0], gy + y1, -A[1]],
         [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], [nx, 0, nz]);
       if (edgesOut) edgesOut.push({ ax: A[0], ay: A[1], bx: B[0], by: B[1], L, nx, nz });
     }
@@ -59,18 +62,19 @@ export function addBuildings(scene) {
     const cx = poly.reduce((a, q) => a + q[0], 0) / poly.length, cy = poly.reduce((a, q) => a + q[1], 0) / poly.length;
     const gy = ground(cx, cy) - 0.4;                 // sink the base a little: slopes never show a gap
     const rng = mulberry32(Math.imul(b.id || i + 1, 2654435761));
-    const h = b.h;
+    const kit = planKit(b.id || i + 1, poly, b.h);   // street-level kit facades inside the slice (streetkit.js)
+    const h = kit ? kit.h : b.h;
     const group = h >= TALL_H ? 'tall' : h >= MID_H ? 'mid' : 'low';
     const upper = pick(group, rng()), shop = pick('shop', rng());
     if (!upper || !shop) return;
     const pod = h >= PODIUM + 2 ? PODIUM : h;
     const sites = [];
-    walls(poly, gy, -0.4, pod, shop, 0, rng, sites);
+    walls(poly, gy, -0.4, pod, shop, 0, rng, sites, kit);
     let topPoly = poly, topY = pod;
     if (h > pod) {
       const setback = h >= 60;
       const y1 = setback ? h * 0.75 : h;
-      walls(poly, gy, pod, y1, upper, pod, rng);
+      walls(poly, gy, pod, y1, upper, pod, rng, null, kit);
       topY = y1;
       if (setback) {
         roofCap(poly, gy + y1);                        // ledge the setback stands on
@@ -124,6 +128,7 @@ export function addBuildings(scene) {
     registerLight(lm, 1.5);
   }
 
+  buildKit(scene);
   addSigns(scene, signSites);
   console.log(`[buildings] ${D.B.length} buildings, photo materials: ${photoMaterialCount()}, meshes merged per texture`);
 }

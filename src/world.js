@@ -4,6 +4,7 @@ import { addBuildings } from './buildings.js';
 import { registerTint } from './daycycle.js';
 import { buildGround } from './ground.js';
 import { addStreetProps } from './street-props.js';
+import { SETTINGS } from './settings.js';
 
 const tinted = (mat, c) => { registerTint(mat, c); return mat; }; // colour follows the hour (daycycle.js)
 const TG = window.BGC.elev;
@@ -116,6 +117,8 @@ function trimBuildings() {
 
 // Spawn: middle of the widest long straight primary/secondary road, facing along it, with >= 150 m clear ahead.
 export function findSpawn() {
+  const S = SETTINGS.slice && SETTINGS.slice.spawn;            // the slice is the stretch of street with the most shop fronts (settings.js)
+  if (S) { const sp = { x: S.x + Math.sin(S.a) * S.lane, y: S.y - Math.cos(S.a) * S.lane, a: S.a }; console.log(`[world] spawn in the slice at ${Math.round(sp.x)},${Math.round(sp.y)}`); return sp; }
   let best = null;
   for (const r of D.R) {
     if (!/primary|secondary|trunk|tertiary/.test(r.t) || /link/.test(r.t)) continue;

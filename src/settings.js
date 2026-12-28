@@ -72,4 +72,35 @@ export const SETTINGS = {
   streaks: { gain: 1.9, width: 1.0, maxDist: 150, fadeFrom: 60, limit: 2600 },
   // ---- dirt at the base of walls and kerbs ----
   dirt: { baseHeight: 1.7, strength: 0.5, kerbStrength: 0.22 },
+  // ---- street kit (card t_f6cdfefb): modelled shop fronts, awnings, balconies, roofs along the slice ----
+  slice: {
+    // the slice: spawn street + first junction. Centre = spawn + `ahead` metres forward; radius covers ~300 m of street.
+    spawn: { x: -288, y: -334, a: 4.374, lane: 2.4 },   // map metres (y north), heading radians, lane = metres to the right of the road centre
+    ahead: 45, radius: 125,
+  },
+  kit: {
+    bayWidth: 6,                 // metres, one kit piece (the Blender pieces are exactly this wide)
+    groundHeight: 4.2, floorHeight: 3.3, maxFloors: 5,
+    roadGap: 12,                 // an edge faces a street when the carriageway is nearer than this (metres)
+    treeClear: 6.5,              // metres: street trees closer than this to a kit shop bay are left out (they hid the shop fronts)
+    minEdge: 6.2,                // shorter edges keep the photo wall
+    towerFrom: 22.4,             // buildings taller than this keep the photo surface above the kit floors
+    balconyShare: 0.45,          // share of upper bays that are balcony pieces (rest are plain window bays)
+    canopyShare: 0.4,            // share of shop bays with the canopy design (rest have the striped awning)
+    litWindows: 0.5,             // share of windows lit at night (stable per window)
+    litShops: 0.8,               // share of shop glass lit at night
+    hiRadius: 24, midRadius: 58, // metres from the camera: cells inside hiRadius get the full Blender detail on the lowest `hiFloors` floors,
+    hiFloors: 2,                 // cells inside midRadius the pieces without frames/trims/plants, further cells a light version (a few hundred tris per bay)
+    bakesPerTick: 3,             // cells re-built per tick (spreads the work)
+    hiDrop: ['shutter', 'chrome'],                      // parts always left out (triangle budget)
+    midDrop: ['frame', 'trim', 'plant', 'pot', 'cloth1', 'cloth2', 'tank'],   // parts also left out of the mid version
+    chunk: 28,                   // metres, one merged mesh per cell
+    dayGain: 4.6, tintShare: 0.3, nightFloor: [0.07, 0.065, 0.09],   // wall tint: palette facadeColor * dayGain, never darker than the floor
+    signDay: 0.22, signNight: 1.15, windowNight: 1.5, shopNight: 1.0, glowNight: 2.6,   // emissive strengths
+    roughness: 0.82,
+    walls: [0xe8d9b5, 0xd98f6a, 0x9cc4c0, 0xe6c84f, 0xc9d6e2, 0xe3a9b4, 0xb7c98a, 0xd8d2c4, 0xf0b27a, 0xcfa88a],   // warm Manila palette
+    awnings: [0xc0122a, 0x0d5f8c, 0x0c7a4a, 0xd9541a, 0x6a1fc2, 0xe8a317, 0xb0306e],
+    signColours: [['#b3122a', '#ffe9a8'], ['#0d3b8c', '#ffffff'], ['#f2b705', '#3a1500'], ['#0c7a4a', '#fff4c2'], ['#ffffff', '#c0122a'], ['#141414', '#39e6ff'], ['#6a1fc2', '#ffd9f4'], ['#d9541a', '#ffffff']],
+    litWindowColour: 0xffc46b, litShopColour: 0xfff0c8, darkWindow: 0.55,
+  },
 };

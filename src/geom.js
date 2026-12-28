@@ -49,15 +49,18 @@ export function mergeGeometries(geos) {
 
 // A growing bucket of raw triangles (position, normal, uv) -> one BufferGeometry.
 export class Bucket {
-  constructor() { this.pos = []; this.nor = []; this.uv = []; this.idx = []; this.n = 0; }
+  constructor() { this.pos = []; this.nor = []; this.uv = []; this.col = []; this.idx = []; this.n = 0; }
   // quad A0,B0,B1,A1 (each [x,y,z]) with per-corner uv; winding fixed so the front faces along normal n
-  quad(a0, b0, b1, a1, uv, n) {
+  // col: optional [c0,c1,c2,c3] rgb per corner (vertex colours, default white) - glass towers use it for tint + reflection patches (card m20)
+  quad(a0, b0, b1, a1, uv, n, col) {
     const ux = b0[0] - a0[0], uy = b0[1] - a0[1], uz = b0[2] - a0[2];
     const vx = b1[0] - a0[0], vy = b1[1] - a0[1], vz = b1[2] - a0[2];
     const dot = (uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2];
     const base = this.n;
+    let k = 0;
     for (const [p, t] of [[a0, uv[0]], [b0, uv[1]], [b1, uv[2]], [a1, uv[3]]]) {
       this.pos.push(p[0], p[1], p[2]); this.nor.push(n[0], n[1], n[2]); this.uv.push(t[0], t[1]);
+      const c = col ? col[k++] : null; if (c) this.col.push(c[0], c[1], c[2]); else this.col.push(1, 1, 1);
     }
     this.n += 4;
     if (dot >= 0) this.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
@@ -68,6 +71,7 @@ export class Bucket {
     g.setAttribute('position', new T.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('normal', new T.Float32BufferAttribute(this.nor, 3));
     g.setAttribute('uv', new T.Float32BufferAttribute(this.uv, 2));
+    g.setAttribute('color', new T.Float32BufferAttribute(this.col, 3));
     g.setIndex(this.n > 65535 ? new T.Uint32BufferAttribute(this.idx, 1) : new T.Uint16BufferAttribute(this.idx, 1));
     return g;
   }

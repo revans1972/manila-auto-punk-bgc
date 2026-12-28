@@ -37,7 +37,7 @@ export function photoMaterial(e) {
     m = new T.MeshStandardMaterial({
       color: 0xffffff, map: load(`tex/${e.name}.jpg`),
       emissive: 0xffffff, emissiveMap: load(`tex/${e.name}_light.jpg`), emissiveIntensity: 0,
-      roughness: 0.85, metalness: 0,
+      roughness: 0.85, metalness: 0, vertexColors: true,   // m20: per-building glass tint + reflection patches come from vertex colours (white = unchanged)
     });
     registerLight(m, e.kind === 'shop' ? 2.0 : 1.7);
     addDirt(m, e);

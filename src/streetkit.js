@@ -102,6 +102,9 @@ function preparePiece(gltf, pname) {
     for (let i = 0; i < pos.count; i++) { let c = 0; if (comp) { const r = comp.root(i); if (!compId.has(r)) compId.set(r, compId.size); c = compId.get(r); } cid.push(c); }
     for (const tier of ['hi', 'mid', 'ph']) {
       if (drops[tier].includes(p.name)) continue;
+      if (tier === 'ph' && p.name === 'wall' && (pname === 'windows' || pname === 'balcony')) {   // m20: the wall slab has window openings cut in; with the panes dropped you saw straight through the building (sky, other blocks). One solid quad carries the photo instead.
+        const b = bboxOf([p.geo]), a = accs.ph; a.quadXY(b[0], b[2], b[1], b[3], 0, WALL, [1, 1, 1], 0); continue;
+      }
       const acc = accs[tier], base = acc.n;
       if (tier !== 'hi' && KS.midSimplify && (p.name === 'awn_a' || p.name === 'awn_b')) {   // awning cloth: the scalloped edge is not seen from 15 m, so merge vertices closer than midSimplify metres
         const S = simplify(p.geo, KS.midSimplify), sp = S.pos, sn = S.nor, su = S.uv;

@@ -1,5 +1,7 @@
 // World: ground, parks, roads, pavements, buildings, collision. Data comes from window.BGC (data/*.js).
 import * as T from '../vendor/three.module.min.js';
+import { facadeMaterial, facadeMaterialCount, variantForBuilding, tileUVs } from './facades.js';
+import { litMagenta } from './palette/night.js';
 
 const TG = window.BGC.elev;
 export const D = window.BGC.city;
@@ -14,11 +16,11 @@ export function ground(x, y) { // x east, y north, metres from centre; bilinear 
 export function roadWidth(r) { return r.t.match(/primary|trunk/) ? 10 : (r.t.match(/secondary|tertiary/) ? 7 : 4); }
 
 // flat list of triangle positions -> one mesh with up-pointing normals
-function flatMesh(pos, color) {
+function flatMesh(pos, color, material) {
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
   const n = new Float32Array(pos.length); for (let i = 0; i < n.length; i += 3) n[i + 1] = 1;
   g.setAttribute('normal', new T.Float32BufferAttribute(n, 3));
-  return new T.Mesh(g, new T.MeshLambertMaterial({ color, side: T.DoubleSide }));
+  return new T.Mesh(g, material || new T.MeshLambertMaterial({ color, side: T.DoubleSide }));
 }
 
 function addGround(scene) {
@@ -47,7 +49,8 @@ function addRoads(scene) { // one merged mesh of quads
       [0, 1, 2, 0, 2, 3].forEach(k => pos.push(q[k][0], ground(q[k][0], q[k][1]) + 0.08, -q[k][1]));
     }
   });
-  scene.add(flatMesh(pos, 0x4a4a52));
+  // wet night asphalt: near-black, low roughness so the sun/sky light gives a sheen (no env map: cheap, no reflection pass)
+  scene.add(flatMesh(pos, 0x17171c, new T.MeshStandardMaterial({ color: 0x17171c, roughness: 0.25, metalness: 0, side: T.DoubleSide })));
 }
 
 function addPavements(scene) { // 2.5 m strips either side of each road, 15 cm kerb height
@@ -67,16 +70,19 @@ function addPavements(scene) { // 2.5 m strips either side of each road, 15 cm k
   scene.add(flatMesh(pos, 0xc9c4b8));
 }
 
-function addBuildings(scene) { // extruded footprints; estimated heights in a different tint
-  const matTagged = new T.MeshLambertMaterial({ color: 0x8e7fa8 });
-  const matEst = new T.MeshLambertMaterial({ color: 0xb4a9c4 });
-  D.B.forEach(b => {
+// Night facades: every building takes one of FACADE_VARIANTS shared materials (lit-window textures, cached per variant).
+function addBuildings(scene) { // extruded footprints, one shared facade material per variant
+  const edgeMat = new T.LineBasicMaterial({ color: litMagenta }); // one shared edge material
+  const used = new Set();
+  D.B.forEach((b, i) => {
     const s = new T.Shape(); b.p.forEach((q, i) => i ? s.lineTo(q[0], q[1]) : s.moveTo(q[0], q[1]));
-    const geo = new T.ExtrudeGeometry(s, { depth: b.h, bevelEnabled: false }); geo.rotateX(-Math.PI / 2);
+    const geo = tileUVs(new T.ExtrudeGeometry(s, { depth: b.h, bevelEnabled: false })); geo.rotateX(-Math.PI / 2);
     const cx = b.p.reduce((a, q) => a + q[0], 0) / b.p.length, cy = b.p.reduce((a, q) => a + q[1], 0) / b.p.length, gy = ground(cx, cy);
-    const m = new T.Mesh(geo, b.est ? matEst : matTagged); m.position.y = gy; scene.add(m);
-    const edges = new T.LineSegments(new T.EdgesGeometry(geo, 30), new T.LineBasicMaterial({ color: 0xff33cc })); edges.position.y = gy; scene.add(edges);
+    const v = variantForBuilding(i); used.add(v);
+    const m = new T.Mesh(geo, facadeMaterial(v)); m.position.y = gy; scene.add(m);
+    const edges = new T.LineSegments(new T.EdgesGeometry(geo, 30), edgeMat); edges.position.y = gy; scene.add(edges);
   });
+  console.log(`[facades] building facade materials: ${facadeMaterialCount()} (variants used: ${used.size}, buildings: ${D.B.length}, limit 4)`);
 }
 
 // ---- collision (2D footprints) ----

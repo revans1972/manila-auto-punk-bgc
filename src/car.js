@@ -12,6 +12,13 @@ export function jeepney(color, accent) { // original jeepney-style greybox: long
   const bed = new T.Mesh(new T.BoxGeometry(2.6, 0.9, 5.2), bodyM); bed.position.y = 0.9; grp.add(bed);
   const cab = new T.Mesh(new T.BoxGeometry(2.6, 1.0, 1.8), bodyM); cab.position.set(0, 1.85, -1.6); grp.add(cab);
   const roof = new T.Mesh(new T.BoxGeometry(2.9, 0.15, 5.4), accM); roof.position.y = 2.6; grp.add(roof);
+  // night lights: emissive boxes only, no Light objects. Travel direction is local +z (see car rotation in createCar/step).
+  const headM = new T.MeshStandardMaterial({ color: 0xfff6dc, emissive: 0xfff1c8, emissiveIntensity: 3 });
+  const tailM = new T.MeshStandardMaterial({ color: 0x440000, emissive: 0xff1010, emissiveIntensity: 2.5 });
+  for (const x of [-0.85, 0.85]) {
+    const h = new T.Mesh(new T.BoxGeometry(0.6, 0.34, 0.1), headM); h.position.set(x, 1.05, 2.63); grp.add(h);
+    const t = new T.Mesh(new T.BoxGeometry(0.56, 0.32, 0.1), tailM); t.position.set(x, 1.05, -2.63); grp.add(t);
+  }
   for (const x of [-1.25, 1.25]) for (const z of [-2.2, 2.0]) {
     const w = new T.Mesh(new T.CylinderGeometry(0.55, 0.55, 0.4, 12), new T.MeshLambertMaterial({ color: 0x111111 }));
     w.rotation.z = Math.PI / 2; w.position.set(x, 0.5, z); grp.add(w);

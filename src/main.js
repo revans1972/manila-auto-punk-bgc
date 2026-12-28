@@ -5,6 +5,8 @@ import { st, createCar, step } from './car.js';
 import { createTraffic, updateTraffic } from './traffic.js';
 import { keys, initControls } from './controls.js';
 import { camera, initCamera, updateCamera } from './camera.js';
+import { addSky } from './sky.js';
+import { fogColor } from './palette/night.js';
 
 const renderer = new T.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -12,8 +14,8 @@ renderer.setSize(innerWidth, innerHeight);
 document.body.appendChild(renderer.domElement);
 
 const scene = new T.Scene();
-scene.background = new T.Color(0x9fd4ef);
-scene.fog = new T.Fog(0xb9dcef, 500, 1600);
+addSky(scene); // night dome: skyTop -> horizonGlow (palette/night.js)
+scene.fog = new T.Fog(fogColor, 160, 1000); // fog = horizon glow, so far towers fade into the glow
 scene.add(new T.HemisphereLight(0xdff3ff, 0x5a4a3a, 1.6));
 const sun = new T.DirectionalLight(0xfff1d6, 1.4); sun.position.set(200, 400, 150); scene.add(sun);
 

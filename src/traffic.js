@@ -2,8 +2,8 @@
 // take random turns at junctions, and are recycled out of sight. Bumping one bounces both and raises the player's damage.
 import { vehicleProxy } from './shadows.js';
 import * as T from '../vendor/three.module.min.js';
-import { makeJeepney, makeTricycle, JEEPNEYS, TRICYCLES, addHeadlightPool } from './vehicles.js';
-import { makeTaxi, makeVan, makeBus, makeFarJeepney, makeFarTricycle } from './trafficmodels.js';
+import { makeJeepney, makeTricycle, makeCar, CARS, JEEPNEYS, TRICYCLES, addHeadlightPool } from './vehicles.js';
+import { makeFarCar, makeFarJeepney, makeFarTricycle } from './trafficmodels.js';
 import { ground, D, roadWidth } from './world.js';
 import { trackVehicle } from './reflect.js';
 import { st, hitByVehicle, SIZE } from './car.js';
@@ -15,11 +15,8 @@ export const rivals = [];                       // every traffic vehicle (kept n
 const TS = SETTINGS.traffic, MAX_VEHICLES = 20; // draw budget: <= 6 calls each; never more than this alive at once
 let live = 0, G = null;
 
-const TAXI = [{ base: 0xf2c200, a: 0x101014 }, { base: 0xe8ecef, a: 0x0f8a4b }, { base: 0xf2c200, a: 0xd61f26 }];
-const VAN = [{ base: 0xdfe5ea, a: 0x1746c9 }, { base: 0x1746c9, a: 0xffd60a }, { base: 0x2a2f33, a: 0xff7a1a }, { base: 0xb3121b, a: 0xffffff }];
-const BUS = [{ base: 0x1d6fd6, a: 0xffd60a }, { base: 0xd61f26, a: 0xffffff }, { base: 0x0f8a4b, a: 0xffd60a }];
 
-/** spawnVehicle('jeepney' | 'tricycle' | 'taxi' | 'van' | 'bus', liveryIndex) -> THREE.Group (front = -z, ground y = 0), or null over the cap.
+/** spawnVehicle('jeepney' | 'tricycle' | 'car', liveryIndex) -> THREE.Group (front = -z, ground y = 0), or null over the cap.
  *  userData: kind, length, width, setNear(bool) (full Blender model close up, simple model far away). Caller positions and adds it. */
 export function spawnVehicle(kind, liveryIndex = 0) {
   if (live >= MAX_VEHICLES - 1) return null; // -1: the player
@@ -30,8 +27,9 @@ export function spawnVehicle(kind, liveryIndex = 0) {
     const far = (kind === 'jeepney' ? makeFarJeepney : makeFarTricycle)(o, u.length, u.width, u.height);
     w.add(near, far); vehicleProxy(w, near, far); w.userData = { kind, length: u.length, width: u.width, name: u.name, setNear: (b) => { near.visible = b; far.visible = !b; } };
   } else {
-    const m = kind === 'taxi' ? makeTaxi(pick(TAXI)) : kind === 'van' ? makeVan(pick(VAN)) : makeBus(pick(BUS));
-    w.add(m); w.userData = { kind, length: m.userData.length, width: m.userData.width, setNear: () => {} };
+    const m = makeCar(CARS[(liveryIndex * 4) % CARS.length], true), u = m.userData;   // the modelled saloon / SUV / sports car (light copy); one model at every distance
+    w.add(m); vehicleProxy(w, m, makeFarCar(u.length, u.width, u.height));
+    w.userData = { kind, length: u.length, width: u.width, name: u.name, setNear: (b) => { const mm = m.getObjectByName('metal'); if (mm) mm.visible = b; }, setBrake: u.setBrake };   // far: drop the chrome / wheel mesh (one draw call fewer)
   }
   addHeadlightPool(w); w.userData.liveryIndex = liveryIndex; live++; return w;
 }
@@ -118,6 +116,7 @@ function update(c, dt, t) {
     look(st.x, st.y, Math.cos(st.a), Math.sin(st.a), st.v, SIZE.length, SIZE.width);
   }
   if (c.stall > 0) { c.stall -= dt; vt = 0; }
+  if (c.v3.userData.setBrake) c.v3.userData.setBrake(c.v > 0.5 && vt < c.v - 0.25 || c.v < 1 && blocked);   // brake lamps
   c.v += Math.max(-TS.brake * dt, Math.min(TS.accel * dt, vt - c.v)); if (c.v < 0) c.v = 0;
   c.wait = c.v < 0.4 && blocked ? c.wait + dt : 0; if (c.wait > TS.waitGhost) { c.ghost = 3; c.wait = 0; }
   c.stuck = c.v < 0.3 ? c.stuck + dt : 0;

@@ -219,8 +219,8 @@ export const SETTINGS = {
   },
   // ---- traffic (card m08): moving vehicles on the OSM road graph; everything tunable here ----
   traffic: {
-    mix: { jeepney: 6, tricycle: 3, taxi: 3, van: 3, bus: 3 },   // 18 moving vehicles (12-20 asked for)
-    speed: { jeepney: [8, 11.5], tricycle: [6, 8.5], taxi: [9, 13], van: [8, 12], bus: [7, 9.5] }, // cruise m/s per kind (min, max)
+    mix: { jeepney: 8, tricycle: 5, car: 5 },   // 18 moving vehicles (12-20 asked for); about one in four a modelled car
+    speed: { jeepney: [8, 11.5], tricycle: [6, 8.5], car: [9, 13] }, // cruise m/s per kind (min, max)
     accel: 3.2, brake: 7,           // m/s2
     gap: 3.2, look: 24,             // stop this far behind the vehicle ahead (m); look this far ahead (m)
     laneFrac: 0.25, laneMax: 3.3,   // keep right: centre of the right half = width x laneFrac, at most laneMax (m)

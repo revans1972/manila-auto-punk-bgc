@@ -58,21 +58,24 @@ function drawTricycleSign(o) {
 
 // ---------------------------------------------------------------- model loading
 const MODELS = {};          // 'jeepney' | 'jeepney-lo' | ... -> { parts: {category: BufferGeometry}, size: {length,width,height} }
-const FILES = ['jeepney', 'jeepney-lo', 'tricycle', 'tricycle-lo'];
+const FILES = ['jeepney', 'jeepney-lo', 'tricycle', 'tricycle-lo', 'car_saloon-lo', 'car_suv-lo', 'car_sports-lo'];   // the full-detail cars (car_*.glb) load on demand: loadFullCars()
 const MATTE = new Set(['dark', 'tyre', 'skin', 'cloth', 'denim', 'seat', 'steel']);   // merged, colour baked into vertices
 const catOf = (n) => n.startsWith('glow_') ? 'glow' : MATTE.has(n) ? 'matte' : n;      // paint_a/b/c, roof, livery, sign, chrome, glass keep their own mesh
 
 function vertexColour(geo, hexColour) { const c = new T.Color(hexColour), n = geo.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } geo.setAttribute('color', new T.BufferAttribute(a, 3)); }
 
-function prepare(gltf) {
+// cars: paint_a = body colour (shared metallic paints), chrome+alloy+lens share one vertex-coloured metal mesh, tyre/trimdark/number plate one matte mesh,
+// head + amber lamps one glow mesh, tail lamps their own (so brake lights can brighten one car)
+const CAR_CAT = { paint_a: 'paint_a', glass: 'glass', chrome: 'metal', alloy: 'metal', lens: 'metal', tyre: 'matte', trimdark: 'matte', roof: 'matte', glow_white: 'glow', glow_amber: 'glow', glow_red: 'tail' };
+function prepare(gltf, isCar) {
   gltf.scene.updateMatrixWorld(true);
   const lists = {};
   gltf.scene.traverse(m => {
     if (!m.isMesh) return;
-    const g = m.geometry.clone().applyMatrix4(m.matrixWorld), src = m.material, cat = catOf(src.name);
+    const g = m.geometry.clone().applyMatrix4(m.matrixWorld), src = m.material, cat = isCar ? (CAR_CAT[src.name] || 'matte') : catOf(src.name);
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
     if (!g.attributes.uv) g.setAttribute('uv', new T.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
-    if (cat === 'glow') vertexColour(g, src.emissive.getHex() ? src.emissive : src.color); else if (cat === 'matte') vertexColour(g, src.color);
+    if (cat === 'glow' || cat === 'tail') vertexColour(g, src.emissive.getHex() ? src.emissive : src.color); else if (cat === 'matte' || cat === 'metal') vertexColour(g, src.color);
     (lists[cat] ||= []).push(g);
   });
   const parts = {};
@@ -85,7 +88,12 @@ function prepare(gltf) {
 /** Load all four models once. await this before the first makeJeepney / makeTricycle call. */
 export async function preloadVehicles() {
   const loader = new GLTFLoader();
-  await Promise.all(FILES.map(f => loader.loadAsync('models/' + f + '.glb').then(g => { MODELS[f] = prepare(g); })));
+  await Promise.all(FILES.map(f => loader.loadAsync('models/' + f + '.glb').then(g => { MODELS[f] = prepare(g, f.startsWith('car_')); })));
+}
+/** Optional: load the 17k-triangle car models (for the garage / player vehicle). makeCar(o, false) uses them once loaded. */
+export async function loadFullCars() {
+  const loader = new GLTFLoader();
+  await Promise.all(['car_saloon', 'car_suv', 'car_sports'].filter(f => !MODELS[f]).map(f => loader.loadAsync('models/' + f + '.glb').then(g => { MODELS[f] = prepare(g, true); })));
 }
 
 // ---------------------------------------------------------------- shared materials and the day cycle
@@ -95,6 +103,9 @@ export const VM = {
   chrome: std({ color: 0xdde3e8, roughness: 0.18, metalness: 1.0 }),
   glass: std({ color: 0x1c2a36, roughness: 0.05, metalness: 0.5, transparent: true, opacity: 0.5, depthWrite: false }),
   glow: new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),               // lamps: dull by day, bright at night
+  metal: std({ vertexColors: true, roughness: 0.2, metalness: 0.9 }),                      // car chrome + alloy wheels + lens
+  tail: new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),               // car tail lamps (night glow)
+  tailBrake: new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),          // car tail lamps while braking
 };
 const PAINTED = [];   // every per-livery paint material (for the environment strength)
 const LIVERY = [];    // every livery / sign material (lit boards at night)
@@ -104,10 +115,10 @@ export const ENV = { tex: null };
 export function initVehicleLook(renderer) {
   const pm = new T.PMREMGenerator(renderer);
   ENV.tex = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
-  for (const m of [VM.matte, VM.chrome, VM.glass]) m.envMap = ENV.tex;
+  for (const m of [VM.matte, VM.chrome, VM.glass, VM.metal]) m.envMap = ENV.tex;
   setEnv(0.8); onTick(tickVehicles);
 }
-function setEnv(k) { for (const m of [VM.matte, VM.chrome, VM.glass, ...PAINTED, ...LIVERY]) { m.envMap = ENV.tex; m.envMapIntensity = k * (m === VM.chrome ? 1.3 : 1); } }
+function setEnv(k) { for (const m of [VM.matte, VM.chrome, VM.glass, VM.metal, ...PAINTED, ...LIVERY]) { m.envMap = ENV.tex; m.envMapIntensity = k * (m === VM.chrome ? 1.3 : 1); } }
 
 const poolTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, 'rgba(255,240,200,0.9)'); gr.addColorStop(0.5, 'rgba(255,225,160,0.35)'); gr.addColorStop(1, 'rgba(255,220,150,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new T.CanvasTexture(c); })();
 const POOL = new T.MeshBasicMaterial({ map: poolTex, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, fog: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
@@ -117,7 +128,8 @@ export const SHADOW = new T.MeshBasicMaterial({ map: shadowTex, transparent: tru
 let envK = 0.8;
 function tickVehicles(d) {
   const L = d.lights;
-  VM.glow.color.setScalar(0.3 + 0.7 * L);                         // lamps: dull by day, full at night
+  VM.glow.color.setScalar(0.3 + 0.7 * L);
+  VM.tail.color.setScalar(0.28 + 0.8 * L); VM.tailBrake.color.setScalar(1.7 + 0.8 * L);   // tail lamps: dim by day, glowing at night; brake lamps always bright                         // lamps: dull by day, full at night
   for (const m of LIVERY) m.emissiveIntensity = 0.12 + 0.55 * L;  // painted boards: faintly lit by day, glowing at night
   POOL.opacity = 0.75 * Math.min(1, L * 1.6);                     // headlight pool on the road
   SHADOW.opacity = (1 - 0.35 * L) * (Q.cfg.shadowMap ? 0.3 : 1);   // real sun shadows on: the soft blob under the car is only a hint of contact
@@ -148,6 +160,27 @@ function build(kind, o, lo) {
   const { size, box } = M, sh = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), SHADOW);
   sh.scale.set(size.width * 1.35, 1, size.length * 1.3); sh.position.set((box.min.x + box.max.x) / 2, 0.04, (box.min.z + box.max.z) / 2); sh.renderOrder = 1; sh.name = 'shadow'; grp.add(sh);
   grp.userData = { kind, length: size.length, width: size.width, height: size.height, name: o.name };
+  return grp;
+}
+// ---------------------------------------------------------------- cars (saloon / SUV / sports): shared metallic paints, one merged mesh per material
+export const CAR_PAINTS = [   // deep red, black, pearl white, navy, gold, silver, dark green
+  { name: 'deep red', color: 0x7d0b1d }, { name: 'black', color: 0x0a0a0d }, { name: 'pearl white', color: 0xeeeae0 }, { name: 'navy', color: 0x0d1c4d },
+  { name: "gold", color: 0x9c7f45 }, { name: 'silver', color: 0xaab0b6 }, { name: 'dark green', color: 0x0c3a25 }];
+export const CAR_KINDS = ['saloon', 'suv', 'sports'];
+export const CARS = Array.from({ length: 21 }, (_, k) => ({ kind: CAR_KINDS[k % 3], paint: k % 7 }));   // 21 distinct kind + paint pairs
+const CAR_PAINT_MATS = [];
+const carPaint = (i) => CAR_PAINT_MATS[i] ||= (() => { const P = CAR_PAINTS[i], m = new T.MeshPhysicalMaterial({ color: P.color, roughness: 0.3, metalness: 0.55, clearcoat: 1, clearcoatRoughness: 0.06, envMap: ENV.tex, envMapIntensity: envK }); PAINTED.push(m); return m; })();
+/** makeCar({ kind: 'saloon' | 'suv' | 'sports', paint: 0..6 (CAR_PAINTS) }, lo = true) -> THREE.Group. lo = the light model (traffic). userData.setBrake(bool) lights the brake lamps. */
+export function makeCar(o, lo = true) {
+  const name = 'car_' + o.kind, M = (!lo && MODELS[name]) || MODELS[name + '-lo']; if (!M) throw new Error('vehicles: call await preloadVehicles() first');
+  const grp = new T.Group(); let tail = null;
+  for (const k in M.parts) {
+    const m = new T.Mesh(M.parts[k], k === 'paint_a' ? carPaint(((o.paint || 0) % CAR_PAINTS.length + CAR_PAINTS.length) % CAR_PAINTS.length) : VM[k] || VM.matte); m.name = k; if (k === 'glass') m.renderOrder = 2; if (k === 'tail') tail = m; grp.add(m);
+  }
+  const { size, box } = M, sh = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), SHADOW);
+  sh.scale.set(size.width * 1.35, 1, size.length * 1.3); sh.position.set((box.min.x + box.max.x) / 2, 0.04, (box.min.z + box.max.z) / 2); sh.renderOrder = 1; sh.name = 'shadow'; grp.add(sh);
+  let braking = false;
+  grp.userData = { kind: 'car', model: o.kind, length: size.length, width: size.width, height: size.height, name: o.name || o.kind, setBrake: (b) => { if (b !== braking && tail) { braking = b; tail.material = b ? VM.tailBrake : VM.tail; } } };
   return grp;
 }
 export const makeJeepney = (o, lo = false) => build('jeepney', o, lo);

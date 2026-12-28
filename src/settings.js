@@ -89,7 +89,7 @@ export const SETTINGS = {
     canopyShare: 0.4,            // share of shop bays with the canopy design (rest have the striped awning)
     litWindows: 0.5,             // share of windows lit at night (stable per window)
     litShops: 0.8,               // share of shop glass lit at night
-    hiRadius: 24, midRadius: 58, // metres from the camera: cells inside hiRadius get the full Blender detail on the lowest `hiFloors` floors,
+    hiRadius: 22, midRadius: 46, // metres from the camera: cells inside hiRadius get the full Blender detail on the lowest `hiFloors` floors,
     hiFloors: 2,                 // cells inside midRadius the pieces without frames/trims/plants, further cells a light version (a few hundred tris per bay)
     bakesPerTick: 3,             // cells re-built per tick (spreads the work)
     hiDrop: ['shutter', 'chrome'],                      // parts always left out (triangle budget)
@@ -130,5 +130,17 @@ export const SETTINGS = {
       day:     { exposure: 1.1, sat: 1.04, contrast: 1.03, shadow: [0.012, 0.012, 0.03], cool: [0.0, 0.0, 0.0], warm: [0.025, 0.015, -0.01], split: 1.0, vig: 0.22 },
     },
     wetSat: 0.12, wetCool: 0.012,              // rain: less colour, a cooler cast
+  },
+  // ---- driving feel (card m07): speeds are real metres per second; km/h on screen = m/s x 3.6 ----
+  drive: {
+    accel: 10, vmax: 25,            // 25 m/s = 90 km/h: fast on a city street, 3 s of gas moves about 43 m
+    boostAccel: 14, boostVmax: 36,  // boost adds this much acceleration and lifts the cap to 130 km/h
+    boostTime: 3, boostRecharge: 8, // seconds of boost, then seconds before it can fire again
+    reverseAccel: 14, vmin: -8,
+    bounce: 0.4, bounceMin: 3,      // fraction of impact speed given back as a bounce, and the smallest bounce (m/s)
+    hitMin: 2.5, hitCooldown: 0.45, // below this speed a touch is a scrape (no damage); seconds between damage hits
+    damagePerMs: 2.2,               // damage points per m/s of impact speed (0-100 total)
+    shakeMax: 0.9, shakeDecay: 2.6, shakeMetres: 0.55, // camera shake: strength 0-1, decay per second, offset at strength 1
+    cam: { dist: 11.5, high: 4.6, look: 1.7, follow: 7, pullBack: 0.07, fovBase: 58, fovPerMs: 0.45, fovMax: 20, fovBoost: 9, lean: 0.045 },
   },
 };

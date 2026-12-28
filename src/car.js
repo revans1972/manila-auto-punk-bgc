@@ -4,9 +4,11 @@ import { makeJeepney, JEEPNEYS, addHeadlightPool } from './vehicles.js';
 import { ground, hitsBuilding } from './world.js';
 import { surfaceAt } from './ground.js';
 import { trackVehicle } from './reflect.js';
+import { SETTINGS } from './settings.js';
 
 // st: x,y metres from centre (y north), a heading radians, v speed m/s
-export const st = { x: 0, y: 0, a: 0, v: 0 };
+export const st = { x: 0, y: 0, a: 0, v: 0, damage: 0, boostT: 0, boostCd: 0, shake: 0, turn: 0, hitCd: 0, crashes: 0, fx: 0 };
+const D = SETTINGS.drive;
 
 export const car = new T.Group();
 export const SIZE = { length: 6.6, width: 2.2 }; // from the model's userData (set in createCar)
@@ -20,24 +22,69 @@ function blocked(x, y) {
 }
 
 export function createCar(scene, spawn) {
-  Object.assign(st, spawn, { v: 0 });
-  const body = makeJeepney(JEEPNEYS[0]); car.add(body); addHeadlightPool(car); SIZE.length = body.userData.length; SIZE.width = body.userData.width; scene.add(car); car.userData.length = body.userData.length; car.userData.width = body.userData.width; trackVehicle(car, true);
+  Object.assign(st, spawn, { v: 0, damage: 0, boostT: 0, boostCd: 0, shake: 0, turn: 0, hitCd: 0, crashes: 0, fx: 0 });
+  const body = makeJeepney(JEEPNEYS[0]); car.add(body); addHeadlightPool(car); SIZE.length = body.userData.length; SIZE.width = body.userData.width; makeStreaks(car, body.userData.length); scene.add(car); car.userData.length = body.userData.length; car.userData.width = body.userData.width; trackVehicle(car, true);
   car.position.set(st.x, ground(st.x, st.y), -st.y); car.rotation.y = yaw();
 }
 
 const SLOW = new URLSearchParams(location.search).has('slow');
 
+// ---- boost tail streaks: additive light ribbons behind the tail lights, long and bright while boosting ----
+let streaks = [];
+function makeStreaks(grp, length) {
+  const geo = new T.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2); geo.translate(0, 0, 0.5); // runs from z=0 (tail) to z=1 (behind)
+  geo.setAttribute('color', new T.Float32BufferAttribute([1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0], 3)); // bright at the lamp, black (invisible, additive) at the far end
+  for (const [x, w, y, r, g, b] of [[-0.8, 0.28, 1.05, 3, 0.35, 0.5], [0.8, 0.28, 1.05, 3, 0.35, 0.5], [0, 0.5, 0.9, 1.4, 0.9, 3]]) {
+    const m = new T.Mesh(geo, new T.MeshBasicMaterial({ color: new T.Color(r, g, b), vertexColors: true, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false }));
+    m.position.set(x, y, length / 2 + 0.1); m.scale.set(w, 1, 0.1); m.renderOrder = 6; m.frustumCulled = false; m.visible = false; m.userData.w = w; grp.add(m); streaks.push(m);
+  }
+}
+
+const $ = id => document.getElementById(id);
+let elSpeed, elBoost, elDmg, elDmgN;
+
 export function step(dt, keys) {
   const throttle = keys.up || keys.gas, reverse = keys.down, brake = keys.brake;
   const steer = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
-  st.a += steer * dt * Math.min(1.6, Math.abs(st.v) / 10);
-  const accel = SLOW ? 6 : 34, rev = SLOW ? 4 : 14, vmax = SLOW ? 5 : 48, vmin = SLOW ? -2 : -8;
-  if (throttle) st.v += accel * dt; else if (reverse) st.v -= rev * dt; else st.v *= 0.995;
-  if (brake) st.v *= 0.85;
-  st.v = Math.max(vmin, Math.min(vmax, st.v));
+  // boost: fires on press when charged, runs boostTime, then recharges for boostRecharge
+  if (keys.boost && st.boostT <= 0 && st.boostCd <= 0) { st.boostT = D.boostTime; }
+  const boosting = st.boostT > 0;
+  if (boosting) { st.boostT -= dt; if (st.boostT <= 0) { st.boostT = 0; st.boostCd = D.boostRecharge; } } else if (st.boostCd > 0) st.boostCd = Math.max(0, st.boostCd - dt);
+  st.hitCd = Math.max(0, st.hitCd - dt); st.shake = Math.max(0, st.shake - D.shakeDecay * dt);
+  st.turn = steer * Math.min(1.6, Math.abs(st.v) / 10) * (st.v < -0.5 ? -1 : 1);
+  st.a += st.turn * dt * (1 - 0.3 * Math.min(1, Math.abs(st.v) / D.boostVmax));
+  const accel = SLOW ? 6 : D.accel + (boosting ? D.boostAccel : 0), rev = SLOW ? 4 : D.reverseAccel;
+  const vmax = SLOW ? 5 : (boosting ? D.boostVmax : D.vmax), vmin = SLOW ? -2 : D.vmin;
+  if (throttle || boosting) st.v += accel * dt; else if (reverse) st.v -= rev * dt; else st.v *= Math.pow(0.74, dt);
+  if (brake) st.v *= Math.pow(0.85, dt * 60);
+  if (st.v > vmax) st.v = boosting || throttle && st.v - 20 * dt < vmax ? vmax : Math.max(vmax, st.v - 20 * dt); // hard cap while boosting, otherwise ease down from boost speed
+  st.v = Math.max(vmin, st.v);
   if (surfaceAt(st.x, st.y) === 0) { st.v *= Math.pow(0.3, dt); st.v = Math.max(-5, Math.min(13, st.v)); } // off road and pavement: dirt plot, slow down
   const nx = st.x + Math.cos(st.a) * st.v * dt, ny = st.y + Math.sin(st.a) * st.v * dt;
-  if (blocked(nx, ny)) st.v = 0; else { st.x = nx; st.y = ny; }
-  document.getElementById('speed').textContent = Math.round(Math.abs(st.v) * 3.6) + ' km/h';
+  if (blocked(nx, ny)) {
+    const hit = Math.abs(st.v);
+    if (hit > D.hitMin && st.hitCd <= 0) { // a real crash: lose speed, bounce back, shake, take damage
+      st.damage = Math.min(100, st.damage + hit * D.damagePerMs); st.crashes++; st.hitCd = D.hitCooldown;
+      st.shake = Math.min(D.shakeMax, 0.25 + hit / 30); st.v = -Math.sign(st.v) * Math.max(D.bounceMin, hit * D.bounce);
+      if (st.boostT > 0) { st.boostT = 0; st.boostCd = D.boostRecharge; } // a crash kills the boost
+    } else st.v = 0;
+  } else { st.x = nx; st.y = ny; }
+  hud(boosting);
   car.position.set(st.x, ground(st.x, st.y), -st.y); car.rotation.y = yaw();
+  // streaks follow the boost level smoothly
+  st.fx += ((boosting ? 1 : 0) - st.fx) * Math.min(1, dt * (boosting ? 8 : 4));
+  for (const m of streaks) { m.visible = st.fx > 0.02; m.material.opacity = Math.min(1, st.fx * 1.1); m.scale.z = 0.3 + st.fx * (m.userData.w > 0.4 ? 10 : 7) * (0.85 + 0.15 * Math.sin(performance.now() * 0.05 + m.position.x * 7)); }
+}
+
+function hud(boosting) {
+  if (!elSpeed) { elSpeed = $('speed'); elBoost = $('boostb'); elDmg = $('dmgfill'); elDmgN = $('dmgn'); }
+  elSpeed.textContent = Math.round(Math.abs(st.v) * 3.6) + ' km/h';
+  if (elDmg) { elDmg.style.width = st.damage.toFixed(0) + '%'; elDmgN.textContent = Math.round(st.damage); elDmg.style.background = st.damage > 66 ? '#f33' : st.damage > 33 ? '#fa0' : '#3e8'; }
+  if (elBoost) {
+    const f = boosting ? st.boostT / D.boostTime : st.boostCd > 0 ? 1 - st.boostCd / D.boostRecharge : 1; // fill: drains while boosting, refills while recharging
+    elBoost.style.setProperty('--f', (f * 100).toFixed(0) + '%');
+    elBoost.classList.toggle('on', boosting); elBoost.classList.toggle('ready', !boosting && st.boostCd <= 0);
+    const txt = boosting ? 'GO!' : st.boostCd > 0 ? Math.ceil(st.boostCd) + 's' : 'BOOST';
+    if (elBoost.textContent !== txt) elBoost.textContent = txt;
+  }
 }

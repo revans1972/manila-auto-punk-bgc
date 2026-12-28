@@ -1,23 +1,30 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="build" content="20261228-151705"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<!doctype html><html><head><meta charset="utf-8"><meta name="build" content="20261228-152438"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Manila Auto Punk - BGC</title>
 <style>
 html,body{margin:0;height:100%;background:#07040f;overflow:hidden;font-family:sans-serif;color:#9ff}
 canvas{display:block;touch-action:none}
 #hud{position:fixed;top:6px;left:8px;max-width:calc(100% - 130px);font-size:13px;background:#0008;padding:4px 6px;border-radius:4px}
-.pad{position:fixed;bottom:18px;width:150px;height:150px}
-#dpad{left:14px}
-#dpad div{position:absolute;width:48px;height:48px;background:#0ff2;border:2px solid #0ff8;border-radius:10px;color:#fff;text-align:center;line-height:48px;font-size:20px;user-select:none}
-#up{left:51px;top:0}#down{left:51px;bottom:0}#left{left:0;top:51px}#right{right:0;top:51px}
-#btns{right:14px}
-#btns div{position:absolute;width:96px;height:96px;border-radius:48px;background:#f0f2;border:2px solid #f0fa;color:#fff;text-align:center;line-height:96px;font-size:20px;font-weight:bold;user-select:none}
-#gasb{right:0;bottom:0}#brkb{right:110px;bottom:10px;background:#f802;border-color:#f08}
+.pad{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 30px)} /* 30 px clear of the phone's home bar */
+#dpad{left:max(14px,env(safe-area-inset-left,0px));width:176px;height:176px}
+#dpad div{position:absolute;width:58px;height:58px;background:#0ff2;border:2px solid #0ff8;border-radius:12px;color:#fff;text-align:center;line-height:58px;font-size:22px;user-select:none;-webkit-user-select:none;touch-action:none}
+#up{left:59px;top:0}#down{left:59px;bottom:0}#left{left:0;top:59px}#right{right:0;top:59px}
+#btns{right:max(14px,env(safe-area-inset-right,0px));width:176px;height:200px}
+#btns div{position:absolute;border-radius:50%;background:#f0f2;border:2px solid #f0fa;color:#fff;text-align:center;font-weight:bold;user-select:none;-webkit-user-select:none;touch-action:none}
+#gasb{right:0;bottom:0;width:96px;height:96px;line-height:96px;font-size:20px}
+#brkb{right:104px;bottom:6px;width:72px;height:72px;line-height:72px;font-size:16px;background:#f802!important;border-color:#f08!important}
+#boostb{right:4px;bottom:106px;width:88px;height:88px;line-height:88px;font-size:17px;overflow:hidden;border-color:#0ff!important;background:linear-gradient(to top,#0ff6 var(--f,100%),#0ff1 var(--f,100%))!important;color:#bff}
+#boostb.ready{box-shadow:0 0 14px #0ff9}
+#boostb.on{background:linear-gradient(to top,#f4f var(--f,100%),#f4f3 var(--f,100%))!important;border-color:#fff!important;box-shadow:0 0 22px #f4f;color:#fff}
+#dmg{position:fixed;top:64px;left:8px;width:120px;font-size:11px;background:#0008;padding:3px 6px;border-radius:4px}
+#dmgbar{height:7px;background:#fff2;border-radius:4px;margin-top:2px;overflow:hidden}#dmgfill{height:100%;width:0;background:#3e8;border-radius:4px}
 #speed{position:fixed;top:6px;right:8px;font-size:18px;background:#0008;padding:4px 8px;border-radius:4px}
 #clock{position:fixed;top:40px;right:8px;font-size:14px;background:#0008;padding:2px 8px;border-radius:4px}
 #credit{position:fixed;bottom:2px;right:8px;font-size:10px;color:#9aa}
 </style></head><body>
-<div id="hud">Manila Auto Punk - BGC. D-pad drives; GAS and BRAKE on the right.</div>
+<div id="hud">Manila Auto Punk - BGC. D-pad drives; GAS, BRAKE and BOOST on the right.</div>
 <div id="dpad" class="pad"><div id="up">&#9650;</div><div id="down">&#9660;</div><div id="left">&#9664;</div><div id="right">&#9654;</div></div>
-<div id="btns" class="pad"><div id="gasb">GAS</div><div id="brkb">BRAKE</div></div>
+<div id="btns" class="pad"><div id="boostb">BOOST</div><div id="gasb">GAS</div><div id="brkb">BRAKE</div></div>
+<div id="dmg">DAMAGE <span id="dmgn">0</span><div id="dmgbar"><div id="dmgfill"></div></div></div>
 <div id="speed">0 km/h</div>
 <div id="clock">--:--</div>
 <div id="credit">Map data (c) OpenStreetMap contributors</div>

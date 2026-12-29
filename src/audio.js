@@ -187,6 +187,21 @@ export function kaching() {
   });
   const n = node(c.createBufferSource()); n.buffer = noiseW; const f = node(c.createBiquadFilter()); f.type = 'highpass'; f.frequency.value = 5000; const ng = node(c.createGain()); ng.gain.setValueAtTime(0.16, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.06); n.connect(f); f.connect(ng); ng.connect(master); n.start(t); n.stop(t + 0.08);
 }
+/** m48: a crammed tricycle laughs: 4-5 short "ha"s that fall in pitch (sawtooth through two vowel formants, like animalNoise), or a hen's cluck from the sack on the back rack.
+ *  loudness 0..1. Counted in audio.laughs even before audio unlocks (check scripts); obeys the mute button. */
+export function laugh(loudness = 0.5) {
+  audio.laughs = (audio.laughs || 0) + 1;
+  const c = audio.ctx; if (!c || c.state !== 'running' || !master || audio.muted) return;
+  if (Math.random() < 0.3) { animalNoise('hen', 0.25 + 0.3 * loudness); return; }
+  const t = c.currentTime, vol = 0.035 + 0.09 * Math.max(0, Math.min(1, loudness)), n = 4 + Math.floor(Math.random() * 2), f0 = 230 + Math.random() * 120;
+  for (let i = 0; i < n; i++) {
+    const o = node(c.createOscillator()), g = node(c.createGain()), t0 = t + i * 0.13, hz = f0 * (1 - i * 0.07);
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(hz * 1.15, t0); o.frequency.exponentialRampToValueAtTime(hz, t0 + 0.09);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol * (1 - i * 0.12), t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0005, t0 + 0.1);
+    for (const [fq, q, k] of [[800, 4, 1], [1250, 6, 0.6]]) { const f = node(c.createBiquadFilter()); f.type = 'bandpass'; f.frequency.value = fq; f.Q.value = q; const kg = node(c.createGain()); kg.gain.value = k; o.connect(f); f.connect(kg); kg.connect(g); }
+    g.connect(master); o.start(t0); o.stop(t0 + 0.12);
+  }
+}
 export const audioDbg = { audio, thump: () => { startAudio(); if (audio.ctx) thump(); }, trafficHonk: () => { const r = rivals.find(x => x.e); if (r) trafficHonk(r); }, level: () => ({ peak: audio.peak, rms: audio.rms, max: audio.max || 0 }), hornOn, hornOff, setHorn, setMuted, startAudio };
 
 /** Animal noises made in code (m40; used by roofanimals.js and the market loads): 'cockerel' crow (four rising/falling notes), 'hen' cluck, 'grunt' (low pig oink),

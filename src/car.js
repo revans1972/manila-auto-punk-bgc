@@ -13,7 +13,7 @@ import { playerHit, dmgInfo } from './damage.js';
 import { effects } from './wallet.js';
 
 // st: x,y metres from centre (y north), a heading radians, v speed m/s
-export const st = { x: 0, y: 0, a: 0, v: 0, damage: 0, boostT: 0, boostCd: 0, shake: 0, turn: 0, hitCd: 0, crashes: 0, fx: 0, load: 0, crowd: 0, roll: 0 };
+export const st = { x: 0, y: 0, a: 0, v: 0, damage: 0, boostT: 0, boostCd: 0, shake: 0, turn: 0, hitCd: 0, crashes: 0, fx: 0, load: 0, crowd: 0, roll: 0, squash: 0 };
 const D = SETTINGS.drive, VS = SETTINGS.vehicleScale, DM = SETTINGS.damage;
 /** what the player drives now (data/vehicles.js): drive multipliers + the crowd on board (rides.js sets st.load = extra heads over the seats, st.crowd = people aboard) */
 let VEH = currentVehicle(); onVehicle(v => { VEH = v; });
@@ -144,6 +144,10 @@ export function step(dt, keys) {
   hud(boosting);
   car.position.set(st.x, ground(st.x, st.y), -st.y); car.rotation.y = yaw();
   for (const c of car.children) if (c.userData.crewUpdate) c.userData.crewUpdate(dt, st.v, st.turn);   // m38: rider + passenger lean and bob
+  // m48: the springs give: an overloaded tricycle's BODY sits lower (squash) and bobs; the people ride on the car group, so they are not squashed
+  const bd = car.children.find(c => c.userData && c.userData.kind === 'tricycle');
+  if (bd) { const L = Math.min(st.load, 3), CR = SETTINGS.rides.cram, mv = Math.min(1, Math.abs(st.v) / 6), bob = Math.sin(performance.now() * 0.011) * CR.squashBounce * L * mv + Math.min(0.02, st.shake * 0.02);
+    st.squash += ((L * CR.squash) - st.squash) * Math.min(1, dt * 5); bd.scale.y = 1 - st.squash + bob; bd.scale.x = bd.scale.z = 1 + st.squash * 0.5; }
   car.rotation.z = st.load > 0 ? Math.sin(performance.now() * 0.0042) * SETTINGS.rides.cram.wobble * Math.min(st.load, 3) * Math.min(1, Math.abs(st.v) / 6) : 0;   // overloaded: the body rolls a little
   // streaks follow the boost level smoothly
   st.fx += ((boosting ? 1 : 0) - st.fx) * Math.min(1, dt * (boosting ? 8 : 4));

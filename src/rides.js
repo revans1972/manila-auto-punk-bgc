@@ -20,7 +20,7 @@ import { t, tr, onLang } from './i18n.js';
 import { streetNear } from './fares.js';
 import { showPayout } from './goal.js';
 import { initPhone, setPhone, setTimer, drawGps, hidePhone } from './phone.js';
-import { kaching } from './audio.js';
+import { kaching, laugh } from './audio.js';
 import { say } from './ui.js';
 import { walker } from './walker.js';
 import { race } from './race.js';
@@ -33,7 +33,7 @@ export const ride = { phase: 'idle', timer: R.firstOffer, offer: null, ans: 0, t
 try { ride.arrows = localStorage.getItem(ARROW_KEY) == null ? R.roadArrows : localStorage.getItem(ARROW_KEY) === '1'; } catch (e) { ride.arrows = R.roadArrows; }
 export function setArrows(on) { ride.arrows = !!on; try { localStorage.setItem(ARROW_KEY, on ? '1' : '0'); } catch (e) { /* ignore */ } if (arrowMesh) arrowMesh.visible = ride.arrows && arrowN > 0; }
 
-let scene0 = null, crew = [], marks = {}, mapMark = null, arrowMesh = null, arrowN = 0, frame = 0, navT = 0, nav = null, gpsT = 0;
+let laughT = 1.5, scene0 = null, crew = [], marks = {}, mapMark = null, arrowMesh = null, arrowN = 0, frame = 0, navT = 0, nav = null, gpsT = 0;
 
 // ------------------------------------------------------------------------------------------------ places + pick-up points
 let PLACE_LIST = null, PICK_LIST = null;
@@ -116,7 +116,8 @@ function fareFor(o, veh, secs, dmg, crashes) {
 const SEATS = {
   tricycle: [
     { p: [0.4, 0.52, -0.25], ry: Math.PI, pose: 'sit' }, { p: [0.4, 0.52, 0.4], ry: Math.PI, pose: 'sit' }, { p: [-0.55, 0.92, 0.25], ry: Math.PI, pose: 'sit' },
-    { p: [0.15, 0.42, 1.12], ry: 0, pose: 'idle' }, { p: [1.02, 0.4, 0.35], ry: Math.PI / 2, pose: 'idle' }],
+    { p: [0.15, 0.42, 1.12], ry: 0, pose: 'idle' }, { p: [1.02, 0.4, 0.35], ry: Math.PI / 2, pose: 'idle' },
+    { p: [0.4, 1.0, 0.08], ry: Math.PI, pose: 'sit', k: 0.72 }],   // m48: the sixth (a kid) sits ON the laps of the sidecar pair (stacked), small so the head stays under the roof
   jeepney: [
     { p: [-0.62, 0.6, 0.2], ry: Math.PI / 2, pose: 'sit' }, { p: [0.62, 0.6, 0.2], ry: -Math.PI / 2, pose: 'sit' },
     { p: [-0.62, 0.6, 1.4], ry: Math.PI / 2, pose: 'sit' }, { p: [0.62, 0.6, 1.4], ry: -Math.PI / 2, pose: 'sit' }],
@@ -151,7 +152,7 @@ function startMove(dir) {
 /** attach everybody to the vehicle body on their seat */
 function seatCrew() {
   const seats = seatsFor(vehicleNow());
-  crew.forEach((m, i) => { const s = seats[i % seats.length], r = m.api.root; car.add(r); r.position.set(...s.p); r.rotation.set(0, s.ry, 0); r.scale.setScalar((vehicleNow().id === 'tricycle' ? 0.9 : 1) * 0.93 / SETTINGS.vehicleScale); m.api.setPose(s.pose); m.state = 'seated'; });
+  crew.forEach((m, i) => { const s = seats[i % seats.length], r = m.api.root; car.add(r); r.position.set(...s.p); r.rotation.set(0, s.ry, 0); r.scale.setScalar((vehicleNow().id === 'tricycle' ? 0.9 : 1) * (s.k || 1) * 0.93 / SETTINGS.vehicleScale); m.api.setPose(s.pose); m.state = 'seated'; });
 }
 function updateCrew(dt) {
   for (const m of crew) {
@@ -261,11 +262,12 @@ export function updateRides(dt, now) {
     if (d <= R.arrive && stopped()) { dwell += dt; if (dwell >= R.dwell) { dwell = 0; ride.phase = 'board'; ride.bt = R.board; marks.pick.visible = false; startMove('in'); } } else dwell = 0;
   } else if (ride.phase === 'board') {
     ride.bt -= dt; if (ride.bt <= 0) {
-      const o = ride.offer, veh = vehicleNow(); seatCrew(); st.crowd = o.party; st.load = Math.max(0, o.party - veh.seats); if (st.load > 0) say(t('overload'), '', false);
+      const o = ride.offer, veh = vehicleNow(); seatCrew(); laughT = 0.8; st.crowd = o.party; st.load = Math.max(0, o.party - veh.seats); if (st.load > 0) say(t('overload'), '', false);
       ride.phase = 'trip'; ride.t0 = performance.now(); ride.dmg0 = st.damage; ride.crashes0 = st.crashes; ride.lastPts = null;
       dropMarkerMap(); mapMark = addMarker({ x: o.drop.x, y: o.drop.y, kind: 'fare', label: o.drop.name }); setDestination(o.drop.x, o.drop.y); marks.drop.visible = true;
     }
   } else if (ride.phase === 'trip') {
+    if (st.load > 0) { laughT -= dt; if (laughT <= 0) { laugh(Math.min(1, st.load / 3)); const L = R.cram.laughEvery; laughT = L[0] + Math.random() * (L[1] - L[0]); } }   // m48: the crammed crew laughs / clucks now and then (mute button respected inside laugh())
     const o = ride.offer; placeMarker(marks.drop, o.drop.x, o.drop.y, 3.4, now);
     const d = Math.hypot(st.x - o.drop.x, st.y - o.drop.y);
     if (d <= R.arrive && stopped()) { dwell += dt; if (dwell >= R.dwell) { dwell = 0; o.drop.kx = undefined; const k = kerbFor(o.drop.x, o.drop.y); Object.assign(o.drop, { kx: k.x, ky: k.y, tx: k.tx, ty: k.ty }); ride.phase = 'alight'; ride.bt = R.board; marks.drop.visible = false; startMove('out'); st.load = 0; st.crowd = 0; pay(); } } else dwell = 0;
@@ -301,7 +303,7 @@ export function initRides(scene) {
 function forceOffer() { if (ride.phase === 'offer') return ride.offer; if (ride.phase !== 'idle') return null; const o = makeOffer(); if (o) showOffer(o); return o; }
 /** balance estimate: sample many offers for the vehicle, mean fare and the minutes to afford the jeepney from the start credits */
 function estimate(n = 200, vehId = 'tricycle') {
-  const veh = { tricycle: { id: 'tricycle', seats: 3, party: 5 }, jeepney: { id: 'jeepney', seats: 16, party: 4 } }[vehId];
+  const veh = { tricycle: { id: 'tricycle', seats: 3, party: 6 }, jeepney: { id: 'jeepney', seats: 16, party: 4 } }[vehId];
   const saved = vehicleNow; void saved; let fares = 0, secs = 0, got = 0, parties = 0, dsum = 0;
   for (let i = 0; i < n; i++) {
     const places = resolvePlaces(), pts = pickPoints(); if (!places.length) break;

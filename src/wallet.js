@@ -1,6 +1,7 @@
 // Credits: the only place the number of credits changes (earn / spend / buy). Saved through save.js.
 import { data, commit } from './save.js';
 import { SHOP } from '../data/shop.js';
+import { tr } from './i18n.js';
 
 const subs = [];
 export const onWallet = fn => { subs.push(fn); fn({ credits: data.credits, delta: 0, why: '' }); };
@@ -12,10 +13,10 @@ export function earn(n, why = '') { n = Math.round(n); if (n <= 0) return 0; dat
 export function spend(n, why = '') { n = Math.round(n); if (n < 0 || data.credits < n) return false; data.credits -= n; data.stats.spent += n; commit(); tell(-n, why); return true; }
 export const owns = id => !!data.owned[id];
 export function buy(id) {
-  const it = SHOP.find(s => s.id === id); if (!it) return { ok: false, msg: 'No such item' };
-  if (owns(id)) return { ok: false, msg: 'Already fitted' };
-  if (!spend(it.price, it.name)) return { ok: false, msg: 'Not enough credits' };
-  data.owned[id] = 1; commit(); for (const f of fxSubs) f(effects()); return { ok: true, msg: it.name + ' fitted' };
+  const it = SHOP.find(s => s.id === id); if (!it) return { ok: false, msg: tr('no_item') };
+  if (owns(id)) return { ok: false, msg: tr('already_fitted') };
+  if (!spend(it.price, it.name)) return { ok: false, msg: tr('not_enough') };
+  data.owned[id] = 1; commit(); for (const f of fxSubs) f(effects()); return { ok: true, msg: tr('fitted', { name: it.name }) };
 }
 const fxSubs = []; export const onEffects = fn => { fxSubs.push(fn); fn(effects()); };
 /** every fitted upgrade folded into one object of multipliers / flags (1 = no change) */

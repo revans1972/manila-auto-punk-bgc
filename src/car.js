@@ -8,6 +8,7 @@ import { ground, hitsBuilding, hardHit } from './world.js';
 import { surfaceAt } from './ground.js';
 import { trackVehicle } from './reflect.js';
 import { SETTINGS } from './settings.js';
+import { tr } from './i18n.js';
 import { playerHit, dmgInfo } from './damage.js';
 import { effects } from './wallet.js';
 
@@ -146,13 +147,13 @@ export function step(dt, keys) {
 
 function hud(boosting) {
   if (!elSpeed) { elSpeed = $('speed'); elBoost = $('boostb'); elDmg = $('dmgfill'); elDmgN = $('dmgn'); }
-  elSpeed.textContent = Math.round(Math.abs(st.v) * 3.6) + ' km/h';
+  elSpeed.textContent = Math.round(Math.abs(st.v) * 3.6) + ' ' + tr('kmh');
   if (elDmg) { elDmg.style.width = st.damage.toFixed(0) + '%'; elDmgN.textContent = Math.round(st.damage); elDmg.style.background = st.damage > 66 ? '#f33' : st.damage > 33 ? '#fa0' : '#3e8'; }
   if (elBoost) {
     const f = boosting ? st.boostT / D.boostTime : st.boostCd > 0 ? 1 - st.boostCd / D.boostRecharge : 1; // fill: drains while boosting, refills while recharging
     elBoost.style.setProperty('--f', (f * 100).toFixed(0) + '%');
     elBoost.classList.toggle('on', boosting); elBoost.classList.toggle('ready', !boosting && st.boostCd <= 0);
-    const txt = boosting ? 'GO!' : st.boostCd > 0 ? Math.ceil(st.boostCd) + 's' : 'BOOST';
+    const txt = boosting ? tr('ui_go') : st.boostCd > 0 ? Math.ceil(st.boostCd) + 's' : tr('ui_boost');
     if (elBoost.textContent !== txt) elBoost.textContent = txt;
   }
 }

@@ -11,6 +11,7 @@ import { data, commit } from './save.js';
 import { setFare, say } from './ui.js';
 import { SETTINGS } from './settings.js';
 import { mulberry32 } from './geom.js';
+import { tr } from './i18n.js';
 
 const F = SETTINGS.credits.fare, rng = mulberry32(0xFA2E);
 export const fare = { phase: 'idle', from: null, to: null, pay: 0, dwell: 0, hits: 0, stops: [] };
@@ -23,14 +24,14 @@ export function streetNear(x, y) {
 
 export function initFares(scene) {
   // the yellow bay: from the shelter, walk towards the road until we are 1.4 m onto the tarmac; lay a 7 x 2.3 m marking along the road
-  const bays = [], texC = document.createElement('canvas'); texC.width = 256; texC.height = 96; { const g = texC.getContext('2d'); g.clearRect(0, 0, 256, 96); g.strokeStyle = '#f2c10a'; g.lineWidth = 8; g.strokeRect(6, 6, 244, 84); g.fillStyle = '#f2c10a'; g.font = '900 44px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('STOP', 128, 50); }
+  const bays = [], texC = document.createElement('canvas'); texC.width = 256; texC.height = 96; { const g = texC.getContext('2d'); g.clearRect(0, 0, 256, 96); g.strokeStyle = '#f2c10a'; g.lineWidth = 8; g.strokeRect(6, 6, 244, 84); g.fillStyle = '#f2c10a'; g.font = '900 44px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(tr('sign_stop'), 128, 50); }
   const tex = new T.CanvasTexture(texC); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
   STOPS.forEach((s, i) => {
     let best = null;
     for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283, dx = Math.cos(a), dy = Math.sin(a); for (let d = 0.4; d < 9; d += 0.25) { if (roadDist(s.x + dx * d, s.y + dy * d) < -1.4) { if (!best || d < best.d) best = { d, dx, dy }; break; } } }
     if (!best) return;
     const bx = s.x + best.dx * best.d, by = s.y + best.dy * best.d, rot = Math.atan2(-best.dx, best.dy);   // long side across the push direction = along the road
-    const e = { i, x: s.x, y: s.y, bx, by, rot, name: streetNear(s.x, s.y), cool: 0, label: '' }; e.label = 'STOP ' + (bays.length + 1);
+    const e = { i, x: s.x, y: s.y, bx, by, rot, name: streetNear(s.x, s.y), cool: 0, label: '' }; e.label = tr('stop_n', { n: bays.length + 1 });
     e.marker = addMarker({ x: s.x, y: s.y, kind: 'stop', label: e.label }); bays.push(e);
   });
   fare.stops = bays;
@@ -64,11 +65,11 @@ export function updateFares(dt, now) {
   for (const s of fare.stops) s.cool = Math.max(0, s.cool - dt);
   if (fare.phase === 'idle') {
     let hit = null; for (const s of fare.stops) if (!s.cool && near(s, F.stopRadius)) hit = s;
-    if (hit && slow) { fare.dwell += dt; if (fare.dwell >= F.dwell) { const to = pickDest(hit); fare.dwell = 0; if (to) { fare.phase = 'carry'; fare.from = hit; fare.to = to; fare.hits = st.crashes; const dist = Math.hypot(to.x - hit.x, to.y - hit.y) * 1.25; fare.pay = Math.round(F.base + dist * F.perMetre); hit.cool = F.cooldown; setDestination(to.x, to.y); say('PASSENGER ABOARD', 'to ' + (to.name || to.label)); } } } else fare.dwell = 0;
+    if (hit && slow) { fare.dwell += dt; if (fare.dwell >= F.dwell) { const to = pickDest(hit); fare.dwell = 0; if (to) { fare.phase = 'carry'; fare.from = hit; fare.to = to; fare.hits = st.crashes; const dist = Math.hypot(to.x - hit.x, to.y - hit.y) * 1.25; fare.pay = Math.round(F.base + dist * F.perMetre); hit.cool = F.cooldown; setDestination(to.x, to.y); say(tr('passenger_aboard'), tr('to_place', { place: to.name || to.label })); } } } else fare.dwell = 0;
   } else {
     const hurt = st.crashes - fare.hits; const pay = Math.max(Math.round(fare.pay * 0.4), Math.round(fare.pay * Math.pow(0.88, hurt)));
-    if (near(fare.to, F.stopRadius) && slow) { fare.dwell += dt; if (fare.dwell >= F.dwell) { earn(pay, 'FARE'); data.stats.fares++; commit(); fare.to.cool = F.cooldown; fare.phase = 'idle'; fare.dwell = 0; clearDestination(); fare.to = null; } } else fare.dwell = 0;
-    if (fare.phase === 'carry') { const d = Math.round(Math.hypot(fare.to.x - st.x, fare.to.y - st.y)); setFare('FARE ' + pay + ' cr > ' + (fare.to.name || fare.to.label) + ' ' + d + ' m'); }
+    if (near(fare.to, F.stopRadius) && slow) { fare.dwell += dt; if (fare.dwell >= F.dwell) { earn(pay, tr('why_fare')); data.stats.fares++; commit(); fare.to.cool = F.cooldown; fare.phase = 'idle'; fare.dwell = 0; clearDestination(); fare.to = null; } } else fare.dwell = 0;
+    if (fare.phase === 'carry') { const d = Math.round(Math.hypot(fare.to.x - st.x, fare.to.y - st.y)); setFare(tr('fare') + ' ' + pay + ' ' + tr('credits') + ' > ' + (fare.to.name || fare.to.label) + ' ' + d + ' ' + tr('m')); }
   }
   if (fare.phase === 'idle') setFare(null);
   // markers + beams

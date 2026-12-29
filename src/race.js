@@ -9,6 +9,7 @@ import { SETTINGS } from './settings.js';
 import { data, commit } from './save.js';
 import { earn } from './wallet.js';
 import { current } from './career.js';
+import { tr } from './i18n.js';
 
 const R = SETTINGS.race, CO = R.colours;
 // two circuits: the tricycle / small-car class keeps the narrow slice loop; the jeepney and everything bigger races the wide 4-lane streets (R.loopWide)
@@ -86,7 +87,7 @@ function bannerTexture() {
   for (let i = 0; i < 64; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? '#fff' : '#101018'; x.fillRect(i * 16, j * 14, 16, 14); x.fillRect(i * 16, 192 - 28 + j * 14, 16, 14); }
   x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
   x.font = '800 92px sans-serif'; x.shadowColor = '#ff3df2'; x.shadowBlur = 30; x.fillStyle = '#ffffff'; x.fillText(R.sponsor, 512, 78); x.shadowBlur = 12; x.strokeStyle = '#ff3df2'; x.lineWidth = 4; x.strokeText(R.sponsor, 512, 78);
-  x.font = '700 40px sans-serif'; x.shadowColor = '#00f0ff'; x.shadowBlur = 18; x.fillStyle = '#9ffcff'; x.fillText('START / FINISH   -   ' + R.sub, 512, 142);
+  x.font = '700 40px sans-serif'; x.shadowColor = '#00f0ff'; x.shadowBlur = 18; x.fillStyle = '#9ffcff'; x.fillText(tr('race_startfinish') + '   -   ' + R.sub, 512, 142);
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 function buildGate() {
@@ -135,7 +136,7 @@ export function initRace(scene) {
 }
 
 function showBest() {
-  elBest.textContent = race.best ? 'BEST ' + fmt(race.best.t) : 'BEST --:--.--';
+  elBest.textContent = race.best ? tr('best_time', { t: fmt(race.best.t) }) : tr('best_time', { t: '--:--.--' });
   elHud.style.display = race.phase === 'idle' && !race.best ? 'none' : 'block';
 }
 
@@ -145,7 +146,7 @@ export function startRace() {
   const sg = gateS - R.gridBack, p = at(sg);
   st.x = p.x + p.ty * R.lane; st.y = p.y - p.tx * R.lane; st.a = p.a; st.v = 0; st.boostT = 0; st.turn = 0;
   race.phase = 'cd'; race.frozen = true; race.next = 0; race.splits = []; splitLog = []; race.cd0 = performance.now(); race.t = 0; sPrev = sg;
-  raceMap.on = true; raceMap.next = 0; elBtn.textContent = 'RESTART'; elSplit.innerHTML = ''; elTime.textContent = '0:00.00'; elTime.className = ''; showBest(); elHud.style.display = 'block'; chev.visible = true;
+  raceMap.on = true; raceMap.next = 0; elBtn.textContent = tr('ui_restart'); elSplit.innerHTML = ''; elTime.textContent = '0:00.00'; elTime.className = ''; showBest(); elHud.style.display = 'block'; chev.visible = true;
 }
 
 function say(txt, cls) { elCd.textContent = txt; elCd.className = 'on ' + (cls || ''); elCd.style.animation = 'none'; void elCd.offsetWidth; elCd.style.animation = ''; }
@@ -154,9 +155,9 @@ function finish(now) {
   race.phase = 'done'; raceMap.on = false; race.t = now - race.t0;
   const nb = !race.best || race.t < race.best.t; if (nb) { race.best = { t: race.t, splits: race.splits.slice() }; saveBest(race.best); }
   data.times.push({ t: race.t, at: Date.now() }); data.times.sort((a, b) => a.t - b.t); data.times.length = Math.min(data.times.length, 20); data.stats.races++; commit();
-  const CR = SETTINGS.credits.race, par = LOOP_LEN / CR.parSpeed, pay = Math.round(Math.min(CR.max, CR.base + CR.perSecUnderPar * Math.max(0, par - race.t / 1000)) + (nb ? CR.newBest : 0)); race.lastPay = earn(pay, nb ? 'NEW BEST LAP' : 'RACE FINISHED');
-  elTime.textContent = fmt(race.t); elTime.className = 'fin'; showBest(); elBtn.textContent = 'RACE';
-  say((nb ? 'NEW BEST ' + fmt(race.t) : 'FINISH ' + fmt(race.t)) + '  +' + pay + ' cr', nb ? 'best' : 'fin'); cdHideAt = now + 4200; race.lastNewBest = nb;
+  const CR = SETTINGS.credits.race, par = LOOP_LEN / CR.parSpeed, pay = Math.round(Math.min(CR.max, CR.base + CR.perSecUnderPar * Math.max(0, par - race.t / 1000)) + (nb ? CR.newBest : 0)); race.lastPay = earn(pay, nb ? tr('race_newbest_lap') : tr('race_finished'));
+  elTime.textContent = fmt(race.t); elTime.className = 'fin'; showBest(); elBtn.textContent = tr('ui_race');
+  say((nb ? tr('race_new_best', { t: fmt(race.t) }) : tr('race_finish', { t: fmt(race.t) })) + '  +' + pay + ' ' + tr('credits'), nb ? 'best' : 'fin'); cdHideAt = now + 4200; race.lastNewBest = nb;
   for (const m of rings) m.visible = false; chev.visible = false;
 }
 
@@ -189,7 +190,7 @@ export function updateRace(dt, now) {
   if (race.phase === 'cd') {
     st.v = 0; const e = (now - race.cd0) / 1000, k = Math.floor(e / R.countStep);
     if (k < 3) { const n = String(3 - k); if (elCd.textContent !== n || !elCd.className) say(n, 'c'); }
-    else { race.phase = 'run'; race.frozen = false; race.t0 = now; say('GO!', 'go'); cdHideAt = now + 900; }
+    else { race.phase = 'run'; race.frozen = false; race.t0 = now; say(tr('ui_go'), 'go'); cdHideAt = now + 900; }
   }
   if (race.phase === 'run') {
     race.t = now - race.t0; elTime.textContent = fmt(race.t);
@@ -211,6 +212,6 @@ export function updateRace(dt, now) {
     }
     trail(now);
     const tg = race.next < cps.length ? cps[race.next] : gate, dx = tg.x - st.x, dy = tg.y - st.y, rel = Math.atan2(dy, dx) - st.a;
-    elNav.classList.add('on'); elArrow.style.transform = `rotate(${(-rel * 180 / Math.PI).toFixed(0)}deg)`; elDist.textContent = Math.round(Math.hypot(dx, dy)) + ' m' + (race.next < cps.length ? '' : ' FINISH');
+    elNav.classList.add('on'); elArrow.style.transform = `rotate(${(-rel * 180 / Math.PI).toFixed(0)}deg)`; elDist.textContent = Math.round(Math.hypot(dx, dy)) + ' ' + tr('m') + (race.next < cps.length ? '' : ' ' + tr('race_finish_word'));
   } else if (elNav) elNav.classList.remove('on');
 }

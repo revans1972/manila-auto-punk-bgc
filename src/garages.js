@@ -7,6 +7,7 @@ import * as T from '../vendor/three.module.min.js';
 import { D, ground, roadWidth, roadDist, hitsBuilding, solids, insidePoly, bboxOf } from './world.js';
 import { st } from './car.js';
 import { SETTINGS } from './settings.js';
+import { tr } from './i18n.js';
 import { SIGNS } from '../data/signs.js';
 import { makeSignBoard, NEON } from './signs.js';
 import { paint, mergeColoured, rbox } from './props-models.js';
@@ -121,7 +122,7 @@ function buildGarage(name, signCol) {
   const mkTube = new T.Mesh(mergeColoured(tubes.map(g => paint(g, 0xffffff))), mTube), mkPane = new T.Mesh(mergeColoured(panes.map(g => paint(g, 0xffffff))), mPane);
   const sign = makeSignBoard(name, signCol, 8.3, 1.85); sign.position.set(0, H + 1.55, -0.85); sign.rotation.y = Math.PI;
   // painted floor lettering for the bay
-  const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#f2c10a'; g.font = '900 78px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('REPAIR BAY', 256, 70);
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#f2c10a'; g.font = '900 78px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(tr('sign_repair_bay'), 256, 70);
   const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 4;
   const text = new T.Mesh(new T.PlaneGeometry(4.2, 1.05).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: tx, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
   text.rotation.y = Math.PI; text.position.set(0, 0.106, 1.5); text.renderOrder = 3; text.userData.noShadow = true;

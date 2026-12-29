@@ -3,6 +3,7 @@
 // Voices: 4 player horns (HORN button / key H, long-press the button to change), engine hum that rises with speed, tyre hiss,
 // crash thump, rain noise when wet, distant traffic bed, and traffic vehicles that honk now and then (volume by distance).
 import { SETTINGS } from './settings.js';
+import { tr } from './i18n.js';
 import { st } from './car.js';
 import { keys } from './controls.js';
 import { weather } from './weather.js';
@@ -103,7 +104,7 @@ export function setHorn(i) {
 export function previewHorn(i) { if (!hornOk(i)) return false; setHorn(i); startAudio(); if (audio.ctx && audio.ctx.state === 'running') voice(audio.horn, 1, 0.9); }
 export function setMuted(m) {
   audio.muted = !!m; save(); if (master) master.gain.setTargetAtTime(audio.muted ? 0 : A.volume, audio.ctx.currentTime, 0.03);
-  const b = document.getElementById('sndb'); if (b) { b.textContent = audio.muted ? 'MUTED' : 'SOUND'; b.classList.toggle('off', audio.muted); }
+  const b = document.getElementById('sndb'); if (b) { b.textContent = audio.muted ? tr('snd_muted') : tr('snd'); b.classList.toggle('off', audio.muted); }
 }
 
 /** a traffic vehicle honks; volume falls with distance from the player */
@@ -123,7 +124,7 @@ body.swapped #hornb{right:auto;left:max(12px,env(safe-area-inset-left,0px))}
 
 export function initAudio() {
   const stl = document.createElement('style'); stl.textContent = css; document.head.appendChild(stl);
-  btn = document.createElement('div'); btn.id = 'hornb'; btn.textContent = 'HORN'; document.body.appendChild(btn);
+  btn = document.createElement('div'); btn.id = 'hornb'; btn.textContent = tr('ui_horn'); document.body.appendChild(btn);
   const lab = document.createElement('div'); lab.id = 'hornlab'; document.body.appendChild(lab);
   const sb = document.createElement('div'); sb.id = 'sndb'; document.body.appendChild(sb);
   const down = e => { e.preventDefault(); e.stopPropagation(); try { btn.setPointerCapture && e.pointerId != null && btn.setPointerCapture(e.pointerId); } catch (x) {} hornOn(); };

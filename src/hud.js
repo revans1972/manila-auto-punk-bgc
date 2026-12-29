@@ -5,9 +5,9 @@
 // Self-tests (used by check/check.py): window.__hudOverlaps(), __hudSmall(), __hudCovered().
 import { free, setFree } from './career.js';
 import { setArrows, ride } from './rides.js';
-import { t, getLang, setLang } from './i18n.js';
+import { t, getLang, setLang, translateDom } from './i18n.js';
 const d = document, $ = id => d.getElementById(id);
-const FS_MSG = 'For full screen: open in Chrome/Safari and Add to Home Screen';
+const FS_MSG = t('fs_msg');
 
 const CSS = `
 :root{--u:46px;--gap:8px;--L:max(8px,env(safe-area-inset-left,0px));--R:max(8px,env(safe-area-inset-right,0px));--B:calc(env(safe-area-inset-bottom,0px) + 8px);--T:max(8px,env(safe-area-inset-top,0px));--PB:var(--B)}
@@ -50,7 +50,7 @@ body #menub.open{background:#0ff4;border-color:#fff}
 #hudmenu.on,#hudbd.on{display:grid}
 body.land #hudmenu{width:min(580px,calc(var(--vw,100vw) - 16px));grid-template-columns:repeat(5,1fr)}body.land #hudstat{grid-column:1/6}body.land #hudmenu .fs2{grid-column:auto}body.land #hudmenu .wide{grid-column:auto}#hudbd.on{display:block}
 #hudmenu .mb,#hudmenu #mapbtn,#hudmenu #garb,#hudmenu #sndb,#hudmenu #exitb{position:static!important;display:block;box-sizing:border-box;min-width:0;width:auto!important;height:46px!important;margin:0;padding:0 8px;border-radius:10px;text-align:center;line-height:42px!important;font:800 13px/42px sans-serif!important;user-select:none;-webkit-user-select:none;touch-action:manipulation;opacity:1!important;transform:none!important;bottom:auto!important}
-#hudmenu .mb{background:#7a5cff33;border:2px solid #7a5cff;color:#e6dcff}
+#hudmenu .mb{white-space:nowrap;overflow:hidden;background:#7a5cff33;border:2px solid #7a5cff;color:#e6dcff}
 #hudmenu .wide{grid-column:1/3}
 #hudstat{grid-column:1/3;font:11px/1.45 ui-monospace,Consolas,monospace;color:#bfe;background:#ffffff10;border-radius:8px;padding:6px 8px;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
 #startov{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(ellipse at 50% 60%,#3a0f55ee,#07040ff2);color:#e8f6ff;font-family:sans-serif;text-align:center;padding:8px;box-sizing:border-box}
@@ -96,8 +96,8 @@ async function toggleFullscreen() {
   return ok;
 }
 function fsUi() {
-  const on = !!fsEl(); const b = $('fsb'); if (b) { b.textContent = on ? '\u2715' : '\u26F6'; b.title = on ? 'Leave full screen' : 'Full screen'; }
-  const m = $('fsmenu'); if (m) m.textContent = on ? 'EXIT FULL SCREEN' : 'FULL SCREEN';
+  const on = !!fsEl(); const b = $('fsb'); if (b) { b.textContent = on ? '\u2715' : '\u26F6'; b.title = on ? t('fs_leave') : t('fs_enter'); }
+  const m = $('fsmenu'); if (m) m.textContent = on ? t('fs_exit_menu') : t('menu_full');
   setTimeout(fit, 100); setTimeout(fit, 400);
 }
 
@@ -107,7 +107,7 @@ function tap(el, fn) { let t = 0; el.addEventListener('pointerdown', e => { e.pr
 // ---------- menu ----------
 let menuOpen = false;
 function setMenu(on) {
-  menuOpen = on; $('hudmenu').classList.toggle('on', on); $('hudbd').classList.toggle('on', on); $('menub').classList.toggle('open', on);
+  menuOpen = on; $('hudmenu').classList.toggle('on', on); $('hudbd').classList.toggle('on', on); $('menub').classList.toggle('open', on); if (on) fitMenu();
   if (on) { const k = window.__game && window.__game.keys; if (k) for (const n in k) k[n] = false; refreshStats(true); }
 }
 const stats = { fps: 0, frames: 0, t0: performance.now(), text: '' };
@@ -124,22 +124,24 @@ async function copyStats() {
   refreshStats(); const txt = 'Manila ' + stats.text.replace(/\n/g, ' | ');
   let ok = false; try { await navigator.clipboard.writeText(txt); ok = true; } catch (x) { /* fall back */ }
   if (!ok) { try { const ta = d.createElement('textarea'); ta.value = txt; ta.style.cssText = 'position:fixed;left:-999px;top:0'; d.body.appendChild(ta); ta.select(); ok = d.execCommand('copy'); ta.remove(); } catch (x) { ok = false; } }
-  const b = $('statcopy'); b.textContent = ok ? 'COPIED' : 'COPY FAILED'; setTimeout(() => { b.textContent = 'COPY'; }, 1500);
+  const b = $('statcopy'); b.textContent = ok ? t('copied') : t('copy_failed'); setTimeout(() => { b.textContent = t('menu_copy'); }, 1500);
 }
 
+function fitMenu() { for (const e of d.querySelectorAll('#hudmenu .mb,#hudmenu #mapbtn,#hudmenu #garb,#hudmenu #sndb,#hudmenu #exitb')) { e.style.removeProperty('font-size'); let f = 13; while (f > 8 && e.scrollWidth > e.clientWidth + 1) { f -= 1; e.style.setProperty('font-size', f + 'px', 'important'); } } }   // Tagalog words are longer: shrink a label until it fits its button
 function build() {
+  translateDom();   // the static words in index.html (EXIT, RACE, GAS, BRAKE, BOOST, DAMAGE...) come from data/strings.js
   const mk = (tag, id, txt, parent, cls) => { const e = d.createElement(tag); if (id) e.id = id; if (txt != null) e.textContent = txt; if (cls) e.className = cls; (parent || d.body).appendChild(e); return e; };
   mk('div', 'fstoast');
   mk('div', 'fsb', '\u26F6'); mk('div', 'menub', '\u2630');
   const bd = mk('div', 'hudbd'), menu = mk('div', 'hudmenu');
   for (const id of ['mapbtn', 'garb', 'sndb', 'exitb']) { const e = $(id); if (e) menu.appendChild(e); }   // fix1: RACE stays outside the menu, top-left beside the swap button (one tap)
   // mini-map fold: tap the disc -> chip; tap the chip -> disc
-  const tg = mk('div', 'minitog', 'MAP'); let off = false; try { off = localStorage.getItem('minioff') === '1'; } catch (x) { /* ignore */ }
+  const tg = mk('div', 'minitog', t('menu_map')); let off = false; try { off = localStorage.getItem('minioff') === '1'; } catch (x) { /* ignore */ }
   const setMini = v => { d.body.classList.toggle('minioff', v); try { localStorage.setItem('minioff', v ? '1' : '0'); } catch (x) { /* ignore */ } }; setMini(off);
   tap(tg, () => setMini(false)); const mn = $('mini'); if (mn) tap(mn, () => setMini(true));
-  const fr = mk('div', 'freeb', free ? t('menu_career') : t('menu_free'), menu, 'mb'), ar = mk('div', 'arrowb', t('menu_arrows') + (ride.arrows ? ' ON' : ' OFF'), menu, 'mb'), lg = mk('div', 'langb', getLang() === 'en' ? 'TAGALOG' : 'ENGLISH', menu, 'mb');
-  tap(fr, () => setFree(!free)); tap(ar, () => { setArrows(!ride.arrows); ar.textContent = t('menu_arrows') + (ride.arrows ? ' ON' : ' OFF'); }); tap(lg, () => { setLang(getLang() === 'en' ? 'tl' : 'en'); location.reload(); });
-  const fm = mk('div', 'fsmenu', 'FULL SCREEN', menu, 'mb fs2'); const cp = mk('div', 'statcopy', 'COPY', menu, 'mb');
+  const fr = mk('div', 'freeb', free ? t('menu_career') : t('menu_free'), menu, 'mb'), ar = mk('div', 'arrowb', t('menu_arrows') + (ride.arrows ? ' ' + t('on') : ' ' + t('off')), menu, 'mb'), lg = mk('div', 'langb', t('menu_wika'), menu, 'mb');
+  tap(fr, () => setFree(!free)); tap(ar, () => { setArrows(!ride.arrows); ar.textContent = t('menu_arrows') + (ride.arrows ? ' ' + t('on') : ' ' + t('off')); }); tap(lg, () => { setLang(getLang() === 'en' ? 'tl' : 'en'); location.reload(); });
+  const fm = mk('div', 'fsmenu', t('menu_full'), menu, 'mb fs2'); const cp = mk('div', 'statcopy', t('menu_copy'), menu, 'mb');
   mk('div', 'hudstat', '', menu); // readout after its copy button
   cp.classList.add('wide');
   tap($('menub'), () => setMenu(!menuOpen)); tap(bd, () => setMenu(false)); tap($('fsb'), () => toggleFullscreen()); tap(fm, async () => { const ok = await toggleFullscreen(); if (ok) setMenu(false); }); tap(cp, copyStats);
@@ -153,7 +155,7 @@ function startOverlay() {
   const q = new URLSearchParams(location.search), standalone = matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   if (q.get('start') !== '1' && (navigator.webdriver || standalone || q.get('start') === '0')) return;
   const o = d.createElement('div'); o.id = 'startov';
-  o.innerHTML = '<h1>MANILA AUTO PUNK</h1><p>BGC, all 24 hours. Tap to play.</p><div class="row"><div class="sb" id="sfs">FULL SCREEN</div><div class="sb" id="spl">PLAY</div></div><div id="fsmsg"></div>';
+  o.innerHTML = '<h1>MANILA AUTO PUNK</h1><p>' + t('start_sub') + '</p><div class="row"><div class="sb" id="sfs">' + t('menu_full') + '</div><div class="sb" id="spl">' + t('start_play') + '</div></div><div id="fsmsg"></div>';
   d.body.appendChild(o);
   const close = () => { o.remove(); };
   tap($('spl'), close);

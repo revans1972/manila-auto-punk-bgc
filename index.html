@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="build" content="20261229-080055"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<!doctype html><html><head><meta charset="utf-8"><meta name="build" content="20261229-082047"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Manila Auto Punk - BGC</title>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#07040f"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Manila Punk"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
@@ -52,14 +52,14 @@ body.land #racecd{font-size:64px}body.land #racecd.fin,body.land #racecd.best{fo
 <script>(function(){var m=/[?&]controls=(swapped|normal)/.exec(location.search),v=m&&m[1];try{if(v)localStorage.setItem('controls',v);else v=localStorage.getItem('controls')}catch(e){}
 document.body.classList.toggle('swapped',v==='swapped');
 window.__swapControls=function(){var on=document.body.classList.toggle('swapped');try{localStorage.setItem('controls',on?'swapped':'normal')}catch(e){}return on}})()</script>
-<div id="swapb" title="Swap controls left/right">&#8644;</div>
+<div id="swapb" data-t-title="swap_title" title="Swap controls left/right">&#8644;</div>
 <script>(function(){var b=document.getElementById('swapb'),t=0;function go(e){e.preventDefault();var n=Date.now();if(n-t<300)return;t=n;window.__swapControls()}b.addEventListener('touchstart',go,{passive:false});b.addEventListener('mousedown',go)})()</script>
-<div id="hud">Manila Auto Punk - BGC. Steer with the arrows; GAS to go, BRAKE (reverses when stopped), BOOST. The arrows button top-left swaps sides.</div><div id="turnhint">&#8635; Turn your phone sideways for the wide view</div>
+<div id="hud">Manila Auto Punk - BGC. Steer with the arrows; GAS to go, BRAKE (reverses when stopped), BOOST. The arrows button top-left swaps sides.</div><div id="turnhint">&#8635; <span data-t="turn_hint">Turn your phone sideways for the wide view</span></div>
 <div id="dpad" class="pad"><div id="left">&#9664;</div><div id="right">&#9654;</div></div>
-<div id="exitb">EXIT</div>
-<div id="raceb">RACE</div><div id="racehud"><div id="rtime">0:00.00</div><div id="rnav"><span id="rarrow">&#9650;</span> <span id="rdist"></span></div><div id="rbest">BEST --</div><div id="rsplit"></div></div><div id="racecd"></div>
-<div id="btns" class="pad"><div id="boostb">BOOST</div><div id="gasb">GAS</div><div id="brkb">BRAKE</div></div>
-<div id="dmg">DAMAGE <span id="dmgn">0</span><div id="dmgbar"><div id="dmgfill"></div></div></div>
+<div id="exitb" data-t="ui_exit">EXIT</div>
+<div id="raceb" data-t="ui_race">RACE</div><div id="racehud"><div id="rtime">0:00.00</div><div id="rnav"><span id="rarrow">&#9650;</span> <span id="rdist"></span></div><div id="rbest" data-t="best_none">BEST --</div><div id="rsplit"></div></div><div id="racecd"></div>
+<div id="btns" class="pad"><div id="boostb" data-t="ui_boost">BOOST</div><div id="gasb" data-t="ui_gas">GAS</div><div id="brkb" data-t="ui_brake">BRAKE</div></div>
+<div id="dmg"><span data-t="ui_damage">DAMAGE</span> <span id="dmgn">0</span><div id="dmgbar"><div id="dmgfill"></div></div></div>
 <div id="speed">0 km/h</div>
 <div id="clock">--:--</div>
 <script>(function(){var d=document,h=d.getElementById('hud'),t=d.getElementById('turnhint');

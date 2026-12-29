@@ -8,6 +8,7 @@ import { buildRoadGraph } from './roadgraph.js';
 import { SETTINGS } from './settings.js';
 import { raceMap } from './race.js';
 import { markers } from './markers.js';
+import { tr } from './i18n.js';
 
 const M = SETTINGS.map || { baseScale: 1.5, miniSize: 84, miniScale: 1.0, arriveM: 22 };
 const SKIP_WALK = /footway|path|steps|pedestrian|cycleway|corridor|track|bridleway/;
@@ -121,7 +122,7 @@ function refreshRoute() {
 }
 function updateInfo(msg) {
   if (!el.info) return;
-  el.info.textContent = msg || (route.dest ? `Destination ${route.len >= 1000 ? (route.len / 1000).toFixed(1) + ' km' : Math.round(route.len) + ' m'} by road` : 'Tap the map to set a destination');
+  el.info.textContent = msg || (route.dest ? tr('map_dest', { d: route.len >= 1000 ? (route.len / 1000).toFixed(1) + ' ' + tr('km') : Math.round(route.len) + ' ' + tr('m') }) : tr('map_tap'));
   el.clear.style.display = route.dest ? '' : 'none';
 }
 
@@ -216,7 +217,7 @@ function drawNames(c, w, h, X, Y) {
 function drawScale(c, w, h) {
   const s = view.s; let m = [10, 20, 50, 100, 200, 500].find(v => v * s >= 54) || 500; const len = m * s, x = 16, y = h - 52 - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sab')) || 0);
   c.save(); c.strokeStyle = '#fff'; c.lineWidth = 3; c.shadowColor = '#000'; c.shadowBlur = 4; c.beginPath(); c.moveTo(x, y - 6); c.lineTo(x, y); c.lineTo(x + len, y); c.lineTo(x + len, y - 6); c.stroke();
-  c.shadowBlur = 0; c.fillStyle = '#fff'; c.font = '600 12px sans-serif'; c.textAlign = 'left'; c.textBaseline = 'bottom'; c.fillText(m + ' m', x + 2, y - 8);
+  c.shadowBlur = 0; c.fillStyle = '#fff'; c.font = '600 12px sans-serif'; c.textAlign = 'left'; c.textBaseline = 'bottom'; c.fillText(m + ' ' + tr('m'), x + 2, y - 8);
   c.font = '10px sans-serif'; c.fillStyle = '#b8b0d8'; c.fillText('Map data (c) OpenStreetMap contributors', x, y + 18); c.restore();
 }
 
@@ -269,7 +270,7 @@ function css() {
 }
 function build() {
   css();
-  el.btn = Object.assign(document.createElement('div'), { id: 'mapbtn', textContent: 'MAP' });
+  el.btn = Object.assign(document.createElement('div'), { id: 'mapbtn', textContent: tr('menu_map') });
   mini = document.createElement('canvas'); mini.id = 'mini'; el.lab = Object.assign(document.createElement('div'), { id: 'minilab', textContent: 'BGC' });
   ov = document.createElement('div'); ov.id = 'mapov';
   big = document.createElement('canvas'); ov.appendChild(big);

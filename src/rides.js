@@ -16,7 +16,7 @@ import { SETTINGS } from './settings.js';
 import { PLACES, PASSENGERS } from '../data/places.js';
 import { fareK } from '../data/vehicles.js';
 import { makePassenger, faceYaw } from './people.js';
-import { t, onLang } from './i18n.js';
+import { t, tr, onLang } from './i18n.js';
 import { streetNear } from './fares.js';
 import { showPayout } from './goal.js';
 import { initPhone, setPhone, setTimer, drawGps, hidePhone } from './phone.js';
@@ -244,7 +244,7 @@ function pay() {
   const o = ride.offer, veh = vehicleNow(), secs = (performance.now() - ride.t0) / 1000, dmg = Math.max(0, st.damage - ride.dmg0), cr = st.crashes - ride.crashes0;
   const f = fareFor(o, veh, secs, dmg, cr), lines = [];
   if (f.bonus > 0) lines.push(t('tip_fast') + ' +' + f.bonus); if (f.cut > 0) lines.push(t('tip_bumps') + ' -' + f.cut);
-  earn(f.pay, 'FARE'); data.stats.fares++; ride.stats.paid++; ride.stats.earned += f.pay; if (!data.known.includes(o.drop.name)) data.known.push(o.drop.name); commit();
+  earn(f.pay, tr('why_fare')); data.stats.fares++; ride.stats.paid++; ride.stats.earned += f.pay; if (!data.known.includes(o.drop.name)) data.known.push(o.drop.name); commit();
   kaching(); ride.paid = { pay: f.pay, bonus: f.bonus, cut: f.cut, at: performance.now() }; setPhone({ kind: 'paid', pay: f.pay, lines }); showPayout(f.pay, o.drop.name, lines);
 }
 

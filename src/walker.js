@@ -4,6 +4,7 @@ import * as T from '../vendor/three.module.min.js';
 import { st, car, SIZE } from './car.js';
 import { ground, hitsBuilding } from './world.js';
 import { SETTINGS } from './settings.js';
+import { tr } from './i18n.js';
 
 const W = SETTINGS.walk;
 export const walker = { on: false, x: 0, y: 0, a: 0, phase: 0, moving: 0, group: new T.Group() };
@@ -61,8 +62,8 @@ function ui() {
   const $ = id => document.getElementById(id);
   elBtn = elBtn || $('exitb'); elGas = elGas || $('gasb'); elBrk = elBrk || $('brkb'); elBoost = elBoost || $('boostb');
   document.body.classList.toggle('walking', walker.on);
-  if (walker.on) { elGas.textContent = 'WALK'; elBrk.textContent = 'BACK'; elBoost.style.display = 'none'; elBtn.textContent = 'ENTER'; }
-  else { elGas.textContent = 'GAS'; elBrk.textContent = 'BRAKE'; elBoost.style.display = ''; elBtn.textContent = 'EXIT'; elBtn.style.display = ''; }
+  if (walker.on) { elGas.textContent = tr('ui_walk'); elBrk.textContent = tr('ui_back'); elBoost.style.display = 'none'; elBtn.textContent = tr('ui_enter'); }
+  else { elGas.textContent = tr('ui_gas'); elBrk.textContent = tr('ui_brake'); elBoost.style.display = ''; elBtn.textContent = tr('ui_exit'); elBtn.style.display = ''; }
 }
 
 export function updateWalker(dt, keys) {

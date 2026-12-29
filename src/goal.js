@@ -1,5 +1,5 @@
 // Career step 2 (m39): the fare PAYOUT toast and the BUY-A-JEEPNEY goal bar.
-// Look: a flat app-card, no 3D. Surface: dark glass (#0d1b22 at 92%) with a 2px teal rim, the same colours as the Sakay! phone; the filled bar is
+// Look: a flat app-card, no 3D. Surface: dark glass (#0d1b22 at 92%) with a 2px teal rim, the same colours as the Arangkada! phone; the filled bar is
 // warm amber (#ffb02e -> #ffd34d) like the credit coin; it goes teal (#13d6b3) when you can afford the vehicle. Judged on a 844x390 landscape phone screen.
 // The price comes from data/vehicles.js, the credits from wallet.js, the garage from career.js (owned list, saved through save.js).
 import { t, onLang } from './i18n.js';

@@ -4,7 +4,7 @@
 // Voice hook: a short spoken clip per line may live at audio/<lang>/<key>.mp3 (optional; none exist yet - see voiceUrl()).
 export const STRINGS = {
   en: {
-    app: 'Sakay!', looking: 'Looking for riders...', ride_request: 'Ride request', accept: 'ACCEPT', skip: 'SKIP', cancel: 'CANCEL',
+    app: 'Arangkada!', looking: 'Looking for riders...', ride_request: 'Ride request', accept: 'ACCEPT', skip: 'SKIP', cancel: 'CANCEL',
     pickup: 'Pick-up', dropoff: 'Drop-off', fare: 'Fare', people_one: '{n} passenger', people_many: '{n} passengers',
     go_pickup: 'Go to {name}', go_dropoff: 'Take them to {place}', pick_wait: 'Stop next to {name}', on_board: 'On board',
     km: 'km', m: 'm', turn_left: 'Turn left', turn_right: 'Turn right', straight: 'Straight on', arrive: 'You have arrived',
@@ -119,7 +119,7 @@ export const STRINGS = {
 
   },
   tl: {
-    app: 'Sakay!', looking: 'Naghahanap ng pasahero...', ride_request: 'Hiling na sakay', accept: 'TANGGAPIN', skip: 'LAKTAWAN', cancel: 'KANSELAHIN',   // jen? (every Tagalog word in this line is unchecked)
+    app: 'Arangkada!', looking: 'Naghahanap ng pasahero...', ride_request: 'Hiling na sakay', accept: 'TANGGAPIN', skip: 'LAKTAWAN', cancel: 'KANSELAHIN',   // jen? (every Tagalog word in this line is unchecked)
     pickup: 'Sundo', dropoff: 'Baba', fare: 'Pamasahe', people_one: '{n} pasahero', people_many: '{n} pasahero',   // jen? (every Tagalog word in this line is unchecked)
     go_pickup: 'Pumunta kay {name}', go_dropoff: 'Ihatid sila sa {place}', pick_wait: 'Huminto sa tabi ni {name}', on_board: 'Sakay na',   // jen? (every Tagalog word in this line is unchecked)
     km: 'km', m: 'm', turn_left: 'Kaliwa', turn_right: 'Kanan', straight: 'Diretso', arrive: 'Nandito na kayo',   // jen? (every Tagalog word in this line is unchecked)

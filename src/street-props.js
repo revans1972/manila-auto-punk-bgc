@@ -441,7 +441,7 @@ export function addStreetProps(scene) {
     lanternMesh.setMatrixAt(i, m);
     addAirLamp(p.x, p.y, p.z); // glow sprite + light cone (air.js)
     addLampHead(p.x, p.y, p.z);
-    addGlow(p.x, p.y - (S.street.lampHeight - 0.1), p.z, S.street.lampHeight - 0.1, 1.7, [1.0, 0.78, 0.4], 1.4); // wet-road streak
+    addGlow(p.x, p.y - (S.street.lampHeight - 0.1), p.z, S.street.lampHeight - 0.1, 1.7, [1.0, 0.62, 0.26], 1.4); // wet-road streak
   }
   lanternMesh.instanceMatrix.needsUpdate = true;
   for (const im of [lampMesh, lanternMesh, poolMesh, stopMesh, glassMesh, posterMesh]) splitInstanced(scene, im, S.tiles.propCell); // frustum culling per cell (settings.tiles.propCell: wider cells = fewer draw calls)

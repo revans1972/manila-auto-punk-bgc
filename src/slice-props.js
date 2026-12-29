@@ -7,6 +7,7 @@ import { registerTint } from './daycycle.js';
 import { SETTINGS } from './settings.js';
 import { mulberry32 } from './geom.js';
 import * as M from './props-models.js';
+import { addStreetWear } from './street-wear.js';
 
 const WALK = /footway|path|steps|pedestrian/;
 
@@ -105,6 +106,7 @@ export function addSliceProps(scene, ctx) {
   }
   const p3 = l => l.map(m => [m.elements[12], m.elements[13], m.elements[14]]);
   Object.assign(window.__propsDbg || (window.__propsDbg = {}), { holes: p3(holes), ramps: p3(ramps), stalls: p3(stalls) });
+  addStreetWear(scene, { roads, nearKeep, nearJ });
   console.log(`[street] slice detail: manholes ${holes.length}, kerb ramps ${ramps.length}, stalls ${stalls.length}, junctions ${junctions.length}`);
 }
 

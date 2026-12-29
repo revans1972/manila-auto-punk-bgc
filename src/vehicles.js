@@ -345,7 +345,7 @@ export const TRICYCLES = [
   { base: 0x1746c9, a: 0xffffff, b: 0xd61f26, style: 'chevron', name: 'ATE NENA', toda: 'FORT TODA', seed: 12 },
   { base: 0x0f8a4b, a: 0xffd60a, b: 0xffffff, style: 'wave', name: 'KIDLAT', toda: 'GUADALUPE TODA', seed: 13 },
   { base: 0xd61f26, a: 0xffffff, b: 0x101014, style: 'sunburst', name: 'BUNSO', toda: 'PATEROS TODA', seed: 14 },
-  { base: 0xff4fd8, a: 0x2fb7ff, b: 0x6a1fb5, style: 'stripes', name: 'TALA', toda: 'UPTOWN TODA', seed: 15 },
+  { base: 0xff4fd8, a: 0x2fb7ff, b: 0x6a1fb5, style: 'stripes', name: 'ALAB', toda: 'UPTOWN TODA', seed: 15 },
   { base: 0xdfe5ea, a: 0x1746c9, b: 0xff7a1a, style: 'panels', name: 'MANG DOMENG', toda: 'MARKET TODA', seed: 16 },
   { base: 0x6a1fb5, a: 0xffd60a, b: 0x2fb7ff, style: 'flames', name: 'DIWATA', toda: 'FORT TODA', seed: 17 },
   { base: 0xff7a1a, a: 0x1746c9, b: 0xffffff, style: 'checker', name: 'TISOY', toda: 'KALAYAAN TODA', seed: 18 },

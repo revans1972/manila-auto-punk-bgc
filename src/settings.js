@@ -28,7 +28,7 @@ export const SETTINGS = {
   },
   colours: {
     lampMetal: 0x2a2a30,
-    lampGlow: 0xffcc66,
+    lampGlow: 0xffa83c,
     pool: 0xffa24a,
     busStop: 0x8899a6,
     bollard: 0xcc5533,
@@ -74,6 +74,16 @@ export const SETTINGS = {
     manholes: { spacing: 21, size: 0.82, colour: 0x2d2f33, rim: 0x6c6d70, limit: 24 },
     ramps: { width: 1.5, depth: 0.95, farFromJunction: 9.5, colour: 0xd9b320, limit: 16 },   // tactile kerb-ramp slabs
     stalls: { count: 7, spacing: 24, minLampGap: 2.6, width: 2.5, depth: 1.5, tarps: [0xd9541a, 0x0d5f8c, 0xc0122a, 0xe8a317, 0x0c7a4a, 0x6a1fc2, 0x2f9d8f], frame: 0x707880, table: 0x8a6a46, goods: [0xd9541a, 0xe8c317, 0x4a9a35, 0xc0122a, 0xf0e6c8] },
+  },
+  // ---- street furniture + wear (m46): benches, planter boxes, drain grates, kerb chips, patched asphalt, oily lane centres (slice only, instanced) ----
+  wear: {
+    bench: { spacing: 52, limit: 10, inset: 0.35, slab: 0x9b988f, wood: 0x8a5a34 },
+    planter: { spacing: 38, limit: 12, inset: 0.35, box: 0xb7b4aa, rim: 0xd0cdc2, soil: 0x2f2419, leaf: 0x2f6f35, leafLight: 0x5f9f3f },
+    drain: { spacing: 22, limit: 40, w: 1.1, d: 0.46 },
+    chip: { spacing: 7, limit: 160, size: 0.4, offset: 0.2, lift: 0.17 },
+    patch: { spacing: 8, limit: 130, w: [1.8, 4.2], d: [1.0, 2.1] },
+    oil: { spacing: 3.4, limit: 520, len: 4.6, width: 0.85 },
+    lampKelvin: 2200,   // night street lamps: sodium-warm, glow/cone colours below are that colour in sRGB
   },
   // ---- quality levels (card wet): window.__game.quality = high | medium | low; ?q= pins it ----
   quality: {
@@ -228,7 +238,7 @@ export const SETTINGS = {
   },
   air: {
     range: 150, refresh: 0.4, fadeFrom: 25,                 // metres around the camera that get cones/sprites, seconds between re-picks
-    coneHeight: 7.0, coneRadius: 3.4, coneOpacity: 0.75, coneWet: 1.1, coneColour: [1.0, 0.76, 0.42],   // street lamp cones (night, + wet share)
+    coneHeight: 7.0, coneRadius: 3.4, coneOpacity: 0.75, coneWet: 1.1, coneColour: [1.0, 0.62, 0.28],   // street lamp cones (night, + wet share)
     head: { length: 14, radius: 2.8, opacity: 0.16, drop: 0.03, colour: [1.0, 0.93, 0.76], spread: 0.32, height: 0.85 },   // headlight cones of the player's jeepney
     lampSprite: 2.6, signSprite: 1.5, lampGain: 0.8, signGain: 0.6, headSprite: 0.5, headGain: 0.42,   /* m44: small lamp halo (half-size m) + strength: headlight lens, halogen ~3200 K; the old 1.6 m / gain 1.0 overlapped into a white bloom patch over the road */ tailSprite: 0.34, tailColour: [1.0, 0.1, 0.06],
     distGrow: 0.0025,                           // sprites grow with distance so far lights still read
@@ -318,7 +328,7 @@ export const SETTINGS = {
     gateS: 30, gridBack: 14, lane: 2.0,        // gate this far along the loop from its start (m); grid slot this far before the gate; lane offset right of centre
     checkpoints: 6, junctionClear: 13, hitRadius: 7, gateRadius: 7,
     gateHalf: 5.6, gateHeight: 6.0, ringRadius: 3.8, ringTube: 0.2,
-    sponsor: 'TALA MOBILE', sub: 'FAST LANE CIRCUIT',
+    sponsor: 'KIDLAT MOBILE', sub: 'FAST LANE CIRCUIT',
     countStep: 0.9,                              // seconds per 3-2-1
     chevrons: 10, chevronGap: 6, chevronSize: 2.0,
     colours: { next: [4.0, 0.7, 2.6], after: [0.3, 1.4, 1.8], trim: [0.2, 1.6, 2.2], trimB: [2.6, 0.25, 1.9], chevron: [0.5, 2.4, 3.2] },
@@ -354,7 +364,7 @@ export const SETTINGS = {
     fare: { base: 30, perMetre: 0.22, stopRadius: 9, stopSpeed: 1.6, dwell: 1.0, minTrip: 110, maxTrip: 650, cooldown: 25 },   // passenger at a marked stop
     saveKey: 'manila-save-v1',
   },
-  // ---- ride requests (card t_8df7af71): the fictional ride app 'Sakay!' on the in-game phone ----
+  // ---- ride requests (card t_8df7af71): the fictional ride app 'Arangkada!' on the in-game phone ----
   rides: {
     firstOffer: 5, gap: [8, 18], answer: 8,           // seconds: first request after the start, pause between requests, time to answer one
     pickupDist: [80, 320], tripDist: [260, 1200],     // straight-line metres: player -> passenger, passenger -> drop-off
@@ -381,7 +391,7 @@ export const SETTINGS = {
   garage: {
     storeKey: 'manila-garage-v1',
     colours: [null, 0xd61f26, 0xff7a1a, 0xf2b705, 0x19a35a, 0x19c2d8, 0x1746c9, 0x6a1fb5, 0xe6358a, 0x101014, 0xdfe5ea],   // null = the livery's own colour
-    roofNames: [null, 'TALA EXPRESS', 'BAHAGHARI', 'LAKAN DAKILA', 'PUSO NG BGC', 'ALON-ALON', 'KIDLAT BOY', 'SAMPAGUITA', 'BINIBINING GABI', 'DIWA 99', 'LUNES-LINGGO', 'MAYNILA 24/7'],   // null = the livery's own name; all invented
+    roofNames: [null, 'LAKBAY EXPRESS', 'BAHAGHARI', 'LAKAN DAKILA', 'PUSO NG BGC', 'ALON-ALON', 'KIDLAT BOY', 'SAMPAGUITA', 'BINIBINING GABI', 'DIWA 99', 'LUNES-LINGGO', 'MAYNILA 24/7'],   // null = the livery's own name; all invented
     glows: [null, 0x00e5ff, 0xff2fd0, 0x39ff6a, 0xffb020, 0x8a5cff],   // underglow colours, null = off
     glowSize: [3.6, 8.2], glowY: 0.09, glowStrength: 0.95,   // underglow pool on the road: width, length (m), height above road, opacity
     bulbs: { n: 9, size: 0.14, colours: [0xffd9a0, 0xff7ad9, 0x7affc8, 0xffe14d], y: 0.1, inset: 0.05 },  // string lights: bulbs per run, radius (m), colours, drop under the roof edge (m), inset from the roof edge (m)

@@ -24,9 +24,6 @@ import { makeShadowProxy } from './shadows.js';
 import { plasterTexture, fabricTexture, loadPhotoAtlases } from './surfaces.js';
 import { TEX } from './photo.js';
 import { PHOTOWIN } from './photowin.js';
-import { atlasTextures, tileOrigin } from './facades.js';
-import { STYLES } from '../data/building-styles.js';
-const KIT_WALLS = [...STYLES.shop.walls.slice(0, 5), ...STYLES.condo.walls.slice(0, 3)];   // sun-faded pastel for the ruled kit walls
 
 const KS = SETTINGS.kit, SL = SETTINGS.slice, NEO = SETTINGS.neon;
 const FILES = { awning: 'kit_shop_awning', canopy: 'kit_shop_canopy', balcony: 'kit_upper_balcony', windows: 'kit_upper_windows', roof: 'kit_roof' };
@@ -346,34 +343,31 @@ const SURF = SETTINGS.surface, NT = SETTINGS.night;
 function kitMaterial(tex) {
   const plaster = plasterTexture(), fabric = fabricTexture();
   const m = new T.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, map: tex, roughness: KS.roughness, metalness: 0, bumpMap: plaster, bumpScale: SURF.bump });
-  m.name = 'kit';
   const wh = n => { const e = TEX.find(t => t.name === n); return e ? new T.Vector2(e.wm, e.hm) : new T.Vector2(12, 9.6); };
-  const FACA = atlasTextures(), UPT = ['shopUpA', 'shopUpB', 'walkUpA', 'walkUpB', 'walkUpC', 'condoUpA', 'condoUpB', 'condoUpC'].map(tileOrigin), SHT = ['shopShutter', 'shopGlass', 'shopTin'].map(tileOrigin);
-  const U = { tFacMap: { value: FACA.map }, tFacMask: { value: FACA.mask }, uUpTile: { value: UPT }, uShTile: { value: SHT }, uWallT: { value: KIT_WALLS.map(h => new T.Color(h)).map(c => new T.Vector3(c.r, c.g, c.b)) }, uNT: NT_U, tUp: { value: ATLAS.upDay }, tUpL: { value: ATLAS.upLight }, tSh: { value: ATLAS.shDay }, tShL: { value: ATLAS.shLight }, uUpWH: { value: [...Array(12).keys()].map(i => wh(UPPER[i % UPPER.length])) }, uShWH: { value: SHOPS.map(wh) }, uPh: { value: new T.Vector4(SURF.photoGain, SURF.photoLight, KS.groundHeight, 3.2 / KS.floorHeight) }, uKit: UK, uTone: UTONE, uNG: { value: new T.Vector4(NT.glowLo, NT.glowHi, NT.glowGain, 0) }, tPlaster: { value: plaster }, tFabric: { value: fabric }, uSurf: { value: new T.Vector4(SURF.plasterScale, SURF.stain, SURF.streak, SURF.baseDirt) }, uSurf2: { value: new T.Vector4(SURF.baseHeight, SURF.weaveScale, SURF.shutterPitch, SURF.grain) } };
+  const U = { uNT: NT_U, tUp: { value: ATLAS.upDay }, tUpL: { value: ATLAS.upLight }, tSh: { value: ATLAS.shDay }, tShL: { value: ATLAS.shLight }, uUpWH: { value: [...Array(12).keys()].map(i => wh(UPPER[i % UPPER.length])) }, uShWH: { value: SHOPS.map(wh) }, uPh: { value: new T.Vector4(SURF.photoGain, SURF.photoLight, KS.groundHeight, 3.2 / KS.floorHeight) }, uKit: UK, uTone: UTONE, uNG: { value: new T.Vector4(NT.glowLo, NT.glowHi, NT.glowGain, 0) }, tPlaster: { value: plaster }, tFabric: { value: fabric }, uSurf: { value: new T.Vector4(SURF.plasterScale, SURF.stain, SURF.streak, SURF.baseDirt) }, uSurf2: { value: new T.Vector4(SURF.baseHeight, SURF.weaveScale, SURF.shutterPitch, SURF.grain) } };
   const bump = T.ShaderChunk.bumpmap_pars_fragment.replaceAll('vBumpMapUv', 'kitUV()').replaceAll('texture2D( bumpMap, ', 'kitBump( ').replace('vec2 dHdxy_fwd()', 'vec4 kitBump( vec2 p ) { return vec4( texture2D( bumpMap, p ).a * kitMask() ); } vec2 dHdxy_fwd()');
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aEmit; attribute vec2 aG; attribute vec3 aP; varying vec4 vEmit; varying vec3 vKW, vKN, vKP; varying vec2 vKG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEmit = aEmit; vKG = aG; vKP = aP; vKW = ( modelMatrix * vec4( position, 1.0 ) ).xyz; vKN = normalize( mat3( modelMatrix ) * normal );');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec4 vEmit; varying vec3 vKW, vKN, vKP; varying vec2 vKG; uniform vec2 uKit; uniform float uNT; float neonW( float w ) { if ( w < 1.5 ) return w; float ph = w - 2.0, ft = floor( uNT * ${NEO.flickerRate.toFixed(1)} + ph * 7.0 ), h = fract( sin( ft * 12.9898 + ph * 78.233 ) * 43758.5453 ); return h > 0.7 ? ${NEO.flickerDip.toFixed(2)} : 1.0; } uniform vec3 uTone; uniform sampler2D tUp, tUpL, tSh, tShL; uniform vec2 uUpWH[12], uShWH[3]; uniform sampler2D tFacMap, tFacMask; uniform vec2 uUpTile[8], uShTile[3]; uniform vec3 uWallT[8]; uniform vec4 uPh; vec3 phE = vec3( 0.0 ); uniform vec4 uNG; vec3 phGlow( vec3 e ) { float l = dot( e, vec3( 0.299, 0.587, 0.114 ) ); return e * smoothstep( uNG.x, uNG.y, l ) * uNG.z; }   // light map as a soft mask: only the bright window patches glow
+      varying vec4 vEmit; varying vec3 vKW, vKN, vKP; varying vec2 vKG; uniform vec2 uKit; uniform float uNT; float neonW( float w ) { if ( w < 1.5 ) return w; float ph = w - 2.0, ft = floor( uNT * ${NEO.flickerRate.toFixed(1)} + ph * 7.0 ), h = fract( sin( ft * 12.9898 + ph * 78.233 ) * 43758.5453 ); return h > 0.7 ? ${NEO.flickerDip.toFixed(2)} : 1.0; } uniform vec3 uTone; uniform sampler2D tUp, tUpL, tSh, tShL; uniform vec2 uUpWH[12], uShWH[3]; uniform vec4 uPh; vec3 phE = vec3( 0.0 ); uniform vec4 uNG; vec3 phGlow( vec3 e ) { float l = dot( e, vec3( 0.299, 0.587, 0.114 ) ); return e * smoothstep( uNG.x, uNG.y, l ) * uNG.z; }   // light map as a soft mask: only the bright window patches glow
       uniform sampler2D tPlaster, tFabric; uniform vec4 uSurf, uSurf2;
       // photo facade: wall coordinates in metres -> one cell of the atlas, mirrored so there are no seams; the light atlas lights the real windows at night
-      // bs2: the wall under the kit is a RULED facade (the same atlas tiles facades.js uses: louvre / balcony / condo bays, shop shutter / glass / tin), not a photograph:
-      // metres along the wall -> bays of the tile, floors up -> its rows, so it stays sharp at 38 px per metre; windows light up at night by the same cell hash.
-      float khash( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
       vec3 photoAlbedo( float kk ) {
         vec3 n = normalize( vKN ); bool shop = kk > 10.5; int ci = int( shop ? vKP.y + 0.5 : vKP.x + 0.5 );
-        vec2 tg = normalize( vec2( n.z, -n.x ) + 1e-5 );   // along the wall, left to right as seen from the street
-        float along = dot( vKW.xz, tg ) + vKP.z;
-        vec2 uvt = shop ? vec2( along / 6.6, clamp( vKG.y / 5.5, 0.002, 0.998 ) ) : vec2( along / 6.6, ( vKG.y - uPh.z ) * uPh.w / 6.4 );
-        vec2 org = shop ? uShTile[ci] : uUpTile[ci], ts = vec2( 1.0 / 8.0, 1.0 / 6.0 ), ins = vec2( 1.5 / 256.0 ), ff = shop ? vec2( fract( uvt.x ), uvt.y ) : fract( uvt );
-        vec2 ua = org + ( ins + ff * ( 1.0 - 2.0 * ins ) ) * ts, dx = dFdx( uvt ) * ( 1.0 - 2.0 * ins ) * ts, dy = dFdy( uvt ) * ( 1.0 - 2.0 * ins ) * ts;
-        vec4 fT = textureGrad( tFacMap, ua, dx, dy ), fM = textureGrad( tFacMask, ua, dx, dy );
-        vec3 tint = mix( vec3( 1.0 ), uWallT[ shop ? ci + 5 : ci ], clamp( fM.r + fM.g * 0.6, 0.0, 1.0 ) );
-        vec2 cell = floor( uvt * 2.0 ) + float( ci ) * 7.0 + vKP.z;
-        float lit = step( khash( cell ), shop ? 0.8 : 0.5 ) * fM.b;
-        phE = lit * mix( vec3( 1.0, 0.74, 0.42 ), vec3( 0.78, 0.9, 1.0 ), step( 0.78, khash( cell + 7.3 ) ) ) * ( 0.55 + 0.6 * dot( fT.rgb, vec3( 0.33 ) ) );
-        return fT.rgb * tint;
+        vec2 wh = shop ? uShWH[ci] : uUpWH[ci];
+        vec2 tg = normalize( vec2( n.z, -n.x ) + 1e-5 );   // along the wall, left to right as seen from the street: the picture is never mirrored
+        vec2 uvw = vec2( dot( vKW.xz, tg ) + vKP.z, shop ? vKG.y : ( vKG.y - uPh.z ) * uPh.w ) / wh;
+        vec2 m = clamp( abs( mod( uvw + 1.0, 2.0 ) - 1.0 ), 0.004, 0.996 );
+        vec4 rc = shop ? vec4( 0.0, ( 2.0 - float( ci ) ) * 0.33333, 1.0, 0.33333 ) : vec4( mod( float( ci ), 4.0 ) * 0.25, ( 2.0 - floor( float( ci ) / 4.0 ) ) * 0.33333, 0.25, 0.33333 );   // textures are flipY: canvas row 0 is the TOP third of v
+        vec2 uv = rc.xy + m * rc.zw, dx = dFdx( uvw ) * rc.zw, dy = dFdy( uvw ) * rc.zw; vec3 c;
+        if ( shop ) { c = textureGrad( tSh, uv, dx, dy ).rgb; phE = textureGrad( tShL, uv, dx, dy ).rgb; } else { c = textureGrad( tUp, uv, dx, dy ).rgb; phE = textureGrad( tUpL, uv, dx, dy ).rgb; }
+        // fix1: a photo is never shown bigger than its real size in metres (the uvw above is metres / photo metres, mirrored when the wall is longer);
+        // close up (under ~12 m) the photo runs out of pixels, so fine render grain from the plaster texture (painted render) is mixed in to keep it crisp at 2 m
+        float dN = length( cameraPosition - vKW ), dMix = smoothstep( 12.0, 2.0, dN );
+        vec2 gp = vKW.xz * 1.7 + vKW.y * 2.3; float g1 = texture2D( tPlaster, gp * 0.9 ).g, g2 = texture2D( tPlaster, gp * 3.1 + 0.4 ).r;
+        c *= 1.0 + dMix * ( ( g1 - 0.5 ) * 0.42 + ( g2 - 0.5 ) * 0.34 );
+        return c;
       }
       vec2 kitUV() { vec3 n = normalize( vKN ); return abs( n.y ) > 0.7 ? vKW.xz * uSurf.x : ( abs( n.x ) > abs( n.z ) ? vKW.zy : vKW.xy ) * uSurf.x; }
       float kitMask() { float k = vKG.x; return step( 0.5, k ) * step( k, 2.5 ); }`)

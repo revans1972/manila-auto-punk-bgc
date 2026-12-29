@@ -63,7 +63,40 @@ function drawAtlas() {
   }
   g.putImageData(im, 0, 0);
   const tex = (c, srgb) => { const t = new T.CanvasTexture(c); t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.wrapS = t.wrapT = T.ClampToEdgeWrapping; return t; };
-  return { map: tex(cc, true), mask: tex(mc, false) };
+  const out = { map: tex(cc, true), mask: tex(mc, false) };
+  photoPass(g, out.map);
+  return out;
+}
+
+// fix1: raise the ruled tiles towards the photo street, no new draw calls (same atlas, same one material).
+// Once the real photos in game/tex are loaded, a crop of one is laid over each wall / shop / window tile in OVERLAY mode: the drawn colours and the mask
+// stay where they are, but the tile gains the photograph's real light and shade, glass reflections, render stains and joints
+//   shop tiles: shop1 / shop3 / shop5 (glass shop fronts, roller shutters)   upper tiles: condo2, condo3, old1, mid1 (window bays, balconies, painted render)
+// then on top: dirt streaks running down from every ledge and a soft shadow band under the ledge (top of the tile), so floors read as floors.
+// Materials: painted render (matte, stained), tinted glass (dark, mirrors the sky), galvanised shutter (grey ribbed tin), anodised aluminium frames.
+const PHOTO_FOR = { shop: ['shop1', 'shop3', 'shop5'], up: ['condo2', 'condo3', 'old1', 'mid1'] };
+function photoPass(g, tex) {
+  const isShop = n => /^(shop|walkGround|condoGround|mallFront|hotelGround)/.test(n) && !/^shopUp/.test(n);
+  const isWall = n => /^(shopUp|walkUp|condoUp|mallUp|hotelUp|towerLobby|towerPod|houseWall)/.test(n);
+  const want = []; TILES.forEach((n, i) => { if (isShop(n) || isWall(n)) want.push([n, i]); });
+  const names = [...PHOTO_FOR.shop, ...PHOTO_FOR.up];
+  Promise.all(names.map(n => new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = `tex/${n}.jpg`; }))).then(ims => {
+    const by = {}; names.forEach((n, i) => { by[n] = ims[i]; });
+    const r = mulberry32(0xD127);
+    want.forEach(([name, i]) => {
+      const ox = (i % COLS) * TS, oy = Math.floor(i / COLS) * TS, list = (isShop(name) ? PHOTO_FOR.shop : PHOTO_FOR.up).map(n => by[n]).filter(Boolean);
+      if (!list.length) return;
+      const im = list[(i * 7 + (r() * 3 | 0)) % list.length], cw = Math.min(im.width, 512), ch = Math.min(im.height, 512), sx = r() * (im.width - cw), sy = r() * (im.height - ch);
+      g.save(); g.beginPath(); g.rect(ox, oy, TS, TS); g.clip();
+      g.globalCompositeOperation = 'overlay'; g.globalAlpha = 0.6; g.drawImage(im, sx, sy, cw, ch, ox, oy, TS, TS);   // photo light and texture over the drawn colours
+      g.globalCompositeOperation = 'multiply'; g.globalAlpha = 0.16; g.drawImage(im, sx, sy, cw, ch, ox, oy, TS, TS);   // a little of its grime
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+      for (let k = 0; k < 5; k++) { const x = ox + 10 + r() * 230, w = 2 + r() * 6, y0 = oy + 12 + r() * 40, len = 60 + r() * 150; const gr = g.createLinearGradient(0, y0, 0, y0 + len); gr.addColorStop(0, 'rgba(48,44,40,0.22)'); gr.addColorStop(1, 'rgba(48,44,40,0)'); g.fillStyle = gr; g.fillRect(x, y0, w, len); }   // rain / dirt streaks
+      const sh = g.createLinearGradient(0, oy, 0, oy + 30); sh.addColorStop(0, 'rgba(0,0,0,0.30)'); sh.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = sh; g.fillRect(ox, oy, TS, 30);   // soft shadow under the ledge above
+      g.restore();
+    });
+    tex.needsUpdate = true;
+  });
 }
 
 // ---- tile drawings. Cells are 128 px; the 2 x 2 "macro tile" has 4 different cells so a wall never repeats bay by bay.

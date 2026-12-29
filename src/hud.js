@@ -25,6 +25,8 @@ body.swapped #brkb{right:auto;left:calc(var(--u)*1.35 + var(--gap))}
 body.swapped #boostb{right:auto;left:calc(var(--u)*.175)}
 body.swapped #hornb{right:auto;left:calc(var(--L) + var(--u)*1.35 + var(--gap))}
 body #swapb{top:var(--T);left:var(--L);width:44px;height:44px;line-height:40px;font-size:22px}
+body #raceb{top:var(--T);left:calc(var(--L) + 50px);min-width:52px;height:44px;line-height:40px;font-size:12px}   /* fix1: RACE one tap, top-left beside swap */
+body #wallet{left:calc(var(--L) + 108px);max-width:min(172px,calc(100vw - 290px))}
 body #dmg{top:calc(var(--T) + 50px);left:var(--L);width:96px}
 body #racehud{top:calc(var(--T) + 82px);left:var(--L)}
 body #mini{left:auto!important;right:var(--R);bottom:auto!important;top:calc(var(--T) + 50px);margin-left:0!important;transform:none!important;pointer-events:auto!important;touch-action:manipulation;z-index:12}
@@ -43,7 +45,7 @@ body #menub.open{background:#0ff4;border-color:#fff}
 #hudmenu{position:fixed;z-index:40;display:none;top:calc(var(--T) + 50px);right:var(--R);width:min(300px,calc(100vw - 16px));box-sizing:border-box;max-height:calc(var(--vh,100vh) - var(--T) - 58px);overflow-y:auto;-webkit-overflow-scrolling:touch;background:#0b0818f2;border:2px solid #2fe6ff;border-radius:14px;padding:8px;color:#e8f6ff;font:12px/1.3 sans-serif;grid-template-columns:1fr 1fr;gap:8px}
 #hudmenu.on,#hudbd.on{display:grid}
 body.land #hudmenu{width:min(470px,calc(var(--vw,100vw) - 16px));grid-template-columns:repeat(4,1fr)}body.land #hudstat{grid-column:1/5}body.land #hudmenu .fs2{grid-column:auto}body.land #hudmenu .wide{grid-column:auto}#hudbd.on{display:block}
-#hudmenu .mb,#hudmenu #mapbtn,#hudmenu #raceb,#hudmenu #garb,#hudmenu #sndb,#hudmenu #exitb{position:static!important;display:block;box-sizing:border-box;min-width:0;width:auto!important;height:46px!important;margin:0;padding:0 8px;border-radius:10px;text-align:center;line-height:42px!important;font:800 13px/42px sans-serif!important;user-select:none;-webkit-user-select:none;touch-action:manipulation;opacity:1!important;transform:none!important;bottom:auto!important}
+#hudmenu .mb,#hudmenu #mapbtn,#hudmenu #garb,#hudmenu #sndb,#hudmenu #exitb{position:static!important;display:block;box-sizing:border-box;min-width:0;width:auto!important;height:46px!important;margin:0;padding:0 8px;border-radius:10px;text-align:center;line-height:42px!important;font:800 13px/42px sans-serif!important;user-select:none;-webkit-user-select:none;touch-action:manipulation;opacity:1!important;transform:none!important;bottom:auto!important}
 #hudmenu .mb{background:#7a5cff33;border:2px solid #7a5cff;color:#e6dcff}
 #hudmenu .wide{grid-column:1/3}
 #hudstat{grid-column:1/3;font:11px/1.45 ui-monospace,Consolas,monospace;color:#bfe;background:#ffffff10;border-radius:8px;padding:6px 8px;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
@@ -126,7 +128,7 @@ function build() {
   mk('div', 'fstoast');
   mk('div', 'fsb', '\u26F6'); mk('div', 'menub', '\u2630');
   const bd = mk('div', 'hudbd'), menu = mk('div', 'hudmenu');
-  for (const id of ['mapbtn', 'raceb', 'garb', 'sndb', 'exitb']) { const e = $(id); if (e) menu.appendChild(e); }
+  for (const id of ['mapbtn', 'garb', 'sndb', 'exitb']) { const e = $(id); if (e) menu.appendChild(e); }   // fix1: RACE stays outside the menu, top-left beside the swap button (one tap)
   // mini-map fold: tap the disc -> chip; tap the chip -> disc
   const tg = mk('div', 'minitog', 'MAP'); let off = false; try { off = localStorage.getItem('minioff') === '1'; } catch (x) { /* ignore */ }
   const setMini = v => { d.body.classList.toggle('minioff', v); try { localStorage.setItem('minioff', v ? '1' : '0'); } catch (x) { /* ignore */ } }; setMini(off);
@@ -136,7 +138,7 @@ function build() {
   cp.classList.add('wide');
   tap($('menub'), () => setMenu(!menuOpen)); tap(bd, () => setMenu(false)); tap($('fsb'), () => toggleFullscreen()); tap(fm, async () => { const ok = await toggleFullscreen(); if (ok) setMenu(false); }); tap(cp, copyStats);
   // choosing GARAGE / EXIT closes the menu (capture phase: those buttons stop propagation themselves)
-  for (const id of ['mapbtn', 'raceb', 'garb', 'exitb']) { const e = $(id); if (e) e.addEventListener('pointerdown', () => setTimeout(() => setMenu(false), 0), true); }
+  for (const id of ['mapbtn', 'garb', 'exitb']) { const e = $(id); if (e) e.addEventListener('pointerdown', () => setTimeout(() => setMenu(false), 0), true); }
   addEventListener('keydown', e => { if (e.key === 'Escape' && menuOpen) setMenu(false); });
 }
 
@@ -158,9 +160,9 @@ function startOverlay() {
 }
 
 // ---------- self-tests ----------
-const GROUPS = ['swapb', 'dmg', 'racehud', 'speed', 'clock', 'menub', 'fsb', 'minitog', 'minilab', 'left', 'right', 'gasb', 'brkb', 'boostb', 'hornb', 'mini', 'credit', 'hornlab', 'turnhint', 'wallet', 'gobanner'];
-const CONTROLS = ['swapb', 'minitog', 'menub', 'fsb', 'left', 'right', 'gasb', 'brkb', 'boostb', 'hornb'];
-const MENU_ITEMS = ['mapbtn', 'raceb', 'garb', 'sndb', 'exitb', 'fsmenu', 'statcopy', 'hudstat'];
+const GROUPS = ['swapb', 'raceb', 'dmg', 'racehud', 'speed', 'clock', 'menub', 'fsb', 'minitog', 'minilab', 'left', 'right', 'gasb', 'brkb', 'boostb', 'hornb', 'mini', 'credit', 'hornlab', 'turnhint', 'wallet', 'gobanner'];
+const CONTROLS = ['swapb', 'raceb', 'minitog', 'menub', 'fsb', 'left', 'right', 'gasb', 'brkb', 'boostb', 'hornb'];
+const MENU_ITEMS = ['mapbtn', 'garb', 'sndb', 'exitb', 'fsmenu', 'statcopy', 'hudstat'];
 function visibleRect(id) {
   const e = $(id); if (!e) return null; const cs = getComputedStyle(e);
   if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < 0.05) return null;
@@ -181,12 +183,12 @@ window.__hudOverlaps = function () {
 };
 /** touch controls smaller than 44 css px */
 window.__hudSmall = function () {
-  const out = []; for (const id of (menuOpen ? ['menub', 'fsb', 'mapbtn', 'raceb', 'garb', 'sndb', 'exitb', 'fsmenu', 'statcopy'] : CONTROLS)) { const r = visibleRect(id); if (r && Math.min(r.width, r.height) < 43.5) out.push([id, Math.round(r.width), Math.round(r.height)]); }
+  const out = []; for (const id of (menuOpen ? ['menub', 'fsb', 'mapbtn', 'garb', 'sndb', 'exitb', 'fsmenu', 'statcopy'] : CONTROLS)) { const r = visibleRect(id); if (r && Math.min(r.width, r.height) < 43.5) out.push([id, Math.round(r.width), Math.round(r.height)]); }
   return out;
 };
 /** controls whose centre is covered by something else (a thumb would hit the wrong thing) */
 window.__hudCovered = function () {
-  const out = []; for (const id of (menuOpen ? ['menub', 'mapbtn', 'raceb', 'garb', 'sndb', 'exitb', 'fsmenu', 'statcopy'] : CONTROLS)) { const r = visibleRect(id), e = $(id); if (!r) continue;
+  const out = []; for (const id of (menuOpen ? ['menub', 'mapbtn', 'garb', 'sndb', 'exitb', 'fsmenu', 'statcopy'] : CONTROLS)) { const r = visibleRect(id), e = $(id); if (!r) continue;
     const t = d.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (!t || !(t === e || e.contains(t))) out.push([id, t ? (t.id || t.tagName) : null]); }
   return out;
 };

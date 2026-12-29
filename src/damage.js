@@ -205,7 +205,7 @@ function synth(pct) {
 /** a hit on the player: (l, w) = unit direction from the body centre to the thing that was hit (l forward, w left, in the car's frame); dp = damage points just added */
 export function playerHit(l, w, dp, speed) {
   if (!pw) return;
-  const Lh = SIZE.length / 2 - 0.15, Wh = SIZE.width / 2 - 0.05, s = 1 / Math.max(Math.abs(l) / Lh, Math.abs(w) / Wh, 1e-6);
+  const K = SETTINGS.vehicleScale, Lh = SIZE.length / K / 2 - 0.15, Wh = SIZE.width / K / 2 - 0.05, s = 1 / Math.max(Math.abs(l) / Lh, Math.abs(w) / Wh, 1e-6);
   const px = -w * s, pz = -l * s, ln = Math.hypot(px / Wh, pz / Lh) || 1;
   const front = Math.abs(l * Lh) > Math.abs(w * Wh) ? 1 : 0;
   const nx = front ? 0 : Math.sign(px) , nz = front ? Math.sign(pz) : 0;
@@ -274,7 +274,7 @@ export function trafficHit(c, nx, ny, closing) {
   const hl = Math.hypot(c.hx, c.hy) || 1, fx = c.hx / hl, fy = c.hy / hl, l = nx * fx + ny * fy, w = nx * -fy + ny * fx;
   const Lh = c.L / 2 - 0.1, Wh = c.W / 2 - 0.05, s = 1 / Math.max(Math.abs(l) / Lh, Math.abs(w) / Wh, 1e-6), front = Math.abs(l * Lh) > Math.abs(w * Wh);
   const px = -w * s, pz = -l * s;
-  c.wreck.addHit(px, 0.8, pz, front ? 0 : Math.sign(px), front ? Math.sign(pz) : 0, Math.min(40, closing * 2.2));
+  const K = SETTINGS.vehicleScale; c.wreck.addHit(px / K, 0.8 / K, pz / K, front ? 0 : Math.sign(px), front ? Math.sign(pz) : 0, Math.min(40, closing * 2.2));
   c.wreck.rebuild();
   const wp = new T.Vector3(px, 0.8, pz); g.updateMatrixWorld(); g.localToWorld(wp);
   const out = new T.Vector3(nx, 0, -ny); // world direction from c to the player, in three.js axes

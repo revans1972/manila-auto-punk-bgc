@@ -26,6 +26,7 @@ export const STRINGS = {
     menu_copy: 'COPY',
     copied: 'COPIED',
     copy_failed: 'COPY FAILED',
+    auto_go: 'GO TO GARAGE', auto_cancel: 'CANCEL', auto_driving: 'Driving to garage...', auto_tap: 'tap to cancel', auto_limp: 'Limping to the garage...', auto_none: 'Garage drive from 50% damage',
     menu_map: 'MAP',
     start_sub: 'BGC, all 24 hours. Tap to play.',
     start_play: 'PLAY',
@@ -140,6 +141,7 @@ export const STRINGS = {
     menu_copy: 'KOPYAHIN',   // jen?
     copied: 'NAKOPYA',   // jen?
     copy_failed: 'HINDI NAKOPYA',   // jen?
+    auto_go: 'TODO-JEN', auto_cancel: 'TODO-JEN', auto_driving: 'TODO-JEN', auto_tap: 'TODO-JEN', auto_limp: 'TODO-JEN', auto_none: 'TODO-JEN',
     menu_map: 'MAPA',   // jen?
     start_sub: 'BGC, buong 24 oras. Pindutin para maglaro.',   // jen?
     start_play: 'LARO',   // jen?

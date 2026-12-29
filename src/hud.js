@@ -141,6 +141,7 @@ function build() {
   tap(tg, () => setMini(false)); const mn = $('mini'); if (mn) tap(mn, () => setMini(true));
   const fr = mk('div', 'freeb', free ? t('menu_career') : t('menu_free'), menu, 'mb'), ar = mk('div', 'arrowb', t('menu_arrows') + (ride.arrows ? ' ' + t('on') : ' ' + t('off')), menu, 'mb'), lg = mk('div', 'langb', t('menu_wika'), menu, 'mb');
   tap(fr, () => setFree(!free)); tap(ar, () => { setArrows(!ride.arrows); ar.textContent = t('menu_arrows') + (ride.arrows ? ' ' + t('on') : ' ' + t('off')); }); tap(lg, () => { setLang(getLang() === 'en' ? 'tl' : 'en'); location.reload(); });
+  const gg = mk('div', 'gogarb', t('auto_go'), menu, 'mb'); tap(gg, () => { window.__game.auto.menu(); setMenu(false); });
   const fm = mk('div', 'fsmenu', t('menu_full'), menu, 'mb fs2'); const cp = mk('div', 'statcopy', t('menu_copy'), menu, 'mb');
   mk('div', 'hudstat', '', menu); // readout after its copy button
   cp.classList.add('wide');
@@ -168,9 +169,9 @@ function startOverlay() {
 }
 
 // ---------- self-tests ----------
-const GROUPS = ['phone', 'swapb', 'raceb', 'dmg', 'racehud', 'speed', 'clock', 'menub', 'fsb', 'minitog', 'minilab', 'left', 'right', 'gasb', 'brkb', 'boostb', 'hornb', 'mini', 'credit', 'hornlab', 'turnhint', 'wallet', 'gobanner'];
+const GROUPS = ['phone', 'gogar', 'swapb', 'raceb', 'dmg', 'racehud', 'speed', 'clock', 'menub', 'fsb', 'minitog', 'minilab', 'left', 'right', 'gasb', 'brkb', 'boostb', 'hornb', 'mini', 'credit', 'hornlab', 'turnhint', 'wallet', 'gobanner'];
 const CONTROLS = ['swapb', 'raceb', 'minitog', 'menub', 'fsb', 'left', 'right', 'gasb', 'brkb', 'boostb', 'hornb'];
-const MENU_ITEMS = ['mapbtn', 'garb', 'sndb', 'exitb', 'freeb', 'arrowb', 'langb', 'fsmenu', 'statcopy', 'hudstat'];
+const MENU_ITEMS = ['mapbtn', 'garb', 'gogarb', 'sndb', 'exitb', 'freeb', 'arrowb', 'langb', 'fsmenu', 'statcopy', 'hudstat'];
 function visibleRect(id) {
   const e = $(id); if (!e) return null; const cs = getComputedStyle(e);
   if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < 0.05) return null;

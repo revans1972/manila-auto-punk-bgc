@@ -16,7 +16,7 @@ import { data, commit } from './save.js';
 import { bindBody } from './damage.js';
 import { owns, effects, onEffects } from './wallet.js';
 
-const S = SETTINGS.garage;
+const S = SETTINGS.garage, S0 = SETTINGS;
 export const garage = { open: false, trike: 0, livery: 0, colour: 0, roof: 0, lights: false, flags: false, glow: 0, applied: 0 };
 const hex = n => '#' + n.toString(16).padStart(6, '0');
 const clampI = (v, n) => Math.max(0, Math.min(n - 1, v | 0));
@@ -66,7 +66,7 @@ export function applyGarage() {
   const veh = current(), row = liveryRow(), nb = veh.id === 'jeepney' ? makeJeepney(row) : makeTricycle(TRICYCLES[garage.trike % TRICYCLES.length]);
   nb.userData.noCast = true; nb.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = o.name !== 'shadow' && o.name !== 'glow'; } });
   if (body) { car.remove(body); }
-  car.add(nb); body = nb; bindBody(nb); SIZE.length = nb.userData.length; SIZE.width = nb.userData.width; refitProxy(nb, veh.id === 'jeepney' ? row : TRICYCLES[garage.trike % TRICYCLES.length]);
+  car.add(nb); body = nb; bindBody(nb); SIZE.length = nb.userData.length * S0.vehicleScale; SIZE.width = nb.userData.width * S0.vehicleScale; refitProxy(nb, veh.id === 'jeepney' ? row : TRICYCLES[garage.trike % TRICYCLES.length]);
   bulbs.visible = garage.lights && veh.id === 'jeepney'; flags.visible = garage.flags && veh.id === 'jeepney';
   const gc = effects().glow ? S.glows[garage.glow] : null; glowM.visible = gc != null; if (gc != null) glowMat.color.setHex(gc);
   garage.applied++; save(); refresh();

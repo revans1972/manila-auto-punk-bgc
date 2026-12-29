@@ -14,7 +14,7 @@ import { effects } from './wallet.js';
 
 // st: x,y metres from centre (y north), a heading radians, v speed m/s
 export const st = { x: 0, y: 0, a: 0, v: 0, damage: 0, boostT: 0, boostCd: 0, shake: 0, turn: 0, hitCd: 0, crashes: 0, fx: 0, load: 0, crowd: 0, roll: 0 };
-const D = SETTINGS.drive, DM = SETTINGS.damage;
+const D = SETTINGS.drive, VS = SETTINGS.vehicleScale, DM = SETTINGS.damage;
 /** what the player drives now (data/vehicles.js): drive multipliers + the crowd on board (rides.js sets st.load = extra heads over the seats, st.crowd = people aboard) */
 let VEH = currentVehicle(); onVehicle(v => { VEH = v; });
 export const vehicleNow = () => VEH;
@@ -62,16 +62,20 @@ export function refitProxy(body, row) {
 }
 export function createCar(scene, spawn) {
   Object.assign(st, spawn, { v: 0, damage: st.damage || 0, boostT: 0, boostCd: 0, shake: 0, turn: 0, hitCd: 0, crashes: 0, fx: 0 });
-  const body = bodyFor(VEH); car.add(body); refitProxy(body); car.userData.length = body.userData.length; car.userData.width = body.userData.width; addHeadlightPool(car); SIZE.length = body.userData.length; SIZE.width = body.userData.width; makeStreaks(car, body.userData.length); scene.add(car); car.userData.length = body.userData.length; car.userData.width = body.userData.width; trackVehicle(car, true);
+  const body = bodyFor(VEH); car.add(body); refitProxy(body); car.userData.length = body.userData.length; car.userData.width = body.userData.width; addHeadlightPool(car); SIZE.length = body.userData.length * VS; SIZE.width = body.userData.width * VS; car.scale.setScalar(VS); makeStreaks(car, body.userData.length); scene.add(car); car.userData.length = body.userData.length; car.userData.width = body.userData.width; trackVehicle(car, true);
   car.position.set(st.x, ground(st.x, st.y), -st.y); car.rotation.y = yaw();
 }
 
 /** Another vehicle touched the player. (nx,ny) = unit vector from that vehicle to the player, closing = closing speed (m/s), pen = overlap (m). */
+/** damage for one knock at `v` m/s: nothing under hitMin, then a gentle line; jeepney tougher than the tricycle */
+export function impactDmg(v) { if (st.auto) return 0;   // the auto-drive to the garage never makes it worse
+  const A = D.armor, k = (VEH && A[VEH.cls]) || A.default; return Math.max(0, (v - D.dmgFree) * D.dmgSlope * k); }
 export function hitByVehicle(nx, ny, closing, pen) {
+  if (st.hitCd > 0 && st.hitCd < 0.3) st.hitCd = 0.3;   // still touching: the same contact never counts twice
   const x2 = st.x + nx * pen * 0.6, y2 = st.y + ny * pen * 0.6; if (!blocked(x2, y2)) { st.x = x2; st.y = y2; }
   if (closing < 0.5) return;
   const dl = -(nx * Math.cos(st.a) + ny * Math.sin(st.a)), dw = -(-nx * Math.sin(st.a) + ny * Math.cos(st.a));
-  if (closing > D.hitMin && st.hitCd <= 0) { const d0 = st.damage; st.damage = Math.min(100, st.damage + closing * D.damagePerMs); playerHit(dl, dw, st.damage - d0, closing); st.crashes++; st.hitCd = D.hitCooldown; st.shake = Math.min(D.shakeMax, 0.25 + closing / 30); if (st.boostT > 0) { st.boostT = 0; st.boostCd = D.boostRecharge; } }
+  if (closing > D.hitMin && st.hitCd <= 0) { const d0 = st.damage; st.damage = Math.min(100, st.damage + impactDmg(closing)); playerHit(dl, dw, st.damage - d0, closing); st.crashes++; st.hitCd = D.hitCooldown; st.shake = Math.min(D.shakeMax, 0.25 + closing / 30); if (st.boostT > 0) { st.boostT = 0; st.boostCd = D.boostRecharge; } }
   else if (closing > 1.5 && st.hitCd <= 0) playerHit(dl, dw, 0, closing);   // a scrape: sparks only
   const along = Math.cos(st.a) * nx + Math.sin(st.a) * ny;       // + = pushed the way I face
   st.v = st.v * 0.4 + along * Math.max(D.bounceMin, closing * D.bounce);
@@ -118,9 +122,10 @@ export function step(dt, keys) {
   let soft = false; for (const f of softBlockers) if (f(nx, ny, st.a)) soft = true;
   if (soft) { st.v *= Math.pow(0.0005, dt); if (Math.abs(st.v) < 0.25) st.v = 0; }   // people: a soft wall, the jeepney just stops
   else if (blocked(nx, ny)) {
+    if (st.hitCd > 0 && st.hitCd < 0.3) st.hitCd = 0.3;   // still pressed on the wall: one contact, one hit
     const sp = blockSpot(nx, ny) || [Math.sign(st.v) || 1, 0], hit = Math.abs(st.v) * Math.min(1, Math.abs(sp[0]) * 1.2);   // robot1: the crash is the speed INTO the wall; a glancing scrape along it is not a crash
     if (hit > D.hitMin && st.hitCd <= 0) { // a real crash: lose speed, bounce back, shake, take damage
-      const d0 = st.damage; st.damage = Math.min(100, st.damage + hit * D.damagePerMs); playerHit(sp[0], sp[1], st.damage - d0, hit); st.crashes++; st.hitCd = D.hitCooldown;
+      const d0 = st.damage; st.damage = Math.min(100, st.damage + impactDmg(hit)); playerHit(sp[0], sp[1], st.damage - d0, hit); st.crashes++; st.hitCd = D.hitCooldown;
       st.shake = Math.min(D.shakeMax, 0.25 + hit / 30); st.v = -Math.sign(st.v) * Math.max(D.bounceMin, hit * D.bounce);
       if (steer) { const a1 = st.a; st.a += steer * 0.3; if (overlaps(st.x, st.y, st.a)) st.a = a1; }   // robot1: the nose kicks round to the side the rider steers, so gas + steer against a wall peels off it instead of bouncing in place forever
       if (st.boostT > 0) { st.boostT = 0; st.boostCd = D.boostRecharge; } // a crash kills the boost

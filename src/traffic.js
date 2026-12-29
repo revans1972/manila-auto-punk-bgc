@@ -13,7 +13,7 @@ import { buildRoadGraph } from './roadgraph.js';
 import { trafficHit, trafficReset } from './damage.js';
 
 export const rivals = [];                       // every traffic vehicle (kept name: other files import it)
-const TS = SETTINGS.traffic, MAX_VEHICLES = 20; // draw budget: <= 6 calls each; never more than this alive at once
+const VS = SETTINGS.vehicleScale, TS = SETTINGS.traffic, MAX_VEHICLES = 20; // draw budget: <= 6 calls each; never more than this alive at once
 let live = 0, G = null;
 
 
@@ -26,11 +26,11 @@ export function spawnVehicle(kind, liveryIndex = 0) {
   if (kind === 'jeepney' || kind === 'tricycle') {
     const o = pick(kind === 'jeepney' ? JEEPNEYS : TRICYCLES), near = (kind === 'jeepney' ? makeJeepney : makeTricycle)(o, true), u = near.userData;
     const far = (kind === 'jeepney' ? makeFarJeepney : makeFarTricycle)(o, u.length, u.width, u.height);
-    w.add(near, far); vehicleProxy(w, near, far); w.userData = { kind, length: u.length, width: u.width, name: u.name, setNear: (b) => { near.visible = b; far.visible = !b; } };
+    near.scale.setScalar(VS); far.scale.setScalar(VS); w.add(near, far); vehicleProxy(w, near, far).scale.setScalar(VS); w.userData = { kind, length: u.length * VS, width: u.width * VS, name: u.name, setNear: (b) => { near.visible = b; far.visible = !b; } };
   } else {
     const m = makeCar(CARS[(liveryIndex * 4) % CARS.length], true), u = m.userData;   // the modelled saloon / SUV / sports car (light copy); one model at every distance
-    w.add(m); vehicleProxy(w, m, makeFarCar(u.length, u.width, u.height));
-    w.userData = { kind, length: u.length, width: u.width, name: u.name, setNear: (b) => { const mm = m.getObjectByName('metal'); if (mm) mm.visible = b; }, setBrake: u.setBrake };   // far: drop the chrome / wheel mesh (one draw call fewer)
+    m.scale.setScalar(VS); w.add(m); vehicleProxy(w, m, makeFarCar(u.length, u.width, u.height)).scale.setScalar(VS);
+    w.userData = { kind, length: u.length * VS, width: u.width * VS, name: u.name, setNear: (b) => { const mm = m.getObjectByName('metal'); if (mm) mm.visible = b; }, setBrake: u.setBrake };   // far: drop the chrome / wheel mesh (one draw call fewer)
   }
   addHeadlightPool(w); w.userData.liveryIndex = liveryIndex; live++; return w;
 }
@@ -143,6 +143,8 @@ function update(c, dt, t) {
     for (const o of rivals) if (o !== c) look(o.x, o.y, o.hx, o.hy, o.v, o.L, o.W);
     look(st.x, st.y, Math.cos(st.a), Math.sin(st.a), st.v, SIZE.length, SIZE.width);
   }
+  if (c.yld > 0.15) vt = Math.min(vt, c.cruise * TS.yieldSlow);   // easing off while it pulls over
+  if (c.yld > 0.15) vt = Math.min(vt, c.cruise * TS.yieldSlow);   // easing off while it pulls over
   if (c.stall > 0) { c.stall -= dt; vt = 0; }
   if (c.v3.userData.setBrake) c.v3.userData.setBrake(c.v > 0.5 && vt < c.v - 0.25 || c.v < 1 && blocked);   // brake lamps
   c.v += Math.max(-TS.brake * dt, Math.min(TS.accel * dt, vt - c.v)); if (c.v < 0) c.v = 0;
@@ -155,7 +157,11 @@ function update(c, dt, t) {
     c.s -= c.e.len; c.e = c.next; pickNext(c);
   }
   const e = c.e, k = 1 - Math.exp(-5 * dt), kh = 1 - Math.exp(-7 * dt);
-  c.ox += (e.dy * e.off - c.ox) * k; c.oy += (-e.dx * e.off - c.oy) * k;           // keep right: slide into this piece's lane
+  // play1: pull over for the player - close behind, faster, or beeping: slide towards the kerb (as far as the lane has room) so there is a gap to pass in
+  { const bx = st.x - c.x, by = st.y - c.y, f = bx * hx + by * hy, l = Math.abs(-bx * hy + by * hx), honk = performance.now() - (st.honkAt || -1e9) < 1800;
+    const want = f < -2 && f > -(honk ? 28 : TS.yieldBehind) && l < 3.2 && (st.v > c.v + 0.8 || honk) ? 1 : 0, room = Math.max(0, Math.min(TS.yieldMax, e.w / 2 - e.off - c.W / 2 - 0.35));
+    c.yld = (c.yld || 0) + (want * room - (c.yld || 0)) * (1 - Math.exp(-2.2 * dt)); }
+  c.ox += (e.dy * (e.off + c.yld) - c.ox) * k; c.oy += (-e.dx * (e.off + c.yld) - c.oy) * k;           // keep right: slide into this piece's lane
   c.hx += (e.dx - c.hx) * kh; c.hy += (e.dy - c.hy) * kh; if (Math.hypot(c.hx, c.hy) < 0.35) { c.hx = e.dx; c.hy = e.dy; }
   // --- bump knock-back (decays, springs back to the lane)
   c.bx += c.bvx * dt; c.by += c.bvy * dt; const dk = Math.exp(-3.5 * dt); c.bvx *= dk; c.bvy *= dk; const sk = Math.exp(-1.2 * dt); c.bx *= sk; c.by *= sk;
@@ -206,4 +212,11 @@ export function visibleTraffic() {
   return out;
 }
 export const graphNow = () => G;
-export const trafficDbg = { rivals, visibleTraffic, graph: () => G && G.stats };
+/** check hook: put a traffic vehicle of `kind` on the road piece nearest (x, y) driving at `speed` m/s (cruise), the rest of the traffic sent 300 m+ away */
+function putRival(kind, x, y, speed) {
+  const c = rivals.find(o => o.kind === kind && o.e); if (!c) return null; let best = null, bd = 1e9;
+  for (const e of G.edges) { const dx = x - e.x0, dy = y - e.y0, t = Math.max(0, Math.min(e.len, dx * e.dx + dy * e.dy)), d = Math.hypot(dx - e.dx * t, dy - e.dy * t); if (d < bd) { bd = d; best = [e, t]; } }
+  for (const o of rivals) if (o !== c && o.e) { let fe = null, fd = 0; for (const e of G.edges) { const d = Math.hypot(e.x0 - x, e.y0 - y); if (d > fd && d > 300 && Math.random() < 0.02) { fd = d; fe = e; } } if (fe) { place(o, fe, fe.len / 2, o.cruise); o.x = fe.x0 + fe.dx * fe.len / 2; o.y = fe.y0 + fe.dy * fe.len / 2; } }   // the rest of the traffic goes well away from the test
+  place(c, best[0], best[1], speed); c.cruise = speed; c.x = best[0].x0 + best[0].dx * best[1] + c.ox; c.y = best[0].y0 + best[0].dy * best[1] + c.oy; c.ghost = 0; return { x: c.x, y: c.y, h: Math.atan2(c.hy, c.hx), w: c.W, off: best[0].off, road: best[0].w };
+}
+export const trafficDbg = { putRival, rivals, visibleTraffic, graph: () => G && G.stats };

@@ -12,7 +12,7 @@ export function buildRoadGraph(roads, widthOf, anchor) {
   };
   for (const r of roads) {
     if (SKIP.test(r.t)) continue;
-    const w = roadWidthSafe(widthOf, r), ow = r.ow === 'yes' ? 1 : r.ow === '-1' ? -1 : 0, off = ow ? 0 : Math.min(w * T.laneFrac, T.laneMax);
+    const w = roadWidthSafe(widthOf, r), ow = r.ow === 'yes' ? 1 : r.ow === '-1' ? -1 : 0, off = ow && w < T.oneWayLaneFrom ? 0 : Math.min(w * T.laneFrac, T.laneMax);   // play1: a one-way street of 2+ lanes keeps its traffic in the right-hand lane, so the other lane is free to overtake in
     for (let i = 0; i < r.p.length - 1; i++) {
       const a = node(r.p[i][0], r.p[i][1]), b = node(r.p[i + 1][0], r.p[i + 1][1]); if (a === b) continue;
       nodes[a].nb.add(b); nodes[b].nb.add(a);

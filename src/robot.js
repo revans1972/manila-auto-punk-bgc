@@ -70,6 +70,7 @@ export function initRobot(graph) {
     read: () => ({ x: st.x, y: st.y, a: st.a, v: st.v, onRoad: surfaceAt(st.x, st.y) === 2, surface: surfaceAt(st.x, st.y), ground: ground(st.x, st.y), y3: car.position.y, damage: st.damage, t: T }),
     /** set the steering and gas for the next `n` steps (left/right/up/down/brake...), returns the reading */
     drive: (k, n = 1) => { tick(Object.assign({}, NONE, k), n); return api.read(); },
+    setV: v => { st.v = v; return v; },
     place: (x, y, a) => { st.x = x; st.y = y; st.a = a; st.v = 0; st.damage = 0; car.position.set(x, ground(x, y), -y); anchor = null; path = null; return api.read(); },
     take: () => { const e = ev; ev = []; return e; },
     /** follow a polyline [[x,y],...] with pure pursuit, gas held. o: { maxT (sim seconds this call), vmax (m/s), end (stop radius), expectStop } */

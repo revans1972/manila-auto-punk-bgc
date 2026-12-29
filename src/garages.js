@@ -24,6 +24,7 @@ import { walker } from './walker.js';
 
 const GS = SETTINGS.garages, GC = GS.colours, W = GS.w, Dp = GS.d, A = GS.apron, H = GS.wallH, WALK = /footway|path|steps|pedestrian/;
 export const garages = [];
+export const auto = { on: false, forced: false, fade: 0, g: null, tele: 0 };   // owned by autogarage.js (GO TO GARAGE auto-drive); here so this file can leave the banner to it
 
 // ------------------------------------------------------------------------------------------------ where
 function findSites(spawn) {
@@ -164,7 +165,7 @@ export function updateGarages(dt, now) {
   if (!garages.length) return;
   const n = nearestGarage(), wrecked = st.damage >= 100;
   for (const g of garages) { g.marker.near = g === n.g; g.marker.hot = wrecked && g === n.g; }
-  if (wrecked && !workshop.open) setBanner('GO TO THE GARAGE<small>' + n.g.name + '  -  ' + Math.round(n.d) + ' m</small>'); else setBanner(null);
+  if (auto.on) { /* autogarage.js owns the banner */ } else if (wrecked && !workshop.open) setBanner('GO TO THE GARAGE<small>' + n.g.name + '  -  ' + Math.round(n.d) + ' m</small>'); else setBanner(null);
   if (wrecked && !was100) { setDestination(n.g.x, n.g.y); }   // the map route points the way the moment the jeepney gives up
   was100 = wrecked;
   if (workshop.open || workshop.busy) { st.v *= Math.pow(0.002, dt); return; }

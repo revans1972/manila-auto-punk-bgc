@@ -145,7 +145,7 @@ export const SETTINGS = {
     glowLo: 0.18, glowHi: 0.7, glowGain: 0.55,       // light-map mask: window patches below Lo stay dark, above Hi glow fully; gain of the glow
   },
   // ---- parked tricycles: [metres ahead of the spawn, metres right of the road centre (negative = left kerb), livery, extra turn in radians] ----
-  parked: { list: [[34, 3.05, 1, 0.12], [58, 3.1, 4, -0.1], [86, -3.1, 7, 0.08]] },
+  parked: { list: [[34, 4.85, 1, 0.06], [58, 4.9, 4, -0.05], [86, -4.85, 7, 0.04]] },   // play1: side = metres right of the road centre; the 8 m street's kerb is at 4.0, so the 1.72 m bodies now stand on the pavement edge, clear of the carriageway
   // ---- wall and cloth surfaces (card t_0ad6b800): textures drawn in code, sampled by world position ----
   surface: {
     photoGain: 1.0, photoLight: 1.6,   // facade photos on the kit walls: brightness, night window glow
@@ -275,6 +275,10 @@ export const SETTINGS = {
     cam: { dist: 3.6, high: 1.9, look: 1.2, fov: 52, follow: 8 },            // third person, lower and closer than the drive camera
     camLand: { dist: 3.2, high: 1.7, look: 1.2, fov: 40 },
   },
+  // play1 (Rod 29 Dec 10:00: 'roads a bit small for the width of everything'): every vehicle is drawn and collides at this fraction of the model size,
+  // the map stays as it is. Jeepney 2.40 x 6.73 m -> 2.04 x 5.72 (real ones are ~2.05 wide); tricycle 2.02 -> 1.72; saloon 2.34 -> 1.99. On an 8 m two-way street
+  // that leaves 0.98 m spare each side with two jeepneys passing. People, buildings and the street kit are untouched.
+  vehicleScale: 0.85,
   drive: {
     accel: 10, vmax: 25,            // 25 m/s = 90 km/h: fast on a city street, 3 s of gas moves about 43 m
     boostAccel: 14, boostVmax: 36,  // boost adds this much acceleration and lifts the cap to 130 km/h
@@ -282,8 +286,10 @@ export const SETTINGS = {
     reverseAccel: 14, vmin: -8,
     // vehicles come from data/vehicles.js (drive multipliers); the jeepney is 1, the tricycle lower top speed and tighter turning
     bounce: 0.4, bounceMin: 3,      // fraction of impact speed given back as a bounce, and the smallest bounce (m/s)
-    hitMin: 2.5, hitCooldown: 0.45, // below this speed a touch is a scrape (no damage); seconds between damage hits
-    damagePerMs: 2.2,               // damage points per m/s of impact speed (0-100 total)
+    // play1 (Rod 29 Dec: 'three or four things and I'm 100 %'): damage = armour x dmgSlope x (impact m/s - dmgFree), nothing below hitMin (15 km/h).
+    // town speed 8 m/s = 3 %, 12 m/s = 5 %, flat-out 25 m/s = 12.5 %  ->  about 30 ordinary knocks to 100 %. A touch stays one hit for hitCooldown s (sliding along a wall is one light hit).
+    hitMin: 4.2, hitCooldown: 1.0, dmgFree: 2.6, dmgSlope: 0.56, armor: { jeepney: 1, tricycle: 1.35, default: 1 },
+    damagePerMs: 0.56,              // kept for old readers; the live curve is dmgFree/dmgSlope above
     shakeMax: 0.9, shakeDecay: 2.6, shakeMetres: 0.55, // camera shake: strength 0-1, decay per second, offset at strength 1
     cam: { dist: 11.5, high: 4.6, look: 1.7, follow: 7, pullBack: 0.07, fovBase: 58, fovPerMs: 0.45, fovMax: 20, fovBoost: 9, lean: 0.045 },
     camLand: { dist: 10.2, high: 3.6, look: 1.3, fovBase: 42 },   // phone held sideways (wide view): closer, lower, narrower lens = more street, less sky and roof
@@ -295,6 +301,7 @@ export const SETTINGS = {
     speed: { jeepney: [8, 11.5], tricycle: [6, 8.5], car: [9, 13] }, // cruise m/s per kind (min, max)
     accel: 3.2, brake: 7,           // m/s2
     gap: 3.2, look: 24,             // stop this far behind the vehicle ahead (m); look this far ahead (m)
+    oneWayLaneFrom: 6.5, yieldMax: 0.9, yieldBehind: 16, yieldSlow: 0.7,   // play1: one-ways at least this wide use the right lane; a vehicle with the player close behind (or beeping) slides right by up to yieldMax m and eases to this share of its speed
     laneFrac: 0.25, laneMax: 3.3,   // keep right: centre of the right half = width x laneFrac, at most laneMax (m)
     nearDist: 40,                   // full Blender model inside this distance to the camera, simple model beyond
     spawnMin: 85, spawnMax: 150,   // respawn out of sight: this far from the player (m) and outside the camera view
@@ -317,6 +324,8 @@ export const SETTINGS = {
     colours: { next: [4.0, 0.7, 2.6], after: [0.3, 1.4, 1.8], trim: [0.2, 1.6, 2.2], trimB: [2.6, 0.25, 1.9], chevron: [0.5, 2.4, 3.2] },
     storeKey: 'manila-race-best-v1',
   },
+  // ---- GO TO GARAGE auto-drive (card play1) ----
+  autoGarage: { from: 50, speed: 11, laneOff: 1.8, bendMin: 4.5, gap: 5, patience: 4, stuckSecs: 5 },   // button from 50 % damage; cruise m/s (40 km/h); metres right of the road centre; stop this far behind traffic; seconds of waiting before easing past; stuck seconds before the fade-and-place
   // ---- damage you can see (card t_0b025d97). MATERIALS: jeepney = enamel paint over sheet steel (dents = vertex push, paint scuffed to dark
   // primer by multiplying the vertex colour), chrome bumper, glass. LIGHT: smoke is lit by the sky so it stays grey by day; sparks are
   // additive HDR orange (they feed the bloom at night). CAMERA: the chase camera shakes on each hit (drive.shake*). ----

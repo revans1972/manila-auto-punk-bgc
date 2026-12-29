@@ -151,7 +151,7 @@ function startMove(dir) {
 /** attach everybody to the vehicle body on their seat */
 function seatCrew() {
   const seats = seatsFor(vehicleNow());
-  crew.forEach((m, i) => { const s = seats[i % seats.length], r = m.api.root; car.add(r); r.position.set(...s.p); r.rotation.set(0, s.ry, 0); r.scale.setScalar(vehicleNow().id === 'tricycle' ? 0.9 : 1); m.api.setPose(s.pose); m.state = 'seated'; });
+  crew.forEach((m, i) => { const s = seats[i % seats.length], r = m.api.root; car.add(r); r.position.set(...s.p); r.rotation.set(0, s.ry, 0); r.scale.setScalar((vehicleNow().id === 'tricycle' ? 0.9 : 1) * 0.93 / SETTINGS.vehicleScale); m.api.setPose(s.pose); m.state = 'seated'; });
 }
 function updateCrew(dt) {
   for (const m of crew) {

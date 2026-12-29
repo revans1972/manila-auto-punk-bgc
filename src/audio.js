@@ -88,7 +88,7 @@ function voice(kind, vol, life) {
 let mine = null, btn = null, lit = false, pressT = 0, longTimer = 0, longDone = false;
 function hornOn() {
   startAudio(); if (!audio.ctx || audio.hornDown) return;
-  audio.hornDown = true; audio.honks++; longDone = false;
+  audio.hornDown = true; st.honkAt = performance.now(); audio.honks++; longDone = false;
   if (audio.ctx.state === 'running') mine = voice(audio.horn, 1);
   setLit(true);
   clearTimeout(longTimer); longTimer = setTimeout(() => { if (!audio.hornDown) return; longDone = true; if (mine) mine.stop(0.03); setHorn(nextHorn()); if (audio.ctx.state === 'running') mine = voice(audio.horn, 1); }, A.longPressMs);

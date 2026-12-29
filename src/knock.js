@@ -89,9 +89,9 @@ export function addKnockProps(scene, ctx) {
       const a = r.p[i], b = r.p[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L;
       for (let d = 5 + rng() * 10; d < L - 5; d += K.spacing * (0.7 + 0.6 * rng()), n++) {
         const side = n % 2 ? 1 : -1, cx = a[0] + ux * d, cy = a[1] + uy * d; if (!inSlice(cx, cy)) continue;
-        const kind = order[n % order.length], off = hw + (kind === 'cone' ? 0.55 : 1.15 + rng() * 0.5), px = cx - uy * off * side, py = cy + ux * off * side;
-        if (hitsBuilding(px, py) || roadDist(px, py) > 2.6 || near(px, py, 1.6)) continue;
-        if (kind === 'cone') { for (let k = 0; k < 3; k++) { const qx = px + ux * k * 1.8, qy = py + uy * k * 1.8; if (!hitsBuilding(qx, qy) && roadDist(qx, qy) < 2.6) spots.cone.push({ x: qx, y: qy, rot: rng() * 6 }); } }
+        const kind = order[n % order.length], off = hw + (kind === 'cone' ? 1.05 : 1.25 + rng() * 0.5), px = cx - uy * off * side, py = cy + ux * off * side;
+        if (hitsBuilding(px, py) || roadDist(px, py) > 2.6 || roadDist(px, py) < 0.8 || near(px, py, 1.6)) continue;
+        if (kind === 'cone') { for (let k = 0; k < 3; k++) { const qx = px + ux * k * 1.8, qy = py + uy * k * 1.8; if (!hitsBuilding(qx, qy) && roadDist(qx, qy) < 2.6 && roadDist(qx, qy) > 0.6) spots.cone.push({ x: qx, y: qy, rot: rng() * 6 }); } }
         else spots[kind].push({ x: px, y: py, rot: Math.atan2(uy, ux) + (kind === 'sign' ? Math.PI / 2 : rng() * 6) });
       }
     }

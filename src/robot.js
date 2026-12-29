@@ -56,7 +56,7 @@ export function initRobot(graph) {
 
   let opts = {}; let path = null, vlim = [], idx = 0, acc = 0, rec = null, stuckHere = [];
   const api = {
-    graph: () => ({ nodes: graph.nodes.map(n => [+n.x.toFixed(1), +n.y.toFixed(1)]), edges: graph.edges.map(e => [e.a, e.b, +e.w.toFixed(1), +e.off.toFixed(1)]) }),
+    graph: () => ({ nodes: graph.nodes.map(n => [+n.x.toFixed(1), +n.y.toFixed(1)]), edges: graph.edges.map(e => [e.a, e.b, +e.w.toFixed(1), +e.off.toFixed(1), e.n || '']) }),
     hard: () => HARD.list.map(h => [+h.x.toFixed(1), +h.y.toFixed(1), h.r, h.kind]),
     hardSolid: v => { HARD.solid = !!v; return HARD.solid; },
     buildings: () => D.B.map(b => b.p.map(q => [+q[0].toFixed(1), +q[1].toFixed(1)])),

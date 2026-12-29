@@ -1,6 +1,6 @@
 // Entry point: renderer, scene, lights, then builds the world and runs the loop.
 import * as T from '../vendor/three.module.min.js';
-import { buildWorld, findSpawn, ground } from './world.js';
+import { buildWorld, findSpawn, ground, D as CITY, roadWidth, hitsBuilding, solids, HARD } from './world.js';
 import { st, createCar, step } from './car.js';
 import { createTraffic, updateTraffic, trafficDbg, graphNow } from './traffic.js';
 import { initRobot, robotMode } from './robot.js';
@@ -54,9 +54,10 @@ await preloadKit(); // Blender street-kit pieces (shop fronts, balconies, roofs)
 await preloadPeople(); // 8 MPFB pedestrians (people.js)
 await preloadVehicles(); // the Blender models are loaded once, before anything is built
 initVehicleLook(renderer); scene.environment = ENV.tex; // chrome environment + lamp/board day cycle for every vehicle
+const worldFrom = scene.children.length;   // road_clear.py: scene children from here to worldTo are the static world (no vehicles, people, effects)
 buildWorld(scene);
 const spawn = findSpawn();
-initGarages(scene, spawn); initFares(scene); // two open workshop fronts + marked passenger stops (after the street props, before the wet-road streaks)
+initGarages(scene, spawn); initFares(scene); const worldTo = scene.children.length; // two open workshop fronts + marked passenger stops (after the street props, before the wet-road streaks)
 createCar(scene, spawn); buildWalker(scene); initEconomyUi(); initGoal(); initWorkshop(); initDamage(scene);
 createTraffic(scene, spawn); initPeople(scene); initRides(scene);
 buildStreaks(scene); // fake wet-road light streaks (medium/low), after every light source is registered
@@ -70,7 +71,7 @@ addEventListener('resize', fit); addEventListener('orientationchange', () => { s
 
 const build = document.querySelector('meta[name=build]')?.content || 'dev';
 const signCam = window.__signCam || window.__streetCam || null;
-window.__game = { ground, st, keys, renderer, scene, camera, build, setHour, lightsOn, dayState: time, signShot: !!signCam, ROAD };
+window.__game = { world: { from: worldFrom, to: worldTo,  D: CITY, roadWidth, hitsBuilding, solids, HARD }, ground, st, keys, renderer, scene, camera, build, setHour, lightsOn, dayState: time, signShot: !!signCam, ROAD };
 if (signCam) { window.__game.signPos = signCam.pos; window.__game.signTarget = signCam.target; }
 Object.defineProperty(window.__game, 'wet', { get: () => weather.wet, set: v => { weather.wet = Math.max(0, Math.min(1, +v || 0)); weather.pinned = true; }, enumerable: true });
 Object.defineProperty(window.__game, 'quality', { get: () => Q.level, set: v => { Q.pinned = true; setQuality(v); }, enumerable: true });

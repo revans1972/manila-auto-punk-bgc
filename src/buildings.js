@@ -4,7 +4,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { ground, D } from './world.js';
 import { addFacade, facadeStats, facadeType, wallSites } from './facades.js';
-import { registerTiles, loadAround, initTileStreaming, tiles, loadedTileKeys, onTileChange, tileDebug } from './tiles.js';
+import { registerTiles, loadAround, initTileStreaming, tiles, loadedTileKeys, onTileChange, tileDebug, loadAllTiles, tileMeshes } from './tiles.js';
 import { registerLight, onTick } from './daycycle.js';
 import { Bucket, mergeGeometries, mulberry32 } from './geom.js';
 import { addSigns } from './signs.js';
@@ -85,7 +85,7 @@ export function addBuildings(scene, spawn) {
   loadAround(spawn.x, -spawn.y);   // everything near the spawn is there before the first frame; the rest streams in (tiles.js)
   flushRoofDetail(scene);
   initTileStreaming();
-  window.__tiles = tileDebug; window.__btypes = () => descs.map(d => ({ id: d.id, type: d.type, x: d.cx, y: d.cy, h: d.h, gy: d.gy, slice: d.slice }));   // check scripts
+  window.__loadAllTiles = loadAllTiles; window.__tileMeshes = tileMeshes; window.__tiles = tileDebug; window.__btypes = () => descs.map(d => ({ id: d.id, type: d.type, x: d.cx, y: d.cy, h: d.h, gy: d.gy, slice: d.slice }));   // check scripts
 
   buildKit(scene);
   for (const ss of signSites) ss.tile = ss.d.tile;

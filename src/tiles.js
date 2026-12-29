@@ -46,6 +46,11 @@ function buildNow(t) { const t0 = performance.now(); t.sink = newSink(); for (co
 /** Start-up: everything within loadR of (x, z) world metres is built before the first frame. */
 export function loadAround(x, z) { for (const t of tiles.values()) if (t.state === 'idle' && dist(t, x, z) < TS.loadR) buildNow(t); }
 
+/** check scripts only (road_clear.py): build every tile now, so the whole city is in the scene */
+export function loadAllTiles() { for (const t of tiles.values()) if (t.state === 'idle') buildNow(t); }
+
+export const tileMeshes = () => { const r = []; for (const t of tiles.values()) if (t.meshes) for (const k of ['far', 'near']) if (t.meshes[k]) r.push(t.meshes[k]); return r; };
+
 let cur = null;
 export function updateTiles(x, z) {
   // choose what to do: drop far tiles, queue near ones

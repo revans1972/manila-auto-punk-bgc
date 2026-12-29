@@ -127,6 +127,8 @@ export const SETTINGS = {
     // m22 surface life: broad tone drift, rubbered wheel-lane darkening, oil drips, patch contrast, sealed seams; pavement soot/damp streaks; kerb lip highlight; paint wear
     toneVar: 0.85, tyreDark: 0.75, oil: 1.0, patchGain: 2.1, seam: 0.0, asphLift: 2.4, pavGrime: 0.38, pavStain: 0.3, kerbFace: 0.72, kerbLip: 1.45,
     paintWear: 0.85, paintScuff: 0.6,
+    paintNight: 0.34,                                   // road1: night lift of the road paint, in the paint's own colour (white / yellow), under the bloom threshold
+    smearLo: 0.55, smearHi: 1.6, smearGain: 2.6,        // road1: wet-road mirror keeps only what is brighter than smearLo (lamps, lit windows, neon); full at smearHi; gain makes up for the cut
     pavementWetDark: 0.78, pavementWetRough: 0.5,
   },
   // ---- coloured light spill from neon / lamps onto the wet ground (m19) ----
@@ -327,7 +329,7 @@ export const SETTINGS = {
     loopWide: [[64.7,-534.9],[66.2,-533.2],[75.3,-505.6],[87.4,-468.9],[90.5,-459.5],[99.2,-462.3],[134.2,-473.5],[178.2,-487.7],[187.4,-490.6],[184.6,-499.3],[170.3,-544.1],[166.6,-555.6],[153.3,-599.3],[150.9,-605.8],[129.3,-596.1],[113.3,-586.9],[97.2,-576.7],[83.9,-566.5],[68.8,-553.7],[64.8,-549.7],[57.7,-542.6],[64.7,-534.9]],
     gateS: 30, gridBack: 14, lane: 2.0,        // gate this far along the loop from its start (m); grid slot this far before the gate; lane offset right of centre
     checkpoints: 6, junctionClear: 13, hitRadius: 7, gateRadius: 7,
-    gateHalf: 5.6, gateHeight: 6.0, ringRadius: 3.8, ringTube: 0.2,
+    gateHalf: 6.9, gateHeight: 6.0, ringRadius: 3.8, ringTube: 0.2,
     stripW: 7.6, stripD: 1.2,                     // chequered strip painted across the road: width, depth (m)
     lamp: { r: 0.55, gap: 1.6, off: [0.07, 0.01, 0.01], red: [5, 0.25, 0.2], green: [0.3, 4, 0.9] },   // start lights: dome radius, spacing (m); HDR colours so bloom picks them up
     countStep: 0.9,                              // seconds per 3-2-1

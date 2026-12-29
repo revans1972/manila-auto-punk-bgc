@@ -697,6 +697,8 @@ function nearDetail(NB, poly, gy, pod, yTop, S, type, kit, rng, wallC, awnC, gTi
     const ux = dx / L, uz = -dy / L, nx = dy / L, nz = dx / L, at = t => [A[0] + dx * t / L, -(A[1] + dy * t / L)];   // point at t metres along the edge (world x, z)
     const y0 = kitEdge ? kit.kitTop : pod, floors = Math.max(0, Math.round((yTop - y0) / S.floorH)), fh = floors ? (yTop - y0 - (S.parapet || 0)) / Math.max(1, floors - (S.parapet ? 0 : 0)) : S.floorH;
     const mid = at(L / 2);
+    // road1: a canopy that would reach within 0.6 m of any carriageway is left off (road_clear.py: nothing of a building may stand in the road + 0.5 m)
+    const roomFor = (t, w, d) => { for (const k of [-1, 0, 1]) { const q = at(Math.max(0, Math.min(L, t + k * w / 2))); if (roadDist(q[0] + nx * d, -(q[1] + nz * d)) < 0.6) return false; } return true; };
     const slab = (y, d, th, tile, c) => obox(NB, mid[0], gy + y, mid[1], ux, uz, nx, nz, L, th, d, tile, c);
     const ac = (t, y) => { const p = at(t); obox(NB, p[0], gy + y, p[1], ux, uz, nx, nz, 0.78, 0.52, 0.4, 'ac', WHITE); };
     if (type === 'shop') {
@@ -721,7 +723,7 @@ function nearDetail(NB, poly, gy, pod, yTop, S, type, kit, rng, wallC, awnC, gTi
         }
       }
     } else if (type === 'mall') {
-      if (!kitEdge && e === front) {   // entrance canopy: aluminium slab on two slim columns, over the middle of the glazed front; a ledge under the sign band
+      if (!kitEdge && e === front && roomFor(L / 2, Math.min(L - 2, 11), 4.2)) {   // entrance canopy: aluminium slab on two slim columns, over the middle of the glazed front; a ledge under the sign band
         const w = Math.min(L - 2, 11), p = at(L / 2), cy0 = 4.7;
         obox(NB, p[0], gy + cy0, p[1], ux, uz, nx, nz, w, 0.34, 4.2, 'alu', ALU);
         for (const sg of [-1, 1]) { const q = at(L / 2 + sg * (w / 2 - 0.5)); obox(NB, q[0] + nx * 3.7, gy + 0, q[1] + nz * 3.7, ux, uz, nx, nz, 0.3, cy0, 0.3, 'alu', ALU); }
@@ -731,7 +733,7 @@ function nearDetail(NB, poly, gy, pod, yTop, S, type, kit, rng, wallC, awnC, gTi
       for (let f = 1; f < floors; f++) slab(y0 + f * fh - 0.1, 0.2, 0.22, 'paint', wallC);
     } else if (type === 'hotel') {
       for (let f = 0; f <= floors; f++) slab(y0 + f * fh - 0.08, 0.14, 0.14, 'paint', wallC);   // floor ledges on the regular grid
-      if (!kitEdge && e === front) {   // porte-cochere: deep canopy on four slim columns, lit underside
+      if (!kitEdge && e === front && roomFor(L / 2, Math.min(L - 1.5, 9), 6.5)) {   // porte-cochere: deep canopy on four slim columns, lit underside
         const w = Math.min(L - 1.5, 9), p = at(L / 2), cy0 = 4.4, d = 6.5;
         obox(NB, p[0], gy + cy0, p[1], ux, uz, nx, nz, w, 0.45, d, 'alu', [0.7, 0.66, 0.58]);
         for (const sg of [-1, 1]) for (const dd of [d - 0.4, 2.4]) { const q = at(L / 2 + sg * (w / 2 - 0.35)); obox(NB, q[0] + nx * dd, gy, q[1] + nz * dd, ux, uz, nx, nz, 0.32, cy0, 0.32, 'alu', [0.8, 0.76, 0.66]); }
@@ -748,7 +750,7 @@ function nearDetail(NB, poly, gy, pod, yTop, S, type, kit, rng, wallC, awnC, gTi
       const up = Math.min(yTop, 60);
       for (let t = 0.5; t < L - 0.3; t += S.bay * S.tileBays / 2) { const p = at(t); obox(NB, p[0], gy + y0, p[1], ux, uz, nx, nz, 0.2, up - y0, 0.22, 'alu', ALU); }   // mullion fins, full height
       for (let f = 0; f < floors && y0 + f * fh < 36; f++) slab(y0 + f * fh + fh * 0.7, 0.1, 0.4, 'alu', ALU);   // spandrel bands
-      if (!kitEdge && e % 2 === 0) { const p = at(L / 2); obox(NB, p[0], gy + 4.6, p[1], ux, uz, nx, nz, Math.min(L - 1, 9), 0.28, 3.0, 'paint', [0.75, 0.75, 0.78]); }   // lobby canopy
+      if (!kitEdge && e % 2 === 0 && roomFor(L / 2, Math.min(L - 1, 9), 3.0)) { const p = at(L / 2); obox(NB, p[0], gy + 4.6, p[1], ux, uz, nx, nz, Math.min(L - 1, 9), 0.28, 3.0, 'paint', [0.75, 0.75, 0.78]); }   // lobby canopy
     } else {   // condo: balcony bays, fins, AC ledges
       const bw = S.bay * 1.5, nb = Math.max(1, Math.floor(L / bw));
       for (let t = 0; t <= nb; t++) { const p = at(Math.min(L - 0.1, 0.1 + t * L / nb)); obox(NB, p[0], gy + y0, p[1], ux, uz, nx, nz, 0.28, Math.min(yTop - y0, 70), 0.4, 'paint', wallC); }   // vertical fins

@@ -251,6 +251,7 @@ function groundMaterial(tex) {
       uRoad: { value: new T.Vector4(R.dryRough, R.trackRough, R.wetRough, R.puddleRough) },
       uDark: { value: new T.Vector4(R.wetDark, R.puddleDark, R.puddleThresholdDry, R.puddleThresholdWet) },
       uGlossK: { value: new T.Vector4(R.reflectGain, R.reflectFilm, R.grainSlope, R.pavementWetDark) },
+      uSmear: { value: new T.Vector3(R.smearLo, R.smearHi, R.smearGain) },
       uPave: { value: new T.Vector4(SETTINGS.props.pavement.tile, SETTINGS.props.pavement.joint, SETTINGS.props.pavement.jointDark, SETTINGS.props.pavement.tileVar) }, uPaveFade: { value: SETTINGS.props.pavement.fadeAt }, uPaveNight: PAVE_NIGHT,
       uSurf: { value: new T.Vector4(SETTINGS.road.toneVar, SETTINGS.road.tyreDark, SETTINGS.road.oil, SETTINGS.road.patchGain) }, uSurf2: { value: new T.Vector4(SETTINGS.road.pavGrime, SETTINGS.road.pavStain, SETTINGS.road.seam, SETTINGS.road.asphLift) } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec2 vWP;')
@@ -258,7 +259,7 @@ function groundMaterial(tex) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vW; varying vec2 vWP;
       uniform sampler2D tDetail, tPatch, tNorm, tReflect;
-      uniform float uWet, uTime, uPlaneY, uRefl, uSpillK; uniform vec4 uSpillP[8]; uniform vec3 uSpillC[8]; uniform mat4 uReflMat; uniform vec3 uSky; uniform vec4 uRoad, uDark, uGlossK, uPave; uniform float uPaveFade, uPaveNight; uniform vec4 uSurf, uSurf2;
+      uniform vec3 uSmear; uniform float uWet, uTime, uPlaneY, uRefl, uSpillK; uniform vec4 uSpillP[8]; uniform vec3 uSpillC[8]; uniform mat4 uReflMat; uniform vec3 uSky; uniform vec4 uRoad, uDark, uGlossK, uPave; uniform float uPaveFade, uPaveNight; uniform vec4 uSurf, uSurf2;
       float hash21( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
       float vn( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( hash21( i ), hash21( i + vec2( 1.0, 0.0 ) ), f.x ), mix( hash21( i + vec2( 0.0, 1.0 ) ), hash21( i + vec2( 1.0 ) ), f.x ), f.y ); }
       float wA, wV, wG, track, puddle, oilG;`)
@@ -347,10 +348,19 @@ function groundMaterial(tex) {
             vec2 ruv = rp.xy / rp.w;
             vec2 wob = texture2D( tNorm, vWP / 3.0 ).xy * 2.0 - 1.0;
             ruv += wob * 0.006 * ( 1.0 - pm ) * wA;
-            float blur = mix( 0.022, 0.0015, pm );
-            vec3 rc3 = vec3( 0.0 );
-            for ( int i = -3; i <= 3; i++ ) { float f = float( i ); rc3 += texture2D( tReflect, ruv + vec2( f * f * sign( f ) * 0.0, f * blur ) ).rgb * ( 1.0 - abs( f ) * 0.17 ); }
-            rc3 /= 4.3;
+            // road1: the mirror image is read as LIGHTS ONLY. Walls and sky (dim, flat) are cut away by a luminance threshold, so only lamps, lit windows, neon and tail lights are left;
+            // each is then pulled into a long soft vertical smear (9 taps, bell weights) with a little sideways softening. No hard-edged block of facade reaches the road.
+            float blur = mix( 0.030, 0.0030, pm );
+            vec3 rc3 = vec3( 0.0 ); float wsum = 0.0;
+            for ( int i = -4; i <= 4; i++ ) {
+              float f = float( i ), wt = exp( - f * f * 0.12 );
+              for ( int j = -1; j <= 1; j++ ) {
+                vec3 c = texture2D( tReflect, ruv + vec2( float( j ) * 0.004 * ( 0.3 + 4.0 * ( 1.0 - pm ) ), f * blur ) ).rgb;
+                float lum = dot( c, vec3( 0.299, 0.587, 0.114 ) );
+                rc3 += c * smoothstep( uSmear.x, uSmear.y, lum ) * wt * ( j == 0 ? 0.5 : 0.25 ); wsum += wt;
+              }
+            }
+            rc3 = rc3 / wsum * uSmear.z;
             totalEmissiveRadiance += rc3 * amt * fres * uGlossK.x;
           } else {
             float graze = pow( 1.0 - ndv, 2.2 );
@@ -584,7 +594,7 @@ function addPaint(scene) {
   const mat = new T.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.45, metalness: 0, side: T.DoubleSide });
   // m44: MATERIAL thermoplastic road paint (matt, worn). It is NOT a light: it only returns lamp light. At night it gets a faint sodium-warm (~2200 K) lift so stripes read
   // under the lamps, kept far under the bloom threshold (1.3) - the old white 0.60 emissive plus lamp pools blew the zebra into a white-green bloom patch.
-  mat.emissive.set(0xffa660); registerLight(mat, 0.16);
+  mat.emissive.set(0xffffff); registerLight(mat, SETTINGS.road.paintNight);   // road1: the night lift is the PAINT'S OWN colour (white stays white, yellow stays yellow); the old fixed sodium-orange emissive turned worn dashes brown
   mat.onBeforeCompile = (sh) => {   // worn paint: chipped, scuffed and dirty, by world position (paint quads are already in world space)
     sh.uniforms.uWear = { value: new T.Vector2(SETTINGS.road.paintWear, SETTINGS.road.paintScuff) };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPW = ( modelMatrix * vec4( position, 1.0 ) ).xz;');
@@ -597,10 +607,10 @@ function addPaint(scene) {
           float w = pn( vPW * 1.3 ) * 0.45 + pn( vPW * 5.0 ) * 0.3 + pn( vPW * 19.0 ) * 0.25;
           float chip = smoothstep( 0.42, 0.56, w ) * 0.8 + 0.2 * step( 0.86, pn( vPW * 41.0 ) );
           float scuff = pn( vPW * vec2( 2.0, 9.0 ) );
-          wearK = clamp( 1.0 - uWear.x * chip - uWear.y * ( 1.0 - scuff ) * 0.6, 0.18, 1.0 );
+          wearK = clamp( 1.0 - uWear.x * chip - uWear.y * ( 1.0 - scuff ) * 0.6, 0.38, 1.0 );   // road1: worn paint stays pale (was 0.18: dark chips read as brown)
           diffuseColor.rgb *= wearK;
         }`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n        totalEmissiveRadiance *= wearK;');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n        totalEmissiveRadiance = totalEmissiveRadiance * diffuseColor.rgb;');
   };
   const paint = new T.Mesh(g, mat); paint.userData.noReflect = true; tileCull(paint, 30); ROAD.meshes.push(paint); scene.add(paint);
   console.log(`[ground] paint: ${J.length} junctions, ${pos.length / 9} tris, ${Math.round(performance.now() - t0)} ms`);
@@ -609,7 +619,7 @@ function addPaint(scene) {
 export function buildGround(scene) {
   const { tex, field } = buildRaster();
   const mat = groundMaterial(tex);
-  for (const [m, ts] of [[gridMesh(X0, X1, Y0, Y1, 10, mat, 0), 60], [gridMesh(-1200, 1200, -1200, 1200, 30, mat, 0.5), 200]]) { m.userData.noReflect = true; tileCull(m, ts); scene.add(m); } // terrain + far ground (tucked under)
+  for (const [m, ts] of [[gridMesh(X0, X1, Y0, Y1, 10, mat, 0), 60], [gridMesh(-1200, 1200, -1200, 1200, 30, mat, 0.5), 200]]) { m.userData.noReflect = true; m.userData.noRoadClear = true; tileCull(m, ts); scene.add(m); } // terrain + far ground (tucked under)
   addKerbs(scene, field);
   addPaint(scene);
 }

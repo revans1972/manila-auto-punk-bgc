@@ -47,8 +47,8 @@ function findSites(spawn) {
             const px = Fx + lx * xx + vx * zz, py = Fy + ly * xx + vy * zz;
             if (zz < -A) { if (roadDist(px, py) > 0.2 && Math.abs(xx) < W / 2) ok = false; continue; }   // the street must be right in front of the apron
             if (hitsBuilding(px, py)) ok = false;
-            else if (zz >= 0 && (roadDist(px, py) < 0.7 || inPark(px, py) || near(px, py, 1.7))) ok = false;
-            else if (zz < 0 && roadDist(px, py) < -0.6) ok = false;
+            else if (zz >= 0 && (roadDist(px, py) < 1.4 || inPark(px, py) || near(px, py, 1.7))) ok = false;
+            else if (zz < 0 && roadDist(px, py) < 0.05) ok = false;   // road1: the apron stops at the kerb, it never reaches into the carriageway
           }
           if (ok) out.push({ Fx, Fy, vx, vy, dsp, road: r.n || '' });
         }

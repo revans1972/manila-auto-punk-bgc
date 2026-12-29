@@ -9,7 +9,7 @@ import * as T from '../vendor/three.module.min.js';
 import { SETTINGS } from './settings.js';
 import { mulberry32 } from './geom.js';
 import { onTick, registerLight } from './daycycle.js';
-import { ground } from './world.js';
+import { ground, footprintClearance } from './world.js';
 import { planShape } from './facades.js';
 
 const SK = SETTINGS.farSkyline, DS = SETTINGS.detail.skyline;
@@ -91,7 +91,8 @@ export function addFarSkyline(scene, descs, spawn, typeOf) {
   for (const d of descs) {
     if (d.h >= SK.minH || d.slice || d.kit || d.h < 4) continue;
     const rng = mulberry32(Math.imul(d.id | 0 || 7, 2654435761) ^ 0x77), tint = lin(SK.lowTints[Math.floor(rng() * SK.lowTints.length)]), roof = lin(SK.roofs[Math.floor(rng() * SK.roofs.length)]);
-    let poly = d.poly.length > 6 ? bbox(d.poly) : d.poly, r = 0; for (const q of poly) r += Math.hypot(q[0] - d.cx, q[1] - d.cy); r /= poly.length;
+    let poly = d.poly, r = 0;
+    if (poly.length > 6) { const bb = bbox(poly); if (footprintClearance(bb) >= 0) poly = bb; }   // road1: the cheap bounding box only where it stays clear of every road (an L-shaped footprint's box used to stand across the street: Rod's wall on McKinley Parkway) for (const q of poly) r += Math.hypot(q[0] - d.cx, q[1] - d.cy); r /= poly.length;
     const k = Math.max(0.5, 1 - SK.inset / Math.max(r, 2)), P = shrink(poly, d.cx, d.cy, k);
     prism(P, d.gy - 1, d.gy + d.h - 0.5, tint, rng(), true, 0, roof); low++;
   }

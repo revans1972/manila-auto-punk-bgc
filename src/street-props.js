@@ -265,10 +265,10 @@ export function addStreetProps(scene) {
     const a = wide[Math.floor(rng() * wide.length)];
     const cx = a.x + a.dx * S.street.stopDistance, cy = a.y + a.dy * S.street.stopDistance;
     if (usedJunction.has(jkey(cx, cy))) continue;
-    const off = a.w / 2 + 1.1;
+    const off = a.w / 2 + 2.3;   // road1: a shelter is ~1.6 m deep and turned any way, so its centre stands 2.3 m off the kerb line: no corner reaches the carriageway
     const side = rng() < 0.5 ? 1 : -1;
     const px = cx - a.dy * off * side, py = cy + a.dx * off * side;
-    if (roadDist(px, py) < 0.2 || roadDist(px, py) > 4) continue;
+    if (roadDist(px, py) < 1.8 || roadDist(px, py) > 4) continue;   // road1: nothing of the shelter may reach the carriageway of ANY road (a dual carriageway's other half too)
     if (hitsBuilding(px, py)) continue;
     usedJunction.add(jkey(cx, cy));
     dummy.position.set(px, ground(px, py), -py);
@@ -286,7 +286,7 @@ export function addStreetProps(scene) {
     for (let j = -1; j <= 2; j++) {
       const bx = cx - a.dy * (off + 0.5) + a.dx * j * S.street.bollardSpacing;
       const by = cy + a.dx * (off + 0.5) + a.dy * j * S.street.bollardSpacing;
-      if (rng() < 0.6 && roadDist(bx, by) > 0.2 && roadDist(bx, by) < 4 && !hitsBuilding(bx, by)) {
+      if (rng() < 0.6 && roadDist(bx, by) > 0.9 && roadDist(bx, by) < 4 && !hitsBuilding(bx, by)) {
         dummy.position.set(bx, ground(bx, by), -by); dummy.rotation.set(0, rng() * 6.28, 0); dummy.updateMatrix();
         bollards.push(dummy.matrix.clone());
       }
@@ -302,10 +302,10 @@ export function addStreetProps(scene) {
       if (i === 0 || i === r.p.length - 2) {
         const t = i === 0 ? 0.15 : 0.85;
         const cx = a[0] + seg.dx * t * seg.L, cy = a[1] + seg.dy * t * seg.L;
-        const off = w / 2 + 0.5;
+        const off = w / 2 + 1.05;   // road1: a bollard stands a full 0.5 m clear of the carriageway edge (road_clear.py)
         for (const side of [-1, 1]) {
           const px = cx - seg.uy * off * side, py = cy + seg.ux * off * side;
-          if (roadDist(px, py) < 0.2 || roadDist(px, py) > 3.5) continue;
+          if (roadDist(px, py) < 0.9 || roadDist(px, py) > 3.5) continue;
           if (hitsBuilding(px, py)) continue;
           dummy.position.set(px, ground(px, py), -py); dummy.rotation.set(0, rng() * 6.28, 0); dummy.updateMatrix();
           bollards.push(dummy.matrix.clone());

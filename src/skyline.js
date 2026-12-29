@@ -10,6 +10,7 @@ import { SETTINGS } from './settings.js';
 import { mulberry32 } from './geom.js';
 import { onTick, registerLight } from './daycycle.js';
 import { ground } from './world.js';
+import { planShape } from './facades.js';
 
 const SK = SETTINGS.farSkyline, DS = SETTINGS.detail.skyline;
 
@@ -58,8 +59,11 @@ export function addFarSkyline(scene, descs, spawn, typeOf) {
     const poly = d.poly, rng = mulberry32(Math.imul(d.id | 0 || 1, 2246822519) ^ 0x51), tint = lin(SK.tints[Math.floor(rng() * SK.tints.length)]), uo = rng();
     let r = 0; for (const q of poly) r += Math.hypot(q[0] - d.cx, q[1] - d.cy); r /= poly.length;
     const k = Math.max(0.5, 1 - SK.inset / Math.max(r, 2)), P = shrink(poly, d.cx, d.cy, k), y0 = d.gy - 2, top = d.gy + d.h - 0.8, tower = typeOf(d) === 'tower' && d.h >= 60;
-    if (tower) { const y1 = d.gy + d.h * 0.75 - 0.3; prism(P, y0, y1, tint, uo, true, 0); prism(shrink(P, d.cx, d.cy, 0.7), y1 - 0.3, top, tint, uo + 0.4, true, 3.2); }
+    const sh = planShape({ id: d.id, poly, h: d.h, kit: d.kit, type: typeOf(d), slice: d.slice });   // m31: same silhouette as the real building (set-back, crown tier)
+    let up = P, topY = top;
+    if (sh.setback) { const y1 = d.gy + sh.setback.y1 - 0.3; prism(P, y0, y1, tint, uo, true, 0); up = shrink(P, d.cx, d.cy, sh.setback.k); prism(up, y1 - 0.3, top, tint, uo + 0.4, true, tower ? 3.2 : d.h > 70 ? 2.6 : 0); }
     else prism(P, y0, top, tint, uo, true, d.h > 70 ? 2.6 : 0);
+    if (sh.tier) prism(shrink(up, d.cx, d.cy, sh.tier.k), topY - 0.3, topY + sh.tier.hh, tint, uo + 0.7, true, 0);
     count++;
   }
   // backdrop towers (beyond the map edge, ahead of the spawn): same mesh, same texture

@@ -27,7 +27,7 @@ const CHUNK = 128, NEAR_R = 110, NEAR_TRIS = 9000;   // map chunk (m), near-deta
 const TILES = ['plain', 'paint', 'ac', 'tin', 'awning', 'glassRail', 'tank', 'shopShutter', 'shopGlass', 'shopTin', 'shopUpA', 'shopUpB',
   'walkGroundA', 'walkGroundB', 'walkUpA', 'walkUpB', 'walkUpC', 'towerLobbyA', 'towerLobbyB', 'towerPod', 'towerCurtainA', 'towerCurtainB',
   'towerCurtainC', 'towerCrown', 'condoGround', 'condoUpA', 'condoUpB', 'condoUpC', 'parapet', 'alu',
-  'mallFront', 'mallUp', 'hotelGround', 'hotelUp', 'hotelCrown', 'carDeck', 'carLouvre', 'houseWall', 'roofTar', 'roofTin', 'roofTile', 'leaf', 'bark', 'billboard', 'gate'];   // bs2: mall, hotel, car park, house + roofs + yard
+  'mallFront', 'mallUp', 'hotelGround', 'hotelUp', 'hotelCrown', 'carDeck', 'carLouvre', 'houseWall', 'roofTar', 'roofTin', 'roofTile', 'leaf', 'bark', 'billboard', 'gate', 'condoUpD', 'walkUpD', 'towerCurtainD'];   // bs2: mall, hotel, car park, house + roofs + yard
 const TI = {}; TILES.forEach((n, i) => TI[n] = i);
 
 // mask colours: R = paint that takes the building colour, G = gloss (1 glass, 0.5 metal), B = window pane that can light up
@@ -178,6 +178,12 @@ const DRAW = {
     P.R(wx, wy - 12, ww, 8, '#bdb9ac', WALL); P.S(wx, wy - 4, ww, 10, '#000', 0.3); P.R(wx, wy, ww, wh, '#8d9ba2', METAL); P.R(wx + 4, wy + 4, ww / 2 - 6, wh - 8, '#6f8f9e', PANE); P.R(wx + ww / 2 + 2, wy + 4, ww / 2 - 6, wh - 8, '#6f8f9e', PANE);
     P.R(wx - 4, wy + wh, ww + 8, 6, '#e4e0d6', WALL); P.streak(wx, wy + wh + 6, 8, 40, 0.1);
   }),
+  walkUpD: P => cells(P, (x, y, k, i) => {   // m31: shuttered bay: two wooden / louvre shutters, one half open, deep reveal, a split-AC box under the sill
+    wall(P, x, y, 128, 128, '#d6d1c4'); const wx = x + 18, wy = y + 16, ww = 92, wh = 78;
+    P.R(wx - 6, wy - 6, ww + 12, wh + 12, '#c7c2b4', WALL); P.R(wx, wy, ww, wh, '#14171a', NONE); P.R(wx + 4, wy + 4, ww / 2 - 4, wh - 8, '#6f8f9e', PANE);
+    const sc = ['#4f7a5a', '#8a5a3a', '#3f6f9a', '#a8a090'][(i + (k * 4 | 0)) % 4]; for (let yy = wy + 4; yy < wy + wh - 6; yy += 6) P.R(wx + ww / 2 + 2, yy, ww / 2 - 6, 3.4, sc, PAINTMETAL);
+    P.S(wx, wy, ww, 9, '#000', 0.5); P.R(wx - 10, wy + wh + 4, ww + 20, 6, '#ece8dc', WALL); if (i % 2 === 0) { P.R(wx + 56, wy + wh + 14, 36, 16, '#d6d9d7', NONE); P.R(wx + 60, wy + wh + 18, 28, 5, '#8a8e90'); } P.streak(wx + 6, wy + wh + 10, 6, 36, 0.13);
+  }),
   // ---- c. glass tower ----
   towerLobbyA: P => {   // double-height glazed lobby: 4 bays, transom, stone plinth
     P.V(0, 0, 256, 256, '#8fb0c4', '#4a6a80', PANE); for (let i = 0; i <= 4; i++) P.R(i * 64 - 3, 0, 6, 256, '#aeb7bc', METAL);
@@ -193,6 +199,10 @@ const DRAW = {
   towerCurtainA: P => curtain(P, '#7fb0cf', '#2f5a7a', '#25384a'),
   towerCurtainB: P => curtain(P, '#8cc2b4', '#2f6a5a', '#223f3a'),
   towerCurtainC: P => curtain(P, '#c8b49a', '#6f5a48', '#3a3028'),
+  towerCurtainD: P => cells(P, (x, y, k, i) => {   // m31: vertical-strip glazing: narrow glass strips between dark fins, one spandrel band
+    P.V(x, y, 128, 128, '#86b4c8', '#35566c', PANE); for (let c = 0; c < 4; c++) { P.R(x + c * 32, y, 9 + (i % 2) * 3, 128, '#26323c', GLASS); P.R(x + c * 32 + 9, y, 2, 128, '#b4bcc0', METAL); }
+    P.R(x, y + 104, 128, 24, '#28323a', GLASS); P.R(x, y + 102, 128, 3, '#b4bcc0', METAL); P.S(x, y + 10 + (i * 17) % 40, 128, 14, '#fff', 0.2);
+  }),
   towerCrown: P => {   // plant-room louvre screen
     P.R(0, 0, 256, 256, '#cfd3d4', METAL); for (let x = 6; x < 256; x += 14) { P.R(x, 14, 8, 228, '#6c747a', METAL); P.S(x + 8, 14, 3, 228, '#000', 0.4); } P.R(0, 0, 256, 14, '#e8e8e4', WALL); P.R(0, 242, 256, 14, '#e8e8e4', WALL);
   },
@@ -216,6 +226,10 @@ const DRAW = {
     wall(P, x, y, 128, 128, '#ebe6d9'); P.R(x + 24, y + 12, 80, 86, '#1c2328', PANE); P.V(x + 27, y + 15, 74, 80, '#88aec0', '#3f6176', PANE); P.R(x + 62, y + 15, 4, 80, '#aeb7bc', METAL);
     P.R(x, y, 18, 128, '#f4f1e8', WALL); P.S(x + 18, y, 8, 128, '#000', 0.3); P.R(x + 110, y, 18, 128, '#f4f1e8', WALL); P.S(x + 104, y, 6, 128, '#000', 0.2);
     P.R(x + 14, y + 100, 100, 7, '#d7d3c8', WALL); P.S(x + 14, y + 107, 100, 10, '#000', 0.22); P.streak(x + 30, y + 110, 6, 16, 0.06);
+  }),
+  condoUpD: P => cells(P, (x, y, k, i) => {   // m31: ribbon windows: one long horizontal glazed strip per floor over a solid spandrel, deep slab edge
+    wall(P, x, y, 128, 128, '#efe9dc'); P.R(x, y + 14, 128, 62, '#1c2328', PANE); P.V(x + 3, y + 17, 122, 56, '#86aabd', '#3a5c72', PANE); P.R(x + 62, y + 17, 4, 56, '#aeb7bc', METAL); if (i % 2) P.R(x + 20, y + 17, 3, 56, '#aeb7bc', METAL);
+    P.S(x, y + 14, 128, 8, '#000', 0.4); P.R(x, y + 76, 128, 14, '#dcd7cb', WALL); P.S(x, y + 90, 128, 12, '#000', 0.28); P.R(x, y + 112, 128, 16, '#e0dbcf', WALL); P.streak(x + 24 + i * 20, y + 90, 6, 30, 0.08);
   }),
   // ---- e. mall / big retail front (14 m x 6.2 m, stretched onto the tile): deep sign band over a glazed front with a door in the middle ----
   mallFront: P => {
@@ -396,6 +410,20 @@ const cyl8 = (B, x, y, z, r, h, wc, tile = 'plain') => { const N = 8, p = i => [
 const eframe = (poly, e) => { const A = poly[e], B = poly[(e + 1) % poly.length], dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy) || 1; return { L, ux: dx / L, uz: -dy / L, nx: dy / L, nz: dx / L, mx: (A[0] + B[0]) / 2, mz: -(A[1] + B[1]) / 2 }; };
 const longestEdge = poly => { let be = 0, bl = 0; for (let e = 0; e < poly.length; e++) { const f = eframe(poly, e); if (f.L > bl) { bl = f.L; be = e; } } return be; };
 
+const isConvex = poly => { let sg = 0; const n = poly.length; for (let i = 0; i < n; i++) { const a = poly[i], b = poly[(i + 1) % n], c = poly[(i + 2) % n], z = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]); if (Math.abs(z) < 1e-6) continue; if (sg && (z > 0) !== (sg > 0)) return false; sg = z; } return n >= 3 && n <= 10; };
+const shrink = (poly, cx, cy, k) => poly.map(q => [cx + (q[0] - cx) * k, cy + (q[1] - cy) * k]);
+// m31: projecting cornice: top face, fascia and soffit, 6 triangles per edge (one far mesh, no extra draw call)
+function cornice(F, poly, y, wc, out = 0.32) {
+  const flat = [[0.5, 0.5], [0.5, 0.5], [0.5, 0.5], [0.5, 0.5]];
+  for (let e = 0; e < poly.length; e++) {
+    const A = poly[e], B = poly[(e + 1) % poly.length], f = eframe(poly, e); if (f.L < 1.2) continue;
+    const a2 = [A[0] + f.nx * out, -A[1] + f.nz * out], b2 = [B[0] + f.nx * out, -B[1] + f.nz * out];
+    F.quad([A[0], y, -A[1]], [B[0], y, -B[1]], [b2[0], y - 0.05, b2[1]], [a2[0], y - 0.05, a2[1]], flat, [0, 1, 0], 'paint', 0, 0, [1.04, 1.04, 1.04]);
+    F.quad([a2[0], y - 0.05, a2[1]], [b2[0], y - 0.05, b2[1]], [b2[0], y - 0.3, b2[1]], [a2[0], y - 0.3, a2[1]], flat, [f.nx, 0, f.nz], 'paint', 0, 0, wc);
+    F.quad([a2[0], y - 0.3, a2[1]], [b2[0], y - 0.3, b2[1]], [B[0], y - 0.3, -B[1]], [A[0], y - 0.3, -A[1]], flat, [0, -1, 0], 'plain', 0, 0, [0.5, 0.5, 0.5]);
+  }
+}
+
 // the roof surface: triangulated footprint at height y (world), uv in metres (one tile = 4 m)
 function roofSurface(F, poly, y, wc, tile) {
   const tri = T.ShapeUtils.triangulateShape(poly.map(q => new T.Vector2(q[0], q[1])), []), k = 0.25;
@@ -471,16 +499,18 @@ function yard(F, poly, cx, cy, gy, id, S, rr, wallC) {
   }
 }
 // rooftop clutter by type (far mesh): tanks, plant boxes, stair heads, dishes, parked cars, billboard frames. Heights/sizes are tidy: BGC roofs are kept clean.
-function roofClutter(F, type, S, poly, cx, cy, roofY, rr, wallC, h) {
-  const spot = (m = 1.9) => { for (let t = 0; t < 12; t++) { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const q of poly) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); } const x = x0 + rr() * (x1 - x0), y = y0 + rr() * (y1 - y0); if (inPoly(x, y, poly) && edgeDist(x, y, poly) > m) return [x, -y]; } return null; };
+function roofClutter(F, type, S, poly, cx, cy, roofY, rr, wallC, h, avoid) {
+  const spot = (m = 1.9) => { for (let t = 0; t < 12; t++) { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const q of poly) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); } const x = x0 + rr() * (x1 - x0), y = y0 + rr() * (y1 - y0); if (inPoly(x, y, poly) && edgeDist(x, y, poly) > m && !(avoid && inPoly(x, y, avoid))) return [x, -y]; } return null; };
   const tank_ = () => { const p = spot(2.2); if (p) tank(F, p[0], roofY + 0.6, p[1], 0.9 + rr() * 0.4, 1.7, WHITE); };
   const stair = () => { const p = spot(2.6); if (p) abox(F, p[0], roofY, p[1], 2.4, 2.5, 2.2, rr() * 3, wallC, 'parapet'); };
   const plant = (n, big) => { for (let i = 0; i < n; i++) { const p = spot(2.4); if (!p) continue; const w = (big ? 3.4 : 1.8) + rr() * 1.2, d = big ? 1.8 : 1.2, ry = rr() * 3.1; abox(F, p[0], roofY, p[1], w, 1.3 + rr() * 0.8, d, ry, GREY); abox(F, p[0], roofY + 1.5, p[1], w * 0.7, 0.12, d * 0.8, ry, DARKG); } };
   const dish = () => { const p = spot(2.0); if (p) { abox(F, p[0], roofY, p[1], 0.1, 0.9, 0.1, 0, GREY); cyl8(F, p[0], roofY + 0.9, p[1], 0.5 + rr() * 0.3, 0.12, [0.88, 0.9, 0.9]); } };
   const be = longestEdge(poly), fr = eframe(poly, be);
+  const legTank = () => { const p = spot(2.4); if (!p) return; const r = 0.9 + rr() * 0.35; for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) abox(F, p[0] + dx * r * 0.7, roofY, p[1] + dz * r * 0.7, 0.12, 1.2, 0.12, 0, DARKG); tank(F, p[0], roofY + 1.2, p[1], r, 1.5, WHITE); };   // m31: tank on a steel stand
+  const shed = () => { const p = spot(2.6); if (p) { const ry = rr() * 3.1; abox(F, p[0], roofY, p[1], 3.2 + rr() * 1.4, 2.3, 2.6, ry, wallC, 'parapet'); abox(F, p[0], roofY + 2.3, p[1], 3.9, 0.14, 3.3, ry, TINCOL[Math.floor(rr() * TINCOL.length)], 'roofTin'); } };   // stair head / laundry shed with a tin lid
   if (type === 'shop') { if (rr() < S.tank) tank_(); if (rr() < 0.5) stair(); }
-  else if (type === 'walkup') { if (rr() < S.tank) tank_(); if (rr() < 0.35) tank_(); if (rr() < 0.6) stair(); if (rr() < 0.4) dish(); }
-  else if (type === 'condo') { if (rr() < 0.6) tank_(); plant(1 + (rr() < 0.5 ? 1 : 0)); stair(); if (rr() < 0.4) dish(); }
+  else if (type === 'walkup') { if (rr() < S.tank) (rr() < 0.5 ? legTank : tank_)(); if (rr() < 0.35) tank_(); if (rr() < 0.6) (rr() < 0.5 ? shed : stair)(); if (rr() < 0.4) dish(); }
+  else if (type === 'condo') { if (rr() < 0.6) legTank(); plant(1 + (rr() < 0.5 ? 1 : 0)); stair(); if (rr() < 0.4) dish(); }
   else if (type === 'tower') { plant(2, true); stair(); if (rr() < 0.4) abox(F, cx, roofY, -cy, 0.3, 4 + rr() * 6, 0.3, 0, DARKG); }
   else if (type === 'mall') { plant(2 + Math.floor(rr() * 3), true); if (rr() < S.billboard && fr.L > 12) billboard(F, fr, roofY, Math.min(fr.L * 0.5, 12), 4.2, 2.2, 1.6); stair(); if (rr() < 0.5) dish(); }
   else if (type === 'hotel') { plant(2, false); stair(); if (rr() < S.sign && fr.L > 8) billboard(F, fr, roofY, Math.min(fr.L * 0.55, 11), 2.6, 0.9, 1.4); }
@@ -494,7 +524,24 @@ function roofClutter(F, type, S, poly, cx, cy, roofY, rr, wallC, h) {
 
 // ------------------------------------------------------------------ one building
 const hashI = (a, b) => { let h = Math.imul(a ^ 0x9E3779B9, 2654435761) ^ Math.imul(b + 0x7F4A7C15, 1597334677); h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
-export const facadeStats = { types: { shop: 0, walkup: 0, tower: 0, condo: 0, mall: 0, hotel: 0, carpark: 0, house: 0 } };
+export const facadeStats = { m31: { setback: 0, hip: 0, tier: 0, kit: 0, slice: 0, built: 0 }, types: { shop: 0, walkup: 0, tower: 0, condo: 0, mall: 0, hotel: 0, carpark: 0, house: 0 } };
+/** m31: seeded silhouette of a building: set-back (upper block steps in on a ledge) and a roof tier (crown / penthouse / shed). Same answer for the tile mesh and the far skyline. */
+export function planShape({ id, poly, h, kit, type, slice }) {
+  const R = mulberry32(Math.imul(id | 0 || 1, 0x27D4EB2F) ^ 0x5AE1), r = R(), r2 = R(), r3 = R(), q1 = R(), S = STYLES[type] || STYLES.shop, convex = isConvex(poly);
+  let setback = null, tier = null;
+  if (type === 'tower' && h >= 60) setback = { y1: h * 0.75, k: 0.7 };
+  else if (!kit && convex && type !== 'house') {
+    if (type === 'tower' && h >= 40 && r < 0.55) setback = { y1: h * 0.7, k: 0.78 };
+    else if (type === 'condo' && h >= 20 && r < 0.68) setback = { y1: h * (0.6 + r2 * 0.18), k: 0.72 + r2 * 0.14 };
+    else if (type === 'hotel' && h >= 20 && r < 0.7) setback = { y1: h * 0.7, k: 0.76 };
+    else if (type === 'walkup' && h >= 12 && r < 0.5) setback = { y1: h - S.floorH * (r2 < 0.4 ? 2 : 1), k: 0.7 + r2 * 0.14 };
+  }
+  if (!slice && !kit && convex) {
+    const kTop = setback ? setback.k : 1;
+    if (polyArea(poly) * kTop * kTop > 90) tier = type === 'tower' ? (r3 < 0.65 ? { k: 0.55, hh: 4 + q1 * 6, tile: S.crown, lit: 0 } : null) : type === 'condo' ? (r3 < 0.7 ? { k: 0.5 + q1 * 0.25, hh: 3 + q1 * 3, tile: 'parapet', lit: 0 } : null) : type === 'hotel' ? (r3 < 0.35 ? { k: 0.6, hh: 3.4, tile: S.crown, lit: 0.9 } : null) : type === 'walkup' ? (r3 < 0.45 ? { k: 0.6, hh: 2.6, tile: 'tin', lit: 0 } : null) : null;
+  }
+  return { setback, tier };
+}
 export function polyArea(poly) { let a = 0; for (let k = 0; k < poly.length; k++) { const p = poly[k], q = poly[(k + 1) % poly.length]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a) / 2; }
 const typeRng = id => mulberry32(Math.imul(id | 0 || 1, 2654435761) ^ 0xB5C1);
 /** Which of the eight types a building gets (same answer every time: seeded by its id). */
@@ -529,16 +576,20 @@ export function addFacade({ id, poly, gy, h, kit, tag, cx, cy, sink, slice }) {
   const gH = Math.min(S.groundH, h), pod = h >= gH + 2 ? gH : h;
   const kitTop = kit ? kit.kitTop : 0;
   const sites = [], litGround = S.litGround || 0.7, litUp = S.litUpper;
-  const setback = tower && h >= 60 ? { y1: h * 0.75 } : null;
-  const yWallTop = setback ? setback.y1 : h;
   const n = poly.length;
+  // m31: outside the slice every building gets seeded silhouette and variation (R2): set-backs, crown tiers, hip roofs, cornices, accent colours, bay width, window pattern per wall
+  const fancy = true, roofX = !slice, R2 = mulberry32(Math.imul(id | 0 || 1, 0x85EBCA6B) ^ 0x51F7), convex = fancy && isConvex(poly);
+  const jit = fancy ? 0.86 + R2() * 0.34 : 1, accC = lin(S.walls[Math.floor(R2() * S.walls.length)]), accMode = fancy && !tower && !carpark && !house && R2() < 0.5 ? (R2() < 0.55 ? 1 : 2) : 0;
+  const shape = planShape({ id, poly, h, kit, type, slice }), setback = shape.setback;   // m31: the same plan drives the far skyline proxy (skyline.js), so a tower does not change shape when its tile streams in
+  const yWallTop = setback ? setback.y1 : h;
+  { const M = facadeStats.m31; M.built++; if (setback) M.setback++; if (kit) M.kit++; if (slice) M.slice++; }
 
-  const edgeBand = (A, B, ya, yb, tile, bayW, tileBays, floorH, tileFloors, lit, e) => {
+  const edgeBand = (A, B, ya, yb, tile, bayW, tileBays, floorH, tileFloors, lit, e, wc = wallC) => {
     const L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < 0.2 || yb - ya < 0.1) return;
     const dx = B[0] - A[0], dy = B[1] - A[1], nx = dy / L, nz = dx / L, nb = Math.max(1, Math.round(L / bayW)), fl = floorH ? Math.max(1, Math.round((yb - ya) / floorH)) : 1;
     const u1 = nb / tileBays - 1e-4, v1 = floorH ? fl / tileFloors - 1e-4 : 0.9999;
     const t = L < 1.5 ? 'plain' : tile, uu = L < 1.5 ? [0.5, 0.5, 0.5, 0.5] : [0, u1, u1, 0], vv = L < 1.5 ? [0.5, 0.5, 0.5, 0.5] : [0, 0, v1, v1];
-    F.quad([A[0], gy + ya, -A[1]], [B[0], gy + ya, -B[1]], [B[0], gy + yb, -B[1]], [A[0], gy + yb, -A[1]], [[uu[0], vv[0]], [uu[1], vv[1]], [uu[2], vv[2]], [uu[3], vv[3]]], [nx, 0, nz], t, (seed + e * 0.137) % 1, lit, wallC);
+    F.quad([A[0], gy + ya, -A[1]], [B[0], gy + ya, -B[1]], [B[0], gy + yb, -B[1]], [A[0], gy + yb, -A[1]], [[uu[0], vv[0]], [uu[1], vv[1]], [uu[2], vv[2]], [uu[3], vv[3]]], [nx, 0, nz], t, (seed + e * 0.137) % 1, lit, wc);
   };
   // ---- the walls: ground band, (podium), upper floors, crown / parapet ----
   for (let e = 0; e < n; e++) {
@@ -556,17 +607,22 @@ export function addFacade({ id, poly, gy, h, kit, tag, cx, cy, sink, slice }) {
       if (type === 'condo' && !kitEdge && h > pod + S.podiumFloors * S.floorH + 8) { edgeBand(A, B, ya, ya + S.podiumFloors * S.floorH, S.podium, S.bay * S.tileBays, S.tileBays, S.floorH, 2, 0.15, e); ya += S.podiumFloors * S.floorH; }
       const topBand = crowned ? Math.min(S.crownH, (yWallTop - ya) * 0.5) : S.parapet;
       const yu = yWallTop - topBand;
-      const upTile = carpark && e % 2 === 0 ? S.louvre : uTile;   // car park: every other wall is a louvre screen
-      if (yu > ya + 0.5) edgeBand(A, B, ya, yu, upTile, S.bay * S.tileBays, S.tileBays, S.floorH, S.tileFloors, litUp, e);
+      const upTile = carpark && e % 2 === 0 ? S.louvre : (fancy && S.upper.length > 1 && hashI(id, e) < 0.3 ? S.upper[Math.floor(hashI(e, id) * S.upper.length)] : uTile);   // car park: every other wall is a louvre screen; elsewhere some walls use a second window pattern
+      const bw = S.bay * S.tileBays * jit;
+      if (yu > ya + 0.5) {
+        if (accMode === 1 && yu - ya > 3.2 * S.floorH) { const yc = yu - 2 * S.floorH; edgeBand(A, B, ya, yc, upTile, bw, S.tileBays, S.floorH, S.tileFloors, litUp, e); edgeBand(A, B, yc, yu, upTile, bw, S.tileBays, S.floorH, S.tileFloors, litUp, e, accC); }   // top two floors in a second paint colour
+        else edgeBand(A, B, ya, yu, upTile, bw, S.tileBays, S.floorH, S.tileFloors, litUp, e, accMode === 2 && e % 2 === 1 ? accC : wallC);   // two-tone: alternate walls in the second colour
+      }
       if (yWallTop > Math.max(ya, yu)) edgeBand(A, B, Math.max(ya, yu), yWallTop, crowned ? S.crown : 'parapet', S.bay * 4, 4, 0, 1, hotel ? S.litCrown : 0, e);
     }
   }
   let topPoly = poly, topY = h > pod ? yWallTop : pod;
   if (setback) {   // upper tower steps in: full curtain + crown on a smaller footprint
-    topPoly = poly.map(q => [cx + (q[0] - cx) * 0.7, cy + (q[1] - cy) * 0.7]); topY = h;
+    topPoly = shrink(poly, cx, cy, setback.k); topY = h;
+    const deckY = gy + setback.y1 - 0.5; roofSurface(F, poly, deckY, ROOFCOL[Math.floor(R2() * ROOFCOL.length)], 'roofTar'); parapetIn(F, poly, deckY, gy + setback.y1 - 0.02, wallC);   // m31: the ledge the upper block stands on (it was open)
     for (let e = 0; e < n; e++) {
-      const A = topPoly[e], B = topPoly[(e + 1) % n], yu = h - S.crownH;
-      edgeBand(A, B, setback.y1, yu, uTile, S.bay * S.tileBays, S.tileBays, S.floorH, S.tileFloors, litUp, e + 50); edgeBand(A, B, yu, h, S.crown, S.bay * 4, 4, 0, 1, 0, e + 50);
+      const A = topPoly[e], B = topPoly[(e + 1) % n], yu = h - (crowned ? S.crownH : S.parapet);
+      edgeBand(A, B, setback.y1, yu, uTile, S.bay * S.tileBays * jit, S.tileBays, S.floorH, S.tileFloors, litUp, e + 50, accMode === 1 ? accC : wallC); edgeBand(A, B, yu, h, crowned ? S.crown : 'parapet', S.bay * 4, 4, 0, 1, 0, e + 50);
     }
   }
   // ---- roof: dark surface set below the parapet, inner parapet face + coping, clutter by type (slice buildings keep the old flat level; detail.js dresses them) ----
@@ -576,6 +632,9 @@ export function addFacade({ id, poly, gy, h, kit, tag, cx, cy, sink, slice }) {
     const rt = S.roofs[Math.floor(rr() * S.roofs.length)], col = rt === 'roofTin' ? TINCOL[Math.floor(rr() * TINCOL.length)] : TILECOL[Math.floor(rr() * TILECOL.length)];
     hipRoof(F, poly, cx, cy, roofBase, S.rise + rr() * 0.6, rt, col);
     if (!slice && h > 2.5) yard(F, poly, cx, cy, gy, id, S, rr, wallC);
+  } else if (roofX && !kit && convex && !setback && h <= 20 && n <= 8 && ((type === 'shop' && R2() < 0.55) || (type === 'walkup' && R2() < 0.3))) {
+    facadeStats.m31.hip++; hipRoof(F, poly, cx, cy, roofBase, 1.1 + R2() * 1.1, 'roofTin', TINCOL[Math.floor(R2() * TINCOL.length)]);   // m31: painted corrugated tin hip roof, sari-sari / old walk-up silhouette
+    cornice(F, poly, roofBase - 0.02, wallC, 0.12);
   } else if (h > pod || h > 2.5) {
     const raise = crowned ? 0.7 : Math.max(0.6, (S.parapet || 1) * 0.75), lower = !slice && topY - raise > pod;
     const tin = (type === 'shop' || type === 'walkup') && rr() < 0.22;
@@ -583,7 +642,21 @@ export function addFacade({ id, poly, gy, h, kit, tag, cx, cy, sink, slice }) {
     if (lower) { roofY = roofBase - raise; roofSurface(F, topPoly, roofY, rc, tin ? 'roofTin' : 'roofTar'); parapetIn(F, topPoly, roofY, roofBase - 0.02, wallC); }
     else roofSurface(F, topPoly, roofY, rc, tin ? 'roofTin' : 'roofTar');
     if (slice) { if (!tower && h > 2.5) { if (rr() < (S.tank || 0.5) * 0.7) tank(F, cx + (rr() - 0.5) * 3, roofY + 0.6, -cy + (rr() - 0.5) * 3, 0.9 + rr() * 0.4, 1.7, WHITE); if (rr() < 0.5) obox(F, cx + (rr() - 0.5) * 4, roofY, -cy + (rr() - 0.5) * 4, 1, 0, 0, 1, 2.2, 2.4, 2.2, 'parapet', wallC); } }
-    else roofClutter(F, type, S, topPoly, setback ? cx : cx, cy, roofY, rr, wallC, h);
+    else {
+      let avoid = null;
+      if (shape.tier) {   // m31: crown tier / penthouse on the roof: a smaller block, its own roof, set apart from the clutter
+        const tier = shape.tier;
+        if (tier) {
+          facadeStats.m31.tier++;
+          const tier_ = tier, tp = shrink(topPoly, cx, cy, tier_.k); avoid = shrink(topPoly, cx, cy, Math.min(0.95, tier.k + 0.18));
+          for (let e = 0; e < tp.length; e++) edgeBand(tp[e], tp[(e + 1) % tp.length], roofY - gy, roofY - gy + tier.hh, tier.tile, S.bay * 3, 3, 0, 1, tier.lit, e + 80);
+          roofSurface(F, tp, roofY + tier.hh, ROOFCOL[Math.floor(R2() * ROOFCOL.length)], 'roofTar'); cornice(F, tp, roofY + tier.hh, wallC, 0.18);
+          if (tower && R2() < 0.5) { const m = 3 + R2() * 5; abox(F, cx, roofY + tier.hh, -cy, 0.28, m, 0.28, 0, DARKG); }
+        }
+      }
+      roofClutter(F, type, S, topPoly, cx, cy, roofY, rr, wallC, h, avoid);
+      if (!crowned && !tower) cornice(F, topPoly, roofBase - 0.02, wallC);   // m31: projecting cornice under the parapet
+    }
   }
   // ---- near detail: real depth ----
   let front = -1, fd = 1e9;   // the wall that looks onto the nearest street: canopies, porte-cochere and ramps go there
@@ -612,6 +685,7 @@ function nearDetail(NB, poly, gy, pod, yTop, S, type, kit, rng, wallC, awnC, gTi
         NB.quad(P(a, y2, d), P(b, y2, d), P(b, y2 - 0.22, d), P(a, y2 - 0.22, d), [[0.1, 0.5], [0.1 + L / 2, 0.5], [0.1 + L / 2, 0.5], [0.1, 0.5]], [nx, 0, nz], tile, 0, 0, c);
       }
       if (floors > 0 && !kitEdge) slab(pod - 0.05, 0.3, 0.2, 'paint', wallC);
+      if (!kitEdge) for (let f = 1; f < floors; f++) slab(pod + f * fh - 0.1, 0.14, 0.16, 'paint', wallC);   // m31: string courses between the shop floors
       for (let f = 0; f < floors; f++) for (let k = 0, m = Math.round(S.acPerFloor * L / 7); k < m; k++) ac(1 + rng() * (L - 2), pod + f * fh + 0.8);
     } else if (type === 'walkup') {
       for (let f = 0; f <= floors; f++) slab(y0 + f * fh - 0.1, 0.16, 0.18, 'paint', wallC);

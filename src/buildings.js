@@ -92,5 +92,5 @@ export function addBuildings(scene, spawn) {
   const signs = addSigns(scene, signSites);
   addFarSkyline(scene, descs, spawn, d => d.type);   // one merged mesh of the tall buildings: the city never ends in empty sky (skyline.js)
   signs.attach(loadedTileKeys); onTileChange(() => signs.refresh());
-  console.log(`[buildings] ${D.B.length} buildings in ${tiles.size} tiles, ${loadedTileKeys().size} loaded at start, types ${JSON.stringify(facadeStats.types)}`);
+  console.log(`[buildings] ${D.B.length} buildings in ${tiles.size} tiles, ${loadedTileKeys().size} loaded at start, types ${JSON.stringify(facadeStats.types)} m31 ${JSON.stringify(facadeStats.m31)}`);
 }

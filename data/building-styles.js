@@ -22,21 +22,21 @@ export const STYLES = {
   // b. OLD CONCRETE WALK-UP, 3-6 floors: painted concrete, rain streaks, deep reveals, window grilles, small balconies with washing
   walkup: {
     label: 'Concrete walk-up', groundH: 4.0, floorH: 3.0, bay: 3.4, groundBays: 2, tileBays: 2, tileFloors: 2, parapet: 0.9,
-    ground: ['walkGroundA', 'walkGroundB'], upper: ['walkUpA', 'walkUpB', 'walkUpC'],
+    ground: ['walkGroundA', 'walkGroundB'], upper: ['walkUpA', 'walkUpB', 'walkUpC', 'walkUpD'],
     walls: [0xa9a9a4, 0x8f9190, 0xc9c2b2, 0xb9b7aa, 0xd7c9ae, 0xaeb8b0, 0xc8a99c, 0xb7b1a6],   // grey concrete, stained cream, washed-out green
     litUpper: 0.5, litGround: 0.6, acPerFloor: 1.2, balcony: 0.28, washing: 0.6, tank: 0.8, ledge: 1.0,
   },
   // c. GLASS OFFICE TOWER (BGC), 12+ floors: curtain wall of mullions + spandrel bands, double-height lobby with canopy, podium, crown/plant screen
   tower: {
     label: 'Glass office tower', groundH: 7.5, podiumH: 7.5, floorH: 3.9, bay: 1.9, groundBays: 4, tileBays: 4, tileFloors: 2, crownH: 4.5,
-    ground: ['towerLobbyA', 'towerLobbyB'], podium: 'towerPod', upper: ['towerCurtainA', 'towerCurtainB', 'towerCurtainC'], crown: 'towerCrown',
+    ground: ['towerLobbyA', 'towerLobbyB'], podium: 'towerPod', upper: ['towerCurtainA', 'towerCurtainB', 'towerCurtainC', 'towerCurtainD'], crown: 'towerCrown',
     walls: [0xc9dcec, 0xb4d6c8, 0xe8d3b6, 0xaebccc, 0xd0e4ea, 0xc3c9d6],   // blue, green, bronze, steel, pale teal, smoke glass
     litUpper: 0.5, fins: 1, canopy: 1, slabs: 1,
   },
   // d. CONDO BLOCK, 8-30 floors: repeating balcony bays (glass or bar railing), vertical fins, AC ledges, podium car park with slatted screen
   condo: {
     label: 'Condo block', groundH: 3.6, podiumFloors: 3, floorH: 3.0, bay: 3.8, groundBays: 2, tileBays: 2, tileFloors: 2, parapet: 1.1,
-    ground: ['condoGround'], podium: 'condoGround', upper: ['condoUpA', 'condoUpB', 'condoUpC'],
+    ground: ['condoGround'], podium: 'condoGround', upper: ['condoUpA', 'condoUpB', 'condoUpC', 'condoUpD'],
     walls: [0xeee8d8, 0xd9d6cc, 0xe3d0b4, 0xcdd6d6, 0xe7c9bd, 0xf3f0e8, 0xb8c4b0, 0xd9bfa2],   // cream, off-white, stone, pale grey-green, terracotta
     litUpper: 0.5, balcony: 0.55, fins: 1, ac: 0.6,
   },

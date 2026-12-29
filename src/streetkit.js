@@ -266,6 +266,8 @@ const bayPts = [];                       // map position of every planned bay (t
 const cells = new Map();                 // chunk key -> { items: [], fills: [], cx, cz, ... }
 const sliceC = () => ({ x: SL.spawn.x + Math.cos(SL.spawn.a) * SL.ahead, y: SL.spawn.y + Math.sin(SL.spawn.a) * SL.ahead });
 export const inSlice = (x, y) => { const c = sliceC(); return Math.hypot(x - c.x, y - c.y) <= SL.radius; };
+/** the street kit (photo walls + modelled shop fronts / balconies) is planned over a wider ring than the slice itself: every road the player can reach in the first minutes (Rod 29 Dec). The light tiers (far cells) keep it cheap. */
+export const inKit = (x, y) => { const c = sliceC(); return Math.hypot(x - c.x, y - c.y) <= (SL.kitRadius || SL.radius); };
 const lin = hex => new T.Color(hex).toArray();
 const hash01 = (a, b) => { let h = Math.imul(a ^ 0x9E3779B9, 2654435761) ^ Math.imul(b + 0x7F4A7C15, 1597334677); h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
 const chunkOf = (x, z) => { const k = KS.chunk, i = Math.floor(x / k), j = Math.floor(z / k), key = i * 100003 + j; let c = cells.get(key); if (!c) cells.set(key, c = { key, items: [], fills: [], cx: (i + 0.5) * k, cz: (j + 0.5) * k }); return c; };
@@ -297,7 +299,7 @@ export function planKit(id, poly, h) {
     const A = poly[i], B = poly[(i + 1) % n], dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy);
     if (L < KS.minEdge) continue;
     const mx = (A[0] + B[0]) / 2, my = (A[1] + B[1]) / 2, nx = dy / L, ny = -dx / L;     // outward normal in map space
-    if (!inSlice(mx, my)) continue;
+    if (!inKit(mx, my)) continue;
     const d0 = roadDist(mx, my, true); if (d0 > KS.roadGap || roadDist(mx + nx * 4, my + ny * 4, true) >= d0) continue;
     const nb = Math.floor(L / KS.bayWidth + 0.02); if (nb < 1) continue;
     const ux = dx / L, uy = dy / L, off0 = (L - nb * KS.bayWidth) / 2, th = Math.atan2(-nx, ny), cs = Math.cos(th), sn = Math.sin(th);

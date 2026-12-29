@@ -22,7 +22,7 @@ export function ground(x, y) { // x east, y north, metres from centre; bilinear 
 // carriageway width in metres by OSM class. A lane must fit a 2.6 m jeepney with a
 // small clearance, so if `lanes` is tagged we grow the width until every lane is at
 // least 2.9 m wide.
-export function roadWidth(r) {
+function baseWidth(r) {
   const base = (() => {
     if (r.t.match(/motorway|trunk|primary/)) return 14;
     if (r.t.match(/secondary/)) return 11;
@@ -36,9 +36,55 @@ export function roadWidth(r) {
   }
   return base;
 }
+// Road width (the one number the surface, kerbs, paint, traffic and props all read). Where two OSM ways of the same street join at a
+// plain 2-way node (no side road) and differ by <= 3 m, both take the wider width, so a carriageway never steps sideways in mid-street.
+let WH = null;
+function harmonise() {
+  WH = new Map();
+  const road = D.R.filter(r => r.p.length >= 2 && !/footway|path|steps|pedestrian|cycleway|corridor|track/.test(r.t));
+  const par = new Map(road.map(r => [r, r])), find = (r) => { while (par.get(r) !== r) { par.set(r, par.get(par.get(r))); r = par.get(r); } return r; };
+  const nodes = new Map();
+  road.forEach(r => { const last = r.p.length - 1; r.p.forEach((q, i) => { const k = q[0] + ',' + q[1]; let n = nodes.get(k); if (!n) nodes.set(k, n = { ends: [], mid: 0 }); if (i === 0 || i === last) n.ends.push(r); else n.mid++; }); });
+  nodes.forEach(n => {
+    if (n.mid || n.ends.length !== 2) return; const [a, b] = n.ends; if (a === b) return;
+    const wa = baseWidth(a), wb = baseWidth(b); if (wa < 5 || wb < 5 || Math.abs(wa - wb) > 3) return;
+    if (a.n && b.n && a.n !== b.n) return;
+    par.set(find(a), find(b));
+  });
+  const best = new Map(); road.forEach(r => { const f = find(r), w = baseWidth(r); if (!(best.get(f) >= w)) best.set(f, w); });
+  // dual carriageways: two one-way ways of one street run side by side; their carriageways must not overlap (paint and kerbs of one would sit in the other)
+  const cap = new Map();
+  const ow = road.filter(r => r.ow === 'yes' || r.ow === '-1'), dirOf = (r, i) => { const a = r.p[i], b = r.p[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, k = r.ow === '-1' ? -1 : 1; return [k * (b[0] - a[0]) / L, k * (b[1] - a[1]) / L]; };
+  const bb = new Map(ow.map(r => [r, [Math.min(...r.p.map(q => q[0])) - 24, Math.min(...r.p.map(q => q[1])) - 24, Math.max(...r.p.map(q => q[0])) + 24, Math.max(...r.p.map(q => q[1])) + 24]]));
+  ow.forEach(a => {
+    if (baseWidth(a) < 5) return; const A = bb.get(a);
+    for (let i = 0; i < a.p.length - 1; i++) {
+      const p0 = a.p[i], p1 = a.p[i + 1], L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), da = dirOf(a, i), n = Math.max(1, Math.ceil(L / 5));
+      for (let k = 0; k <= n; k++) {
+        const x = p0[0] + (p1[0] - p0[0]) * k / n, y = p0[1] + (p1[1] - p0[1]) * k / n;
+        for (const b of ow) {
+          if (b === a || baseWidth(b) < 5) continue; const B = bb.get(b); if (x < B[0] || x > B[2] || y < B[1] || y > B[3]) continue;
+          for (let j = 0; j < b.p.length - 1; j++) {
+            const q0 = b.p[j], q1 = b.p[j + 1], dx = q1[0] - q0[0], dy = q1[1] - q0[1], LL = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - q0[0]) * dx + (y - q0[1]) * dy) / LL));
+            const d = Math.hypot(x - q0[0] - dx * t, y - q0[1] - dy * t); if (d > 20 || t <= 0 || t >= 1) continue;   // only a true side-by-side neighbour (foot of the perpendicular inside the segment)
+            const db = dirOf(b, j); if (da[0] * db[0] + da[1] * db[1] > -0.7) continue;
+            cap.set(a, Math.min(cap.get(a) || 99, Math.max(7, d - 0.8)));
+          }
+        }
+      }
+    }
+  });
+  road.forEach(r => { const f = find(r); let w = best.get(f); WH.set(r, w); });
+  const gcap = new Map(); road.forEach(r => { if (cap.has(r)) { const f = find(r); gcap.set(f, Math.min(gcap.get(f) || 99, cap.get(r))); } });
+  road.forEach(r => { const c = gcap.get(find(r)); if (c !== undefined && c < WH.get(r)) WH.set(r, c); });
+}
+export function roadWidth(r) {
+  if (!WH) harmonise();
+  const w = WH.get(r); return w === undefined ? baseWidth(r) : w;
+}
 
 export function laneCount(r, w) {
-  if (r.ln) return Math.max(1, parseInt(r.ln, 10) || 2);
+  if (r.ln) return Math.max(1, Math.min(parseInt(r.ln, 10) || 2, Math.floor(w / 2.7)));
   return w >= 11 ? 4 : 2;
 }
 

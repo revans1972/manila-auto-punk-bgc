@@ -8,10 +8,16 @@ import { walker, doorPos, enterCar } from './walker.js';
 import { SETTINGS } from './settings.js';
 import { data, commit } from './save.js';
 import { earn } from './wallet.js';
+import { current } from './career.js';
 
-const R = SETTINGS.race, P = R.loop, CO = R.colours;
-const cum = [0]; for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
-export const LOOP_LEN = cum[cum.length - 1];
+const R = SETTINGS.race, CO = R.colours;
+// two circuits: the tricycle / small-car class keeps the narrow slice loop; the jeepney and everything bigger races the wide 4-lane streets (R.loopWide)
+const LOOPS = { small: R.loop, wide: R.loopWide || R.loop };
+let P = R.loop;
+const cum = [0];
+export let LOOP_LEN = 0;
+function measure() { cum.length = 1; for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); LOOP_LEN = cum[cum.length - 1]; }
+measure();
 const mod = s => ((s % LOOP_LEN) + LOOP_LEN) % LOOP_LEN;
 const circ = (a, b) => { const d = Math.abs(mod(a) - mod(b)); return Math.min(d, LOOP_LEN - d); };
 
@@ -22,24 +28,34 @@ export function at(s) {
   return { x: a[0] + (b[0] - a[0]) * t, y: a[1] + (b[1] - a[1]) * t, tx, ty, a: Math.atan2(ty, tx) };
 }
 // junction corners (turns > ~35 degrees): checkpoints keep clear of them
-const corners = []; for (let i = 1; i < P.length - 1; i++) {
-  const a = Math.atan2(P[i][1] - P[i - 1][1], P[i][0] - P[i - 1][0]), b = Math.atan2(P[i + 1][1] - P[i][1], P[i + 1][0] - P[i][0]); let d = Math.abs(a - b); d = Math.min(d, 6.2832 - d);
-  if (d > 0.6) corners.push(cum[i]);
+const gateS = R.gateS, corners = [], cpS = [], cps = [], gate = {};
+function layout() {   // (re)compute corners, checkpoints and the gate for the loop in P
+  measure(); corners.length = 0;
+  for (let i = 1; i < P.length - 1; i++) {
+    const a = Math.atan2(P[i][1] - P[i - 1][1], P[i][0] - P[i - 1][0]), b = Math.atan2(P[i + 1][1] - P[i][1], P[i + 1][0] - P[i][0]); let d = Math.abs(a - b); d = Math.min(d, 6.2832 - d);
+    if (d > 0.6) corners.push(cum[i]);
+  }
+  corners.push(0); cpS.length = 0; cps.length = 0;
+  for (let k = 1; k <= R.checkpoints; k++) {
+    let s = gateS + LOOP_LEN * k / (R.checkpoints + 1);
+    for (const c of corners) { const d = mod(s - c + LOOP_LEN / 2) - LOOP_LEN / 2; if (Math.abs(d) < R.junctionClear) s = c + (d >= 0 ? 1 : -1) * R.junctionClear; }
+    cpS.push(s);
+  }
+  cpS.forEach(s => cps.push(at(s))); Object.assign(gate, at(gateS));
 }
-corners.push(0);
-const gateS = R.gateS;
-const cpS = [];
-for (let k = 1; k <= R.checkpoints; k++) {
-  let s = gateS + LOOP_LEN * k / (R.checkpoints + 1);
-  for (const c of corners) { const d = mod(s - c + LOOP_LEN / 2) - LOOP_LEN / 2; if (Math.abs(d) < R.junctionClear) s = c + (d >= 0 ? 1 : -1) * R.junctionClear; }
-  cpS.push(s);
-}
-const cps = cpS.map(s => at(s)), gate = at(gateS);
+layout();
 export const raceMap = { pts: P, cps, gate, next: 0, on: false };
 
-export const race = { phase: 'idle', frozen: false, next: 0, splits: [], best: null, t: 0, cd0: 0, t0: 0, cps, gate, len: LOOP_LEN, cpS, gateS };
-function loadBest() { const b = data.best; return b && b.t > 0 ? b : null; }
-function saveBest(b) { data.best = b; commit(); }
+export const race = { phase: 'idle', frozen: false, next: 0, splits: [], best: null, t: 0, cd0: 0, t0: 0, cps, gate, len: LOOP_LEN, cpS, gateS, loop: 'small' };
+function loadBest() { const b = race.loop === 'wide' ? data.bestWide : data.best; return b && b.t > 0 ? b : null; }
+function saveBest(b) { if (race.loop === 'wide') data.bestWide = b; else data.best = b; commit(); }
+/** switch circuit (name 'small' | 'wide'): loop, checkpoints, gate, rings, best time. Not while a race is running. */
+export function setLoop(name) {
+  if (!LOOPS[name] || race.loop === name) return;
+  P = LOOPS[name]; race.loop = name; layout(); raceMap.pts = P; race.len = LOOP_LEN; race.best = loadBest();
+  const g = grp.userData.gate; if (g) place(g, gate); rings.forEach(m => place(m, cps[m.userData.k], R.ringRadius + 0.15));
+  if (elBest) showBest();
+}
 race.best = loadBest();
 
 const fmt = ms => { ms = Math.max(0, Math.round(ms)); const m = Math.floor(ms / 60000), s = Math.floor(ms / 1000) % 60, c = Math.floor((ms % 1000) / 10); return m + ':' + String(s).padStart(2, '0') + '.' + String(c).padStart(2, '0'); };
@@ -102,7 +118,7 @@ function buildChevrons() {
 }
 
 export function initRace(scene) {
-  for (const sx of [-1, 1]) addHard(gate.x + sx * R.gateHalf * Math.sin(gate.a), gate.y - sx * R.gateHalf * Math.cos(gate.a), 0.7, 'gate');   // the two steel pylons stand beside the road
+  for (const nm of ['wide', 'small']) { setLoop(nm); for (const sx of [-1, 1]) addHard(gate.x + sx * R.gateHalf * Math.sin(gate.a), gate.y - sx * R.gateHalf * Math.cos(gate.a), 0.7, 'gate'); }   // the two steel pylons of each circuit's gate stand beside the road
   const g = buildGate(); place(g, gate); grp.add(g); grp.userData.gate = g;
   const rg = new T.TorusGeometry(R.ringRadius, R.ringTube, 10, 44);
   for (let k = 0; k < cps.length; k++) {
@@ -124,6 +140,7 @@ function showBest() {
 }
 
 export function startRace() {
+  setLoop(current().cls === 'tricycle' ? 'small' : 'wide');
   if (walker.on) { const d = doorPos(); walker.x = d.x; walker.y = d.y; enterCar(); }
   const sg = gateS - R.gridBack, p = at(sg);
   st.x = p.x + p.ty * R.lane; st.y = p.y - p.tx * R.lane; st.a = p.a; st.v = 0; st.boostT = 0; st.turn = 0;

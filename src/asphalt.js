@@ -60,11 +60,11 @@ export function patchTexture() { // repair patches, cracks (canvas), puddle-mask
   for (let i = 0; i < 9; i++) { // patch repairs: a slightly different tone with a darker seam
     const w = 24 + rnd() * 90, h = 16 + rnd() * 50, px = rnd() * (S - w), py = rnd() * (S - h);
     x.fillStyle = rnd() < 0.5 ? 'rgb(112,112,112)' : 'rgb(146,146,146)'; x.fillRect(px, py, w, h);
-    x.strokeStyle = 'rgb(106,106,106)'; x.lineWidth = 1.2; x.strokeRect(px, py, w, h);
+    x.strokeStyle = 'rgb(118,118,118)'; x.lineWidth = 1.2; x.strokeRect(px, py, w, h);
   }
   x.lineCap = 'round';
-  for (let i = 0; i < 22; i++) { // cracks: short random walks
-    let px = rnd() * S, py = rnd() * S, a = rnd() * 6.28; x.strokeStyle = `rgb(${70 + (rnd() * 25 | 0)},70,70)`; x.lineWidth = 1 + rnd(); x.beginPath(); x.moveTo(px, py);
+  for (let i = 0; i < 9; i++) { // cracks: a few short random walks (hairlines, not a web: Rod read the old ones as strange lines on the road)
+    let px = rnd() * S, py = rnd() * S, a = rnd() * 6.28; x.strokeStyle = `rgb(${104 + (rnd() * 8 | 0)},104,104)`; x.lineWidth = 0.8 + rnd() * 0.5; x.beginPath(); x.moveTo(px, py);
     const n = 6 + (rnd() * 10 | 0); for (let k = 0; k < n; k++) { a += (rnd() - 0.5) * 1.2; px = Math.max(1, Math.min(S - 2, px + Math.cos(a) * (6 + rnd() * 12))); py = Math.max(1, Math.min(S - 2, py + Math.sin(a) * (6 + rnd() * 12))); x.lineTo(px, py); }
     x.stroke();
   }

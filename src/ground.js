@@ -411,6 +411,7 @@ function simplify(p, tol) { // Douglas-Peucker, iterative
 }
 function addKerbs(scene, field) {
   const t0 = performance.now(), loops = contours(field), pos = [], nor = [], kc = [];
+  ROAD.kerbLoops = loops;   // diagnostics: check/roads_plot.py draws these
   const HK = 0.15, KW = 0.4, KF = SETTINGS.road.kerbFace, KL = SETTINGS.road.kerbLip, KO = 1.0;
   const V = (x, y, h) => pos.push(x, h, -y);
   let segs = 0;
@@ -460,96 +461,107 @@ function addKerbs(scene, field) {
 const WHITE = new T.Color(0xffffff), YELLOW = new T.Color(0xffcc00);
 function addPaint(scene) {
   const t0 = performance.now(), pos = [], col = [];
-  const quad = (cx, cy, ux, uy, len, wid, h, c) => { // centred quad: length along (ux,uy), width across, height h above ground
-    const vx = -uy, vy = ux, hl = len / 2, hw = wid / 2;
-    const P = [[cx - ux * hl - vx * hw, cy - uy * hl - vy * hw], [cx + ux * hl - vx * hw, cy + uy * hl - vy * hw], [cx + ux * hl + vx * hw, cy + uy * hl + vy * hw], [cx - ux * hl + vx * hw, cy - uy * hl + vy * hw]];
-    // quads are horizontal; material is DoubleSide so winding does not matter
-    for (const k of [0, 3, 2, 0, 2, 1]) { pos.push(P[k][0], ground(P[k][0], P[k][1]) + h, -P[k][1]); col.push(c.r, c.g, c.b); }
-  };
-  // junction nodes: every point where 3+ carriageway arms meet
-  const nodes = new Map(), key = (q) => q[0] + ',' + q[1];
+  // ---- road paint, rules (one place; every road class goes through it) ----
+  //  width < 6      : no paint (alleys, service lanes)
+  //  6 .. 8  2-way  : dashed white centre line only
+  //  8 .. 11 2-way  : solid yellow centre line + white edge lines
+  //  >= 11   2-way  : double yellow centre + dashed white lane lines + edge lines
+  //  one-way >= 8   : edge lines + dashed white lane lines, never a yellow centre
+  //  junction (3+ roads of width >= 5 meeting): nothing inside the box; each arm of a 3+ big-road junction gets a zebra
+  //  (square to the road, 1 m clear of the box) and, on the approaching side only, a stop line 0.75 m before the zebra.
+  //  Lines are continuous ribbons along the road centre line (mitred at bends, tangent shared across a 2-way OSM join).
+  const junc = new Map(), key = (q) => q[0] + ',' + q[1];
   const road = D.R.filter(r => !isWalk(r) && r.p.length >= 2).map(r => ({ r, w: roadWidth(r), p: r.p }));
   road.forEach(o => {
     let s = 0; o.cum = [0]; for (let i = 1; i < o.p.length; i++) { s += Math.hypot(o.p[i][0] - o.p[i - 1][0], o.p[i][1] - o.p[i - 1][1]); o.cum.push(s); }
-    o.len = s;
+    o.len = s; o.ow = o.r.ow === 'yes' ? 1 : o.r.ow === '-1' ? -1 : 0;
+    const last = o.p.length - 1;
     o.p.forEach((q, i) => {
-      const k = key(q); let n = nodes.get(k); if (!n) nodes.set(k, n = { arms: [], x: q[0], y: q[1] });
-      const last = o.p.length - 1;
-      if (i > 0) n.arms.push({ o, i, dir: -1 });       // arm going back along the road
-      if (i < last) n.arms.push({ o, i, dir: 1 });     // arm going forward
+      const k = key(q); let n = junc.get(k); if (!n) junc.set(k, n = { arms: [], x: q[0], y: q[1] });
+      if (i > 0) n.arms.push({ o, i, sg: -1 });       // arm going back along the road
+      if (i < last) n.arms.push({ o, i, sg: 1 });     // arm going forward
     });
   });
-  const at = (o, s) => { // point and unit direction (increasing s) at arc length s
-    s = Math.max(0, Math.min(o.len, s)); let i = 1; while (i < o.cum.length - 1 && o.cum[i] < s) i++;
-    const a = o.p[i - 1], b = o.p[i], L = o.cum[i] - o.cum[i - 1] || 1, t = (s - o.cum[i - 1]) / L, dx = (b[0] - a[0]) / L, dy = (b[1] - a[1]) / L;
-    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, dx, dy];
-  };
-  const cut = new Map(); // road -> list of [s0,s1] with no paint (junction mouths)
-  const J = [];
-  nodes.forEach(n => {
-    if (n.arms.length < 3) return;
-    const half = Math.max(...n.arms.map(a => a.o.w)) / 2, Rj = half + 2.5;
-    J.push({ n, Rj });
-    n.arms.forEach(a => { const s = a.o.cum[a.i]; if (!cut.has(a.o)) cut.set(a.o, []); cut.get(a.o).push([s - Rj - 1.5, s + Rj + 1.5]); });
+  const unit = (x, y) => { const L = Math.hypot(x, y) || 1; return [x / L, y / L]; };
+  // vertex tangents (mitre), shared across a plain 2-arm OSM join
+  road.forEach(o => {
+    const n = o.p.length; o.tan = []; o.dir = [];
+    for (let i = 0; i < n - 1; i++) o.dir.push(unit(o.p[i + 1][0] - o.p[i][0], o.p[i + 1][1] - o.p[i][1]));
+    for (let i = 0; i < n; i++) o.tan.push(i === 0 ? o.dir[0] : i === n - 1 ? o.dir[n - 2] : unit(o.dir[i - 1][0] + o.dir[i][0], o.dir[i - 1][1] + o.dir[i][1]));
   });
-  // strip paint along a road in the open intervals only
-  const runs = (o) => {
+  const outward = (a) => a.o.dir[a.sg > 0 ? a.i : a.i - 1].map(v => v * a.sg);   // unit vector pointing away from the node along an arm
+  junc.forEach(n => {
+    if (n.arms.length !== 2 || n.arms[0].o === n.arms[1].o) return;
+    n.arms.forEach((a, k) => {
+      const b = n.arms[1 - k]; if (a.o.w < 5 || b.o.w < 5) return;
+      const ua = outward(a), ub = outward(b), t = unit(ub[0] - ua[0], ub[1] - ua[1]), isEnd = a.i === a.o.p.length - 1;
+      a.o.tan[a.i] = isEnd ? t : [-t[0], -t[1]];
+    });
+  });
+  road.forEach(o => { o.nl = o.tan.map(t => [-t[1], t[0]]); o.mi = o.tan.map((t, i) => { const d = o.dir[Math.min(i, o.dir.length - 1)], c = o.nl[i][0] * -d[1] + o.nl[i][1] * d[0]; return 1 / Math.max(0.55, c); }); });
+  const seg = (o, s) => { s = Math.max(0, Math.min(o.len, s)); let i = 1; while (i < o.cum.length - 1 && o.cum[i] < s) i++; const L = o.cum[i] - o.cum[i - 1] || 1; return [i - 1, (s - o.cum[i - 1]) / L]; };
+  const offPt = (o, s, off) => { const [i, t] = seg(o, s), a = o.p[i], b = o.p[i + 1];
+    const ax = a[0] + o.nl[i][0] * off * o.mi[i], ay = a[1] + o.nl[i][1] * off * o.mi[i], bx = b[0] + o.nl[i + 1][0] * off * o.mi[i + 1], by = b[1] + o.nl[i + 1][1] * off * o.mi[i + 1];
+    return [ax + (bx - ax) * t, ay + (by - ay) * t]; };
+  const tanAt = (o, s) => { const [i, t] = seg(o, s); return unit(o.tan[i][0] * (1 - t) + o.tan[i + 1][0] * t, o.tan[i][1] * (1 - t) + o.tan[i + 1][1] * t); };
+  let cur = WHITE, kind = 'line';
+  const tri = (P) => { for (const k of [0, 3, 2, 0, 2, 1]) { pos.push(P[k][0], ground(P[k][0], P[k][1]) + 0.08, -P[k][1]); col.push(cur.r, cur.g, cur.b); } (ROAD.paintQ || (ROAD.paintQ = [])).push([P, cur === YELLOW ? 1 : 0, kind]); };
+  // a ribbon between lateral offsets offA..offB (left of travel is +) over arc length s0..s1
+  const ribbon = (o, s0, s1, offA, offB, c) => {
+    cur = c; const br = [s0]; for (let i = 1; i < o.cum.length - 1; i++) if (o.cum[i] > s0 + 0.01 && o.cum[i] < s1 - 0.01) br.push(o.cum[i]); br.push(s1);
+    const pts = []; for (let k = 0; k < br.length - 1; k++) { const n = Math.max(1, Math.ceil((br[k + 1] - br[k]) / 4)); for (let j = 0; j < n; j++) pts.push(br[k] + (br[k + 1] - br[k]) * j / n); } pts.push(s1);
+    for (let k = 0; k < pts.length - 1; k++) { const a0 = offPt(o, pts[k], offA), b0 = offPt(o, pts[k], offB), a1 = offPt(o, pts[k + 1], offA), b1 = offPt(o, pts[k + 1], offB); tri([a0, a1, b1, b0]); }
+  };
+  const line = (o, s0, s1, off, wid, c, dash, gap) => {
+    if (!dash) { ribbon(o, s0, s1, off - wid / 2, off + wid / 2, c); return; }
+    for (let s = s0; s < s1 - 0.4; s += dash + gap) ribbon(o, s, Math.min(s1, s + dash), off - wid / 2, off + wid / 2, c);
+  };
+  // junction records: which arms are cut back and how far, which get a crossing
+  const cut = new Map(), J = [], X = [];   // J: junction boxes, X: crossings to draw
+  junc.forEach(n => {
+    const main = n.arms.filter(a => a.o.w >= 5); if (main.length < 3) return;
+    const Rj = Math.max(...main.map(a => a.o.w)) / 2 + 2.5; J.push({ n, Rj });
+    const big = main.filter(a => a.o.w >= 7), outs = big.map(outward);
+    main.forEach(a => {
+      const o = a.o, s = o.cum[a.i], armLen = a.sg > 0 ? o.len - s : s; let d = Rj + 1.2;
+      const bi = big.indexOf(a);
+      if (bi >= 0 && big.length >= 3 && armLen >= Rj + 12 && !outs.some((u, k) => k !== bi && u[0] * outs[bi][0] + u[1] * outs[bi][1] > 0.7)) { d = Rj + 5.5; X.push({ a, s, Rj }); }
+      if (!cut.has(o)) cut.set(o, []); cut.get(o).push(a.sg > 0 ? [s - 0.01, s + d] : [s - d, s + 0.01]);
+    });
+  });
+  const runs = (o) => {   // paint intervals along a road that are outside every junction box / crossing zone
     const c = (cut.get(o) || []).slice().sort((a, b) => a[0] - b[0]); let out = [], s = 0;
     for (const [a, b] of c) { if (a > s) out.push([s, a]); s = Math.max(s, b); }
-    if (s < o.len) out.push([s, o.len]); return out.filter(r => r[1] - r[0] > 1.5);
+    if (s < o.len) out.push([s, o.len]); return out.filter(r => r[1] - r[0] > 1.2);
   };
-  const stripe = (o, s0, s1, off, wid, h, c, dash, gap) => {
-    const emit = (a, b) => { const piece = 6, n = Math.max(1, Math.ceil((b - a) / piece)); for (let k = 0; k < n; k++) {
-      const m = a + (b - a) * (k + 0.5) / n, [x, y, dx, dy] = at(o, m); quad(x - dy * off, y + dx * off, dx, dy, (b - a) / n + 0.02, wid, h, c); } };
-    if (!dash) { emit(s0, s1); return; }
-    for (let s = s0; s < s1; s += dash + gap) emit(s, Math.min(s1, s + dash));
-  };
+  const EDGE_W = 0.30, LANE_W = 0.35, CENTRE_W = 0.35, EDGE_IN = 0.2;
   road.forEach(o => {
-    const lanes = o.w < 5 ? 1 : laneCount(o.r, o.w);
-    const lw = o.w / lanes, oneway = o.r.ow === 'yes';
+    const w = o.w; if (w < 6) return;
+    const lanes = laneCount(o.r, w), lw = w / lanes;
     runs(o).forEach(([s0, s1]) => {
-      const EDGE_W = 0.30, LANE_W = 0.35, CENTRE_W = 0.35, EDGE_IN = 0.12, PAINT_H = 0.08;
-      // solid white edge lines
-      stripe(o, s0, s1, o.w / 2 - EDGE_IN, EDGE_W, PAINT_H, WHITE);
-      stripe(o, s0, s1, -o.w / 2 + EDGE_IN, EDGE_W, PAINT_H, WHITE);
-      if (o.w < 5) {
-        // narrow service/link roads: centre line only if two-way
-        if (!oneway) stripe(o, s0, s1, 0, CENTRE_W, PAINT_H, YELLOW);
-        return;
+      if (w >= 8) { line(o, s0, s1, w / 2 - EDGE_IN, EDGE_W, WHITE); line(o, s0, s1, -w / 2 + EDGE_IN, EDGE_W, WHITE); }
+      if (!o.ow) {
+        if (w < 8) line(o, s0, s1, 0, CENTRE_W, WHITE, 3, 6);
+        else if (lanes >= 4) { line(o, s0, s1, 0.2, CENTRE_W, YELLOW); line(o, s0, s1, -0.2, CENTRE_W, YELLOW); }
+        else line(o, s0, s1, 0, CENTRE_W, YELLOW);
       }
-      // yellow centre line for two-way traffic
-      if (!oneway) {
-        if (lanes >= 4) {
-          stripe(o, s0, s1, 0.18, CENTRE_W, PAINT_H, YELLOW);
-          stripe(o, s0, s1, -0.18, CENTRE_W, PAINT_H, YELLOW);
-        } else {
-          stripe(o, s0, s1, 0, CENTRE_W, PAINT_H, YELLOW);
-        }
-      }
-      // dashed white lane dividers (skip the centre line on two-way roads)
-      for (let k = 1; k < lanes; k++) {
-        const off = k * lw - o.w / 2;
-        if (!oneway && Math.abs(off) < 0.01) continue;
-        stripe(o, s0, s1, off, LANE_W, PAINT_H, WHITE, 3, 6);
-      }
+      if (w >= 8) for (let k = 1; k < lanes; k++) { const off = k * lw - w / 2; if (!o.ow && Math.abs(off) < 0.01) continue; line(o, s0, s1, off, LANE_W, WHITE, 3, 6); }
     });
   });
-  // stop lines + zebra crossings on the arms of each junction
-  J.forEach(({ n, Rj }) => {
-    const big = n.arms.filter(a => a.o.w >= 7); if (big.length < 3) return;
-    const minw = Math.min(...big.map(a => a.o.w));
-    big.forEach(a => {
-      const o = a.o, s = o.cum[a.i], sg = a.dir;
-      if ((sg > 0 ? o.len - s : s) < Rj + 10) return; // short link roads: no crossing, no stop line
-      const arm = (d) => { const [x, y, dx, dy] = at(o, s + sg * d); return [x, y, dx * sg, dy * sg]; };   // direction pointing away from the junction
-      // zebra: stripes along the road direction, 3 m long, across the full carriageway
-      const zc = arm(Rj + 2.4);
-      (ROAD.zebras || (ROAD.zebras = [])).push([zc[0], zc[1], zc[2], zc[3], o.w]);
-      for (let l = -o.w / 2 + 0.9; l <= o.w / 2 - 0.8; l += 1.0) quad(zc[0] - zc[3] * l, zc[1] + zc[2] * l, zc[2], zc[3], 3, 0.55, 0.08, WHITE);
-      // stop line across the full carriageway just before the crossing
-      const sc = arm(Rj + 4.3), ax = sc[2], ay = sc[3];
-      quad(sc[0], sc[1], -ay, ax, o.w - 0.6, 0.55, 0.08, WHITE);
-    });
+  // zebra + stop line on each crossing arm
+  X.forEach(({ a, s, Rj }) => {
+    const o = a.o, sg = a.sg, zs = s + sg * (Rj + 2.5), [cx, cy] = offPt(o, zs, 0), t = tanAt(o, zs), ax = t[0] * sg, ay = t[1] * sg;   // (ax,ay): away from the junction
+    cur = WHITE; kind = 'zebra'; ROAD.zebras || (ROAD.zebras = []); ROAD.zebras.push([cx, cy, ax, ay, o.w]);
+    for (let l = -o.w / 2 + 0.9; l <= o.w / 2 - 0.8; l += 1.0) {   // bars run along the road, 3 m long, 0.5 m wide, spaced 1 m across
+      const px = cx - ay * l, py = cy + ax * l, hl = 1.5, hw = 0.25;
+      tri([[px - ax * hl + ay * hw, py - ay * hl - ax * hw], [px + ax * hl + ay * hw, py + ay * hl - ax * hw], [px + ax * hl - ay * hw, py + ay * hl + ax * hw], [px - ax * hl - ay * hw, py - ay * hl + ax * hw]]);
+    }
+    kind = 'stop';
+    const approach = o.ow === 0 || (o.ow === 1 ? sg < 0 : sg > 0); if (!approach) return;
+    const ss = s + sg * (Rj + 5.0), [sx, sy] = offPt(o, ss, 0), st = tanAt(o, ss), bx = st[0] * sg, by = st[1] * sg, rx = -by, ry = bx;   // r: right of a vehicle driving toward the junction
+    const len = o.ow ? o.w - 0.6 : o.w / 2 - 0.4, mid = o.ow ? 0 : o.w / 4;
+    const qx = sx + rx * mid, qy = sy + ry * mid, hl = len / 2, hw = 0.25;
+    tri([[qx - rx * hl - bx * hw, qy - ry * hl - by * hw], [qx + rx * hl - bx * hw, qy + ry * hl - by * hw], [qx + rx * hl + bx * hw, qy + ry * hl + by * hw], [qx - rx * hl + bx * hw, qy - ry * hl + by * hw]]);
   });
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
   const nrm = new Float32Array(pos.length); for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1; g.setAttribute('normal', new T.BufferAttribute(nrm, 3));

@@ -105,7 +105,7 @@ export const SETTINGS = {
     reflectGain: 1.35, reflectFilm: 0.2,   // mirror strength: puddles = 1, damp film = this share
     grainSlope: 0.5,                       // asphalt grain bump strength
     // m22 surface life: broad tone drift, rubbered wheel-lane darkening, oil drips, patch contrast, sealed seams; pavement soot/damp streaks; kerb lip highlight; paint wear
-    toneVar: 0.85, tyreDark: 0.75, oil: 1.0, patchGain: 2.1, seam: 0.75, asphLift: 2.4, pavGrime: 0.38, pavStain: 0.3, kerbFace: 0.72, kerbLip: 1.45,
+    toneVar: 0.85, tyreDark: 0.75, oil: 1.0, patchGain: 2.1, seam: 0.0, asphLift: 2.4, pavGrime: 0.38, pavStain: 0.3, kerbFace: 0.72, kerbLip: 1.45,
     paintWear: 0.85, paintScuff: 0.6,
     pavementWetDark: 0.78, pavementWetRough: 0.5,
   },
@@ -152,6 +152,7 @@ export const SETTINGS = {
     // the slice: spawn street + first junction. Centre = spawn + `ahead` metres forward; radius covers ~300 m of street.
     spawn: { x: 148, y: -257.5, a: 2.8205, lane: 2.0 },   // map metres (y north), heading radians, lane = metres to the right of the road centre
     ahead: 45, radius: 125,
+    kitRadius: 330,   // street kit ring (photo walls + modelled fronts) one block around the slice
   },
   // ---- infill (card t_2c5b4ea3): shop buildings placed 3 m behind the kerb on both sides of the slice street, in the gaps between real footprints ----
   infill: { roads: ['27th Street'], gap: 3.2, depths: [11, 8, 6], widths: [12, 18, 24], floorsMin: 2, floorsMax: 5 },
@@ -265,7 +266,8 @@ export const SETTINGS = {
   },
   // ---- traffic (card m08): moving vehicles on the OSM road graph; everything tunable here ----
   traffic: {
-    mix: { jeepney: 8, tricycle: 5, car: 5 },   // 18 moving vehicles (12-20 asked for); about one in four a modelled car
+    mix: { jeepney: 8, tricycle: 7, car: 5 },   // 20 moving vehicles; tricycles are the small traffic
+    nearTrikes: 2, nearTrikeDist: 60,           // always at least this many tricycles within this many metres of the player (Rod 28 Dec 20:00: 'I haven't even seen tricycles yet')
     speed: { jeepney: [8, 11.5], tricycle: [6, 8.5], car: [9, 13] }, // cruise m/s per kind (min, max)
     accel: 3.2, brake: 7,           // m/s2
     gap: 3.2, look: 24,             // stop this far behind the vehicle ahead (m); look this far ahead (m)
@@ -280,6 +282,8 @@ export const SETTINGS = {
   race: {
     // loop centre-line, map metres (x east, y north): 27th St west, 7th Ave north, 28th St east, 9th Ave south, back to the start
     loop: [[156.7,-259.9],[152.7,-258.6],[146.7,-256.5],[59.8,-227.6],[-23.2,-199.3],[-31.7,-196.4],[-33.5,-195.8],[-30.9,-187.9],[-16.2,-143.4],[-13,-134.2],[-3.5,-137.5],[29.2,-147.8],[74.9,-163],[85.8,-166.6],[167.9,-193.6],[177.3,-196.7],[173.8,-207.2],[168.3,-224],[156.7,-259.9]],
+    // wide circuit for the jeepney class and bigger (Rod 28 Dec 20:00): 9th Avenue north, 25th Street east, 10th Avenue south, McKinley Parkway back - all 11.6 m / 4 lanes, one-way respected
+    loopWide: [[64.7,-534.9],[66.2,-533.2],[75.3,-505.6],[87.4,-468.9],[90.5,-459.5],[99.2,-462.3],[134.2,-473.5],[178.2,-487.7],[187.4,-490.6],[184.6,-499.3],[170.3,-544.1],[166.6,-555.6],[153.3,-599.3],[150.9,-605.8],[129.3,-596.1],[113.3,-586.9],[97.2,-576.7],[83.9,-566.5],[68.8,-553.7],[64.8,-549.7],[57.7,-542.6],[64.7,-534.9]],
     gateS: 30, gridBack: 14, lane: 2.0,        // gate this far along the loop from its start (m); grid slot this far before the gate; lane offset right of centre
     checkpoints: 6, junctionClear: 13, hitRadius: 7, gateRadius: 7,
     gateHalf: 5.6, gateHeight: 6.0, ringRadius: 3.8, ringTube: 0.2,

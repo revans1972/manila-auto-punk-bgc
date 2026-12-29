@@ -79,6 +79,31 @@ function respawn(c, first, ahead) {
   return false;
 }
 
+/** put tricycle c on a road piece 24-56 m from the player: at the start in front of the bonnet, later out of the camera's view if it can be */
+function respawnNear(c, front) {
+  const [fx, fy] = camFwd(), ca = Math.cos(st.a), sa = Math.sin(st.a);
+  for (let tries = 0; tries < 260; tries++) {
+    const e = G.edges[Math.floor(R() * G.edges.length)]; if (e.len < TS.minEdge) continue;
+    const s = rnd(2, e.len - 2), [x, y] = ptOf(e, s), px = x - st.x, py = y - st.y, d = Math.hypot(px, py);
+    if (d < 24 || d > 56) continue;
+    if (front) { const f = px * ca + py * sa; if (f < 8 || Math.abs(-px * sa + py * ca) > 30) continue; }
+    else if (tries < 180 && (px * fx + py * fy) / d > 0.35) continue;      // first choice: not in the view cone (no pop-in)
+    if (rivals.some(o => o !== c && o.e && Math.hypot(o.x - x, o.y - y) < 9)) continue;
+    place(c, e, s, c.cruise * 0.7); c.x = x; c.y = y; c.cool = 6; return true;
+  }
+  return false;
+}
+/** Rod 28 Dec: tricycles are the street's small traffic - keep at least TS.nearTrikes within TS.nearTrikeDist of the player, always */
+let keepT = 0;
+function keepTricycles(dt, first) {
+  keepT -= dt; if (!first && keepT > 0) return; keepT = 0.7;
+  const trikes = rivals.filter(c => c.kind === 'tricycle' && c.e); if (!trikes.length) return;
+  let near = trikes.filter(c => Math.hypot(c.x - st.x, c.y - st.y) < TS.nearTrikeDist).length;
+  if (near >= TS.nearTrikes) return;
+  const far = trikes.filter(c => Math.hypot(c.x - st.x, c.y - st.y) >= TS.nearTrikeDist && !(c.cool > 0)).sort((a, b) => Math.hypot(b.x - st.x, b.y - st.y) - Math.hypot(a.x - st.x, a.y - st.y));
+  for (const c of far) { if (near >= TS.nearTrikes) break; if (respawnNear(c, first)) near++; }
+}
+
 export function createTraffic(scene, spawn) {
   G = buildRoadGraph(D.R, roadWidth, spawn);
   console.log(`[traffic] road graph: ${G.stats.nodes} nodes, ${G.stats.edges} drivable pieces (${G.stats.junctions} junctions)`);
@@ -94,6 +119,7 @@ export function createTraffic(scene, spawn) {
     if (!respawn(c, true, i < 11)) respawn(c, true, false);
     syncModel(c, 0);
   });
+  keepTricycles(0, true); for (const c of rivals) if (c.e) syncModel(c, 0);
 }
 
 // ---------------------------------------------------------------- per frame
@@ -168,8 +194,8 @@ let clock = 0, idle = 0, started = false;
 export function updateTraffic(dt) {
   if (!G) return;
   if (!started) { idle += dt; if (Math.abs(st.v) > 1 || idle > 40) started = true; else { for (const c of rivals) if (c.e) syncModel(c, 0); return; } } // the street is already full when the player pulls away
-  clock += dt;
-  for (const c of rivals) { if (!c.e) continue; update(c, dt, clock); collide(c); syncModel(c, clock); }
+  clock += dt; keepTricycles(dt, false);
+  for (const c of rivals) { if (!c.e) continue; if (c.cool > 0) c.cool -= dt; update(c, dt, clock); collide(c); syncModel(c, clock); }
 }
 
 /** debug / check hook: how many traffic vehicles are inside the camera view right now (and in front of the near plane) */

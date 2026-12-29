@@ -188,7 +188,25 @@ export function kaching() {
 }
 export const audioDbg = { audio, thump: () => { startAudio(); if (audio.ctx) thump(); }, trafficHonk: () => { const r = rivals.find(x => x.e); if (r) trafficHonk(r); }, level: () => ({ peak: audio.peak, rms: audio.rms, max: audio.max || 0 }), hornOn, hornOff, setHorn, setMuted, startAudio };
 
-/** HOOK (card t_8df7af71, Rod 28 Dec 20:30): animal cargo noises for the jeepney market loads (cockerel crow, hen cluck, pig grunt / squeal), louder on a bump,
- *  crash or hard braking, positioned on the vehicle, obeying the mute button. Not built yet: the jeepney loads are the next card. rides.js will call
- *  animalNoise(kind, loudness 0..1) when a carried animal is jolted. */
-export function animalNoise(kind, loudness = 0.3) { void kind; void loudness; }
+/** Animal noises made in code (m40; used by roofanimals.js and the market loads): 'cockerel' crow (four rising/falling notes), 'hen' cluck, 'grunt' (low pig oink),
+ *  'squeal' (pig squeal, higher and longer). loudness 0..1 = how hard the jolt was. Counted in audio.animals even before audio unlocks (check scripts); obeys the mute button. */
+export function animalNoise(kind, loudness = 0.3) {
+  audio.animals = (audio.animals || 0) + 1; audio.animalLast = kind;
+  const c = audio.ctx; if (!c || c.state !== 'running' || !master || audio.muted) return;
+  const t = c.currentTime, vol = 0.05 + 0.2 * Math.max(0, Math.min(1, loudness));
+  // one voice: sawtooth through two formant filters, pitch path [[time, hz], ...], gain bump over [t0, t1]
+  const voice = (t0, dur, path, g0, formants, vib = 0) => {
+    const o = node(c.createOscillator()), g = node(c.createGain()); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(path[0][1], t + t0); for (const [d, hz] of path.slice(1)) o.frequency.exponentialRampToValueAtTime(hz, t + t0 + d);
+    if (vib) { const l = node(c.createOscillator()), lg = node(c.createGain()); l.frequency.value = vib; lg.gain.value = path[0][1] * 0.06; l.connect(lg); lg.connect(o.frequency); l.start(t + t0); l.stop(t + t0 + dur + 0.05); }
+    g.gain.setValueAtTime(0.0001, t + t0); g.gain.exponentialRampToValueAtTime(g0, t + t0 + 0.03); g.gain.setValueAtTime(g0, t + t0 + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.0005, t + t0 + dur);
+    for (const [fq, q, k] of formants) { const f = node(c.createBiquadFilter()); f.type = 'bandpass'; f.frequency.value = fq; f.Q.value = q; const kg = node(c.createGain()); kg.gain.value = k; o.connect(f); f.connect(kg); kg.connect(g); }
+    g.connect(master); o.start(t + t0); o.stop(t + t0 + dur + 0.05);
+  };
+  if (kind === 'cockerel') {   // cock-a-doodle-DOO: rise, drop, rise, long falling note
+    const F = [[1300, 6, 1], [2600, 8, 0.5]];
+    voice(0, 0.2, [[0, 620], [0.2, 880]], vol, F); voice(0.22, 0.14, [[0, 900], [0.14, 700]], vol * 0.9, F); voice(0.38, 0.18, [[0, 760], [0.18, 1050]], vol, F); voice(0.58, 0.7, [[0, 1100], [0.08, 1180], [0.7, 640]], vol * 1.1, F, 9);
+  } else if (kind === 'hen') { for (let i = 0; i < 3; i++) voice(i * 0.1, 0.07, [[0, 700 + i * 60], [0.07, 520]], vol * 0.7, [[1500, 6, 1]]); }
+  else if (kind === 'grunt') { voice(0, 0.22, [[0, 150], [0.22, 95]], vol * 1.1, [[420, 4, 1], [900, 5, 0.4]], 28); voice(0.26, 0.2, [[0, 140], [0.2, 90]], vol, [[420, 4, 1], [900, 5, 0.4]], 28); }
+  else if (kind === 'squeal') { voice(0, 0.75, [[0, 650], [0.2, 1500], [0.45, 1100], [0.75, 780]], vol * 0.9, [[1700, 5, 1], [3000, 6, 0.5]], 14); voice(0.05, 0.6, [[0, 330], [0.6, 400]], vol * 0.4, [[800, 4, 1]], 20); }
+}

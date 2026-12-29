@@ -246,6 +246,7 @@ function pay() {
   if (f.bonus > 0) lines.push(t('tip_fast') + ' +' + f.bonus); if (f.cut > 0) lines.push(t('tip_bumps') + ' -' + f.cut);
   earnFare(f.pay, tr('why_fare')); data.stats.fares++; ride.stats.paid++; ride.stats.earned += f.pay; if (!data.known.includes(o.drop.name)) data.known.push(o.drop.name); commit();
   kaching(); ride.paid = { pay: f.pay, bonus: f.bonus, cut: f.cut, at: performance.now() }; setPhone({ kind: 'paid', pay: f.pay, lines }); showPayout(f.pay, o.drop.name, lines);
+  clearDestination();   // robot2: the ARRIVE banner (DROP-OFF - 9 m to go) used to stay under the fare-paid popup for another 1.5 s; the ride is paid, so the route and its banner go now
 }
 
 export function updateRides(dt, now) {

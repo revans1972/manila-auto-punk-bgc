@@ -197,7 +197,7 @@ function toggle() { if (auto.on) cancelAuto(); else startAuto(); }
 export function initAutoGarage() {
   const d = document, tap = (e, fn) => { let t = 0; e.addEventListener('pointerdown', ev => { ev.preventDefault(); ev.stopPropagation(); const n = Date.now(); if (n - t < 250) return; t = n; fn(ev); }); };
   const s = d.createElement('style');
-  s.textContent = `#gogar{position:fixed;display:none;top:calc(var(--T,8px) + 46px);left:calc(var(--L,8px) + 102px);height:36px;min-width:84px;max-width:120px;box-sizing:border-box;padding:0 8px;border-radius:9px;background:#ff4d3d33;border:2px solid #ff4d3d;color:#fff;font:900 11px/32px sans-serif;letter-spacing:.5px;text-align:center;white-space:nowrap;z-index:13;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+  s.textContent = `#gogar{position:fixed;display:none;top:calc(var(--T,8px) + 46px);left:calc(var(--L,8px) + 110px);height:36px;min-width:84px;max-width:120px;box-sizing:border-box;padding:0 8px;border-radius:9px;background:#ff4d3d33;border:2px solid #ff4d3d;color:#fff;font:900 11px/32px sans-serif;letter-spacing:.5px;text-align:center;white-space:nowrap;z-index:13;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #gogar.busy{background:#2fe6ff33;border-color:#2fe6ff}#gogar.flash{animation:gogf .6s infinite alternate}
 @keyframes gogf{from{background:#ff4d3d33;box-shadow:0 0 4px #ff4d3d}to{background:#ff4d3dcc;box-shadow:0 0 16px #ff4d3d}}
 #gofade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:90;transition:opacity .35s}`;

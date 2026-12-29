@@ -31,7 +31,7 @@ body.swapped #brkb{right:auto;left:calc(var(--u)*1.35 + var(--gap))}
 body.swapped #boostb{right:auto;left:calc(var(--u)*.175)}
 body.swapped #hornb{right:auto;left:calc(var(--L) + var(--u)*1.35 + var(--gap))}
 body #swapb{top:var(--T);left:var(--L);width:44px;height:44px;line-height:40px;font-size:22px}
-body #raceb{top:var(--T);left:calc(var(--L) + 50px);min-width:52px;height:44px;line-height:40px;font-size:12px}   /* fix1: RACE one tap, top-left beside swap */
+body #raceb{top:var(--T);left:calc(var(--L) + 50px);min-width:52px;max-width:56px;padding:0 2px;overflow:hidden;white-space:nowrap;height:44px;line-height:40px;font-size:12px}   /* fix1: RACE one tap, top-left beside swap */
 body #wallet{left:calc(var(--L) + 108px);max-width:min(172px,calc(100vw - 290px))}
 body.land #racehud{top:var(--T);left:calc(var(--L) + 292px)}
 body #dmg{top:calc(var(--T) + 50px);left:var(--L);width:96px}
@@ -165,6 +165,8 @@ function build() {
   // choosing GARAGE / EXIT closes the menu (capture phase: those buttons stop propagation themselves)
   for (const id of ['mapbtn', 'garb', 'exitb']) { const e = $(id); if (e) e.addEventListener('pointerdown', () => setTimeout(() => setMenu(false), 0), true); }
   addEventListener('keydown', e => { if (e.key === 'Escape' && menuOpen) setMenu(false); });
+  // robot2: the RACE button says RESTART / KARERA during and after a race: shrink the type until it fits its 56 px, so it never runs into the wallet beside it
+  const rb = $('raceb'); if (rb) { const fitRace = () => { rb.style.removeProperty('font-size'); let f = 12; while (f > 8 && rb.scrollWidth > rb.clientWidth + 1) { f -= 1; rb.style.setProperty('font-size', f + 'px', 'important'); } }; new MutationObserver(fitRace).observe(rb, { childList: true, characterData: true, subtree: true }); fitRace(); }
 }
 
 // ---------- start overlay ----------

@@ -115,7 +115,8 @@ function refresh() {
   set(els.liv, garage.livery); set(els.col, garage.colour); set(els.roof, garage.roof); set(els.glow, garage.glow);
   els.lights.classList.toggle('sel', garage.lights); els.flags.classList.toggle('sel', garage.flags);
 }
-export function toggle(on = !garage.open) { garage.open = on; panel.classList.toggle('on', on); if (on) { const s = els.liv[garage.livery]; if (s && s.scrollIntoView) s.scrollIntoView({ block: 'nearest' }); } }
+export function toggle(on = !garage.open) { garage.open = on; panel.classList.toggle('on', on); if (on) { refresh();   // m49: re-list the owned vehicles each time the panel opens (a jeepney bought a minute ago must show)
+     const s = els.liv[garage.livery]; if (s && s.scrollIntoView) s.scrollIntoView({ block: 'nearest' }); } }
 
 export function initGarage() {
   load();

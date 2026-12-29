@@ -120,7 +120,9 @@ const SEATS = {
     { p: [0.4, 1.0, 0.08], ry: Math.PI, pose: 'sit', k: 0.72 }],   // m48: the sixth (a kid) sits ON the laps of the sidecar pair (stacked), small so the head stays under the roof
   jeepney: [
     { p: [-0.62, 0.6, 0.2], ry: Math.PI / 2, pose: 'sit' }, { p: [0.62, 0.6, 0.2], ry: -Math.PI / 2, pose: 'sit' },
-    { p: [-0.62, 0.6, 1.4], ry: Math.PI / 2, pose: 'sit' }, { p: [0.62, 0.6, 1.4], ry: -Math.PI / 2, pose: 'sit' }],
+    { p: [-0.62, 0.6, 1.4], ry: Math.PI / 2, pose: 'sit' }, { p: [0.62, 0.6, 1.4], ry: -Math.PI / 2, pose: 'sit' },
+    { p: [-0.62, 0.6, 2.6], ry: Math.PI / 2, pose: 'sit' }, { p: [0.62, 0.6, 2.6], ry: -Math.PI / 2, pose: 'sit' },   // m49: rows 3-4 down the benches
+    { p: [-0.5, 0.42, 3.5], ry: 0, pose: 'idle' }, { p: [0.5, 0.42, 3.5], ry: 0, pose: 'idle' }],   // riders 7-8 stand on the rear step, hanging on (the classic jeepney sabit), where the player can see them
 };
 const V3 = new T.Vector3();
 function spawnCrew(o) {
@@ -244,6 +246,8 @@ const stopped = () => Math.abs(st.v) <= R.stopSpeed;
 function pay() {
   const o = ride.offer, veh = vehicleNow(), secs = (performance.now() - ride.t0) / 1000, dmg = Math.max(0, st.damage - ride.dmg0), cr = st.crashes - ride.crashes0;
   const f = fareFor(o, veh, secs, dmg, cr), lines = [];
+  const grp = o.party >= 3 && veh.id === 'jeepney';   // m49 career step 3: a jeepney group fare (3-8 riders), counted in the save
+  if (grp) { lines.unshift(t('group_fare', { n: o.party })); const S = data.stats; S.groupFares = (S.groupFares || 0) + 1; S.groupEarned = (S.groupEarned || 0) + f.pay; S.bestGroup = Math.max(S.bestGroup || 0, f.pay); }
   if (f.bonus > 0) lines.push(t('tip_fast') + ' +' + f.bonus); if (f.cut > 0) lines.push(t('tip_bumps') + ' -' + f.cut);
   earn(f.pay, tr('why_fare')); data.stats.fares++; ride.stats.paid++; ride.stats.earned += f.pay; if (!data.known.includes(o.drop.name)) data.known.push(o.drop.name); commit();
   kaching(); ride.paid = { pay: f.pay, bonus: f.bonus, cut: f.cut, at: performance.now() }; setPhone({ kind: 'paid', pay: f.pay, lines }); showPayout(f.pay, o.drop.name, lines);

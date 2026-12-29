@@ -8,7 +8,7 @@ export const STRINGS = {
     pickup: 'Pick-up', dropoff: 'Drop-off', fare: 'Fare', people_one: '{n} passenger', people_many: '{n} passengers',
     go_pickup: 'Go to {name}', go_dropoff: 'Take them to {place}', pick_wait: 'Stop next to {name}', on_board: 'On board',
     km: 'km', m: 'm', turn_left: 'Turn left', turn_right: 'Turn right', straight: 'Straight on', arrive: 'You have arrived',
-    fare_paid: 'Fare paid', credits: 'cr', tip_fast: 'Fast trip bonus', tip_bumps: 'Bumps cost you', thanks: 'Salamat po!',
+    fare_paid: 'Fare paid', group_fare: 'Group fare: {n} riders', credits: 'cr', tip_fast: 'Fast trip bonus', tip_bumps: 'Bumps cost you', thanks: 'Salamat po!',
     cancelled: 'Ride cancelled', missed: 'Request expired', phone_big: 'tap to enlarge', no_route: 'No road route',
     vehicles: 'VEHICLES', buy: 'BUY', owned: 'OWNED', drive: 'DRIVE', driving: 'DRIVING', soon: 'COMING SOON', locked_cost: '{n} cr',
     not_enough: 'Not enough credits', bought: '{name} bought', switched: 'Now driving the {name}', seats: '{n} seats',
@@ -124,7 +124,8 @@ export const STRINGS = {
     pickup: 'Sundo', dropoff: 'Baba', fare: 'Pamasahe', people_one: '{n} pasahero', people_many: '{n} pasahero',   // jen? (every Tagalog word in this line is unchecked)
     go_pickup: 'Pumunta kay {name}', go_dropoff: 'Ihatid sila sa {place}', pick_wait: 'Huminto sa tabi ni {name}', on_board: 'Sakay na',   // jen? (every Tagalog word in this line is unchecked)
     km: 'km', m: 'm', turn_left: 'Kaliwa', turn_right: 'Kanan', straight: 'Diretso', arrive: 'Nandito na kayo',   // jen? (every Tagalog word in this line is unchecked)
-    fare_paid: 'Bayad na ang pamasahe', credits: 'cr', tip_fast: 'Bonus sa bilis', tip_bumps: 'Bawas sa mga bangga', thanks: 'Salamat po!',   // jen? (every Tagalog word in this line is unchecked)
+    fare_paid: 'Bayad na ang pamasahe', group_fare: 'Pamasahe ng grupo: {n} sakay',   // jen?
+     credits: 'cr', tip_fast: 'Bonus sa bilis', tip_bumps: 'Bawas sa mga bangga', thanks: 'Salamat po!',   // jen? (every Tagalog word in this line is unchecked)
     cancelled: 'Kinansela ang sakay', missed: 'Lumipas ang hiling', phone_big: 'pindutin para lakihan', no_route: 'Walang daan',   // jen? (every Tagalog word in this line is unchecked)
     vehicles: 'MGA SASAKYAN', buy: 'BILHIN', owned: 'PAG-AARI', drive: 'MANEHUHIN', driving: 'NAGMAMANEHO', soon: 'MALAPIT NA', locked_cost: '{n} cr',   // jen? (every Tagalog word in this line is unchecked)
     not_enough: 'Kulang ang credits', bought: 'Nabili ang {name}', switched: 'Ngayon ay {name} ang minamaneho', seats: '{n} upuan',   // jen? (every Tagalog word in this line is unchecked)

@@ -9,7 +9,7 @@
 export const VEHICLES = [
   { id: 'tricycle', cls: 'tricycle', name: 'Tricycle', model: 'tricycle', ladder: 0, price: 0, seats: 3, party: 6, repairK: 0.3, owned: true,
     drive: { vmax: 0.64, accel: 0.78, turn: 1.35 }, customers: 'short cheap hops', note: 'Where everyone starts. Small, nippy, tight turns.' },
-  { id: 'jeepney', cls: 'jeepney', name: 'Jeepney', model: 'jeepney', ladder: 1, price: 1800, seats: 16, party: 4, repairK: 1,
+  { id: 'jeepney', cls: 'jeepney', name: 'Jeepney', model: 'jeepney', ladder: 1, price: 1800, seats: 16, party: 8, repairK: 1,
     drive: { vmax: 1, accel: 1, turn: 1 }, customers: 'families and market loads', note: 'Faster, bigger, more passengers. Earn it from ride requests.' },
   { id: 'tuner', cls: 'tuner', name: 'Street Tuner', ladder: 2, price: 9000, seats: 4, party: 3, soon: true, repairK: 1.5, badge: { shape: 'bolt', a: '#ff3d7f', b: '#ffd34d' },
     customers: 'night-out crowds', note: 'Low, wide, big wing, under-glow. Coming soon.' },

@@ -371,7 +371,7 @@ export const SETTINGS = {
     pickupDist: [80, 320], tripDist: [260, 1200],     // straight-line metres: player -> passenger, passenger -> drop-off
     arrive: 9, stopSpeed: 1.8, dwell: 0.6, board: 1.5, // within this many metres + slower than this (m/s) for dwell seconds = stopped; boarding / getting out time (s)
     pay: { base: 24, perMetre: 0.14, speedBonus: 0.35, parSpeed: 9.5, dmgCut: 0.02, minK: 0.4 },   // per head: base + route metres x perMetre; up to +35 % if faster than par; -2 % per damage point taken, never below 40 %
-    party: { tricycle: [[1, 16], [2, 22], [3, 24], [4, 18], [5, 12], [6, 8]], jeepney: [[1, 20], [2, 30], [3, 30], [4, 20]] },   // [people, weight]
+    party: { tricycle: [[1, 16], [2, 22], [3, 24], [4, 18], [5, 12], [6, 8]], jeepney: [[3, 26], [4, 24], [5, 20], [6, 14], [7, 10], [8, 6]] },   // [people, weight]
     cram: { slowPerHead: 0.045, wobble: 0.045, squash: 0.03, squashBounce: 0.012, laughEvery: [4, 9] },   // m48: body height squash per extra head (springs), extra bounce on bumps, seconds between laughs/clucks        // more than the seats: top speed -4.5 % per extra head, and the body rolls a little
     roadArrows: true,                                 // soft arrows on the road ahead (menu switch ARROWS, remembered)
     arrows: { n: 9, spacing: 7, ahead: 8, size: 1.5 },

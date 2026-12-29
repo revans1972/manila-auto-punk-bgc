@@ -255,6 +255,7 @@ export const SETTINGS = {
     boostAccel: 14, boostVmax: 36,  // boost adds this much acceleration and lifts the cap to 130 km/h
     boostTime: 3, boostRecharge: 8, // seconds of boost, then seconds before it can fire again
     reverseAccel: 14, vmin: -8,
+    // vehicles come from data/vehicles.js (drive multipliers); the jeepney is 1, the tricycle lower top speed and tighter turning
     bounce: 0.4, bounceMin: 3,      // fraction of impact speed given back as a bounce, and the smallest bounce (m/s)
     hitMin: 2.5, hitCooldown: 0.45, // below this speed a touch is a scrape (no damage); seconds between damage hits
     damagePerMs: 2.2,               // damage points per m/s of impact speed (0-100 total)
@@ -307,7 +308,7 @@ export const SETTINGS = {
   },
   // ---- credits (the only money in the game; no real money, no ads, no purchases). Prices and rates are ALL here. ----
   credits: {
-    start: 800,                       // enough for one full repair
+    start: 150,                       // career start (the tricycle repairs at repairK x the price; the free patch-up means nobody is stuck)
     repairPerPct: 8,                  // credits per 1 % of damage repaired (full repair = 800)
     repairTime: 3,                    // seconds the mechanic takes (paid)
     patchTo: 50, patchTime: 22,       // free patch-up: damage goes down to this %, takes this many seconds
@@ -315,6 +316,19 @@ export const SETTINGS = {
     clean: { metres: 250, pay: 15 },  // clean driving: paid per this many metres since the last damaging hit
     fare: { base: 30, perMetre: 0.22, stopRadius: 9, stopSpeed: 1.6, dwell: 1.0, minTrip: 110, maxTrip: 650, cooldown: 25 },   // passenger at a marked stop
     saveKey: 'manila-save-v1',
+  },
+  // ---- ride requests (card t_8df7af71): the fictional ride app 'Sakay!' on the in-game phone ----
+  rides: {
+    firstOffer: 5, gap: [8, 18], answer: 8,           // seconds: first request after the start, pause between requests, time to answer one
+    pickupDist: [80, 320], tripDist: [260, 1200],     // straight-line metres: player -> passenger, passenger -> drop-off
+    arrive: 9, stopSpeed: 1.8, dwell: 0.6, board: 1.5, // within this many metres + slower than this (m/s) for dwell seconds = stopped; boarding / getting out time (s)
+    pay: { base: 24, perMetre: 0.14, speedBonus: 0.35, parSpeed: 9.5, dmgCut: 0.02, minK: 0.4 },   // per head: base + route metres x perMetre; up to +35 % if faster than par; -2 % per damage point taken, never below 40 %
+    party: { tricycle: [[1, 30], [2, 28], [3, 22], [4, 12], [5, 8]], jeepney: [[1, 20], [2, 30], [3, 30], [4, 20]] },   // [people, weight]
+    cram: { slowPerHead: 0.045, wobble: 0.045 },        // more than the seats: top speed -4.5 % per extra head, and the body rolls a little
+    roadArrows: true,                                 // soft arrows on the road ahead (menu switch ARROWS, remembered)
+    arrows: { n: 9, spacing: 7, ahead: 8, size: 1.5 },
+    speedAvg: 10.5, overhead: 12,                      // used by the balance estimate only: m/s on a ride, seconds per ride lost to boarding + stopping
+    targetMinutes: [10, 12],                           // balance aim: minutes of rides to afford the jeepney from the start
   },
   // ---- the two garages: open workshop fronts in the slice. Placed by search (garages.js) on free pavement-side plots ----
   garages: {

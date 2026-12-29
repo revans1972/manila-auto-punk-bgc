@@ -248,9 +248,11 @@ export function updatePeople(dt) {
 
 // ------------------------------------------------------------------------------------------------ passengers (career card): a person at the kerb who waves, or sits
 /** Make one person for the passenger card. pose: 'wave' | 'idle' | 'sit' | 'walk'. Returns { root, setPose, update(dt), model }. Origin = feet (sit: the seat plane). */
-export function makePassenger(model = 0, pose = 'wave') {
-  const inst = makeInstance(model % S.models, 'near'); inst.root.visible = true;
+export function makePassenger(model = 0, pose = 'wave', lod = 'near') {
+  const inst = makeInstance(model % S.models, lod); inst.root.visible = true;
   const api = { root: inst.root, model, inst, setPose(p) { setClip(inst, p, 0.2); inst.acts[p].timeScale = 1; }, update(dt) { inst.mixer.update(dt); } };
   api.setPose(pose); return api;
 }
+/** turn a root so the person faces world heading `yaw` (game angle: x east, y north) */
+export const faceYaw = (root, yaw) => { root.rotation.y = Math.atan2(Math.cos(yaw), -Math.sin(yaw)); };
 export const peopleDbg = { people, makePassenger, update: updatePeople, models: MODELS };

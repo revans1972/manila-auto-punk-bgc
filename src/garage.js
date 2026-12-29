@@ -3,8 +3,12 @@
 // localStorage. All numbers and lists: SETTINGS.garage. Names are invented.
 import * as T from '../vendor/three.module.min.js';
 import { mergeGeometries } from '../vendor/jsm/utils/BufferGeometryUtils.js';
-import { makeJeepney, JEEPNEYS, VM } from './vehicles.js';
-import { car, SIZE } from './car.js';
+import { makeJeepney, makeTricycle, JEEPNEYS, TRICYCLES, VM } from './vehicles.js';
+import { car, SIZE, refitProxy } from './car.js';
+import { current, onVehicle, ownedList, drive } from './career.js';
+import { BY_ID } from '../data/vehicles.js';
+import { t } from './i18n.js';
+import { say } from './ui.js';
 import { onTick } from './daycycle.js';
 import { audio, previewHorn } from './audio.js';
 import { SETTINGS } from './settings.js';
@@ -13,16 +17,16 @@ import { bindBody } from './damage.js';
 import { owns, effects, onEffects } from './wallet.js';
 
 const S = SETTINGS.garage;
-export const garage = { open: false, livery: 0, colour: 0, roof: 0, lights: false, flags: false, glow: 0, applied: 0 };
+export const garage = { open: false, trike: 0, livery: 0, colour: 0, roof: 0, lights: false, flags: false, glow: 0, applied: 0 };
 const hex = n => '#' + n.toString(16).padStart(6, '0');
 const clampI = (v, n) => Math.max(0, Math.min(n - 1, v | 0));
 
 function load() {
   try { const o = data.garage; if (!o) return;
-    garage.livery = clampI(o.livery, JEEPNEYS.length); garage.colour = clampI(o.colour, S.colours.length); garage.roof = clampI(o.roof, S.roofNames.length);
+    garage.trike = clampI(o.trike, TRICYCLES.length); garage.livery = clampI(o.livery, JEEPNEYS.length); garage.colour = clampI(o.colour, S.colours.length); garage.roof = clampI(o.roof, S.roofNames.length);
     garage.glow = clampI(o.glow, S.glows.length); garage.lights = !!o.lights; garage.flags = !!o.flags; } catch (e) {}
 }
-function save() { const { livery, colour, roof, lights, flags, glow } = garage; data.garage = { livery, colour, roof, lights, flags, glow }; commit(); }
+function save() { const { trike, livery, colour, roof, lights, flags, glow } = garage; data.garage = { trike, livery, colour, roof, lights, flags, glow }; commit(); }
 
 // ---- decoration geometry (built once; one mesh each, so +3 draw calls at most) ----
 const colGeo = (g, c) => { if (g.attributes.uv) g.deleteAttribute('uv'); const k = new T.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = k.r; a[i * 3 + 1] = k.g; a[i * 3 + 2] = k.b; } g.setAttribute('color', new T.BufferAttribute(a, 3)); return g; };
@@ -59,11 +63,11 @@ function liveryRow() {
 
 /** Rebuild the jeepney body from the current choices (shared materials are cached per combination) and refresh the decorations. */
 export function applyGarage() {
-  const nb = makeJeepney(liveryRow());
+  const veh = current(), row = liveryRow(), nb = veh.id === 'jeepney' ? makeJeepney(row) : makeTricycle(TRICYCLES[garage.trike % TRICYCLES.length]);
   nb.userData.noCast = true; nb.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = o.name !== 'shadow' && o.name !== 'glow'; } });
   if (body) { car.remove(body); }
-  car.add(nb); body = nb; bindBody(nb); SIZE.length = nb.userData.length; SIZE.width = nb.userData.width;
-  bulbs.visible = garage.lights; flags.visible = garage.flags;
+  car.add(nb); body = nb; bindBody(nb); SIZE.length = nb.userData.length; SIZE.width = nb.userData.width; refitProxy(nb, veh.id === 'jeepney' ? row : TRICYCLES[garage.trike % TRICYCLES.length]);
+  bulbs.visible = garage.lights && veh.id === 'jeepney'; flags.visible = garage.flags && veh.id === 'jeepney';
   const gc = effects().glow ? S.glows[garage.glow] : null; glowM.visible = gc != null; if (gc != null) glowMat.color.setHex(gc);
   garage.applied++; save(); refresh();
 }
@@ -95,15 +99,19 @@ function build() {
   els.btn = $c('div', null, 'GARAGE', null, () => toggle()); els.btn.id = 'garb'; document.body.appendChild(els.btn);
   panel = $c('div'); panel.id = 'garp'; document.body.appendChild(panel);
   const h = $c('h3', null, 'GARAGE', panel); const x = $c('div', null, '\u2715', h, () => toggle(false)); x.id = 'garx';
-  const g1 = section('Livery'); els.liv = JEEPNEYS.map((r, i) => { const e = $c('div', 'gl', null, g1, () => { garage.livery = i; applyGarage(); }); const sw = $c('i', null, null, e); sw.style.background = `linear-gradient(90deg,${hex(r.base)} 0 40%,${hex(r.a)} 40% 70%,${hex(r.b)} 70%)`; e.appendChild(document.createTextNode(r.name)); return e; });
-  const g2 = section('Body colour'); els.col = S.colours.map((c, i) => { const e = $c('div', 'gs', c == null ? '\u2022' : '', g2, () => { garage.colour = i; applyGarage(); }); e.style.background = c == null ? '#ffffff22' : hex(c); return e; });
-  const g3 = section('Roof sign'); els.roof = S.roofNames.map((n, i) => $c('div', 'gn', n ?? 'ORIGINAL', g3, () => { garage.roof = i; applyGarage(); }));
-  const g4 = section('Decoration'); els.lights = $c('div', 'gt', 'STRING LIGHTS', g4, () => { garage.lights = !garage.lights; applyGarage(); }); els.flags = $c('div', 'gt', 'TASSELS + FLAGS', g4, () => { garage.flags = !garage.flags; applyGarage(); });
+  const gv = section(t('vehicles')); els.veh = []; els.vehBox = gv;
+  const gt = section('Tricycle paint'); els.trk = TRICYCLES.map((r, i) => { const e = $c('div', 'gl', null, gt, () => { garage.trike = i; applyGarage(); }); const sw = $c('i', null, null, e); sw.style.background = `linear-gradient(90deg,${hex(r.base)} 0 40%,${hex(r.a)} 40% 70%,${hex(r.b)} 70%)`; e.appendChild(document.createTextNode(r.name)); return e; }); els.trkSec = [gt.previousSibling, gt];
+  const g1 = section('Livery'); els.jeep = [g1.previousSibling, g1]; els.liv = JEEPNEYS.map((r, i) => { const e = $c('div', 'gl', null, g1, () => { garage.livery = i; applyGarage(); }); const sw = $c('i', null, null, e); sw.style.background = `linear-gradient(90deg,${hex(r.base)} 0 40%,${hex(r.a)} 40% 70%,${hex(r.b)} 70%)`; e.appendChild(document.createTextNode(r.name)); return e; });
+  const g2 = section('Body colour'); els.jeep.push(g2.previousSibling, g2); els.col = S.colours.map((c, i) => { const e = $c('div', 'gs', c == null ? '\u2022' : '', g2, () => { garage.colour = i; applyGarage(); }); e.style.background = c == null ? '#ffffff22' : hex(c); return e; });
+  const g3 = section('Roof sign'); els.jeep.push(g3.previousSibling, g3); els.roof = S.roofNames.map((n, i) => $c('div', 'gn', n ?? 'ORIGINAL', g3, () => { garage.roof = i; applyGarage(); }));
+  const g4 = section('Decoration'); els.jeep.push(g4.previousSibling, g4); els.lights = $c('div', 'gt', 'STRING LIGHTS', g4, () => { garage.lights = !garage.lights; applyGarage(); }); els.flags = $c('div', 'gt', 'TASSELS + FLAGS', g4, () => { garage.flags = !garage.flags; applyGarage(); });
   const g6 = section('Horn (tap to hear)'); els.horn = SETTINGS.audio.horns.map((n, i) => { const e = $c('div', 'gt ghorn', n, g6, () => previewHorn(i)); if (i === audio.horn) e.classList.add('sel'); return e; });
   const g5 = section('Underglow'); els.glow = S.glows.map((c, i) => { const e = $c('div', 'gs', c == null ? 'off' : '', g5, () => { if (i && !owns('underglow')) { e.textContent = 'buy'; setTimeout(() => { e.textContent = ''; }, 900); return; } garage.glow = i; applyGarage(); }); e.style.background = c == null ? '#ffffff22' : hex(c); return e; });
 }
 function refresh() {
   if (!panel) return; const set = (list, i) => list.forEach((e, k) => e.classList.toggle('sel', k === i));
+  const jp = current().id === 'jeepney'; for (const e of els.jeep) e.style.display = jp ? '' : 'none'; for (const e of els.trkSec) e.style.display = jp ? 'none' : '';
+  set(els.trk, garage.trike); els.vehBox.innerHTML = ''; for (const id of ownedList()) { const v = BY_ID[id]; const e = $c('div', 'gt' + (current().id === id ? ' sel' : ''), v.name, els.vehBox, () => { if (drive(id)) say(t('switched', { name: v.name }), '', false); }); void e; }
   set(els.liv, garage.livery); set(els.col, garage.colour); set(els.roof, garage.roof); set(els.glow, garage.glow);
   els.lights.classList.toggle('sel', garage.lights); els.flags.classList.toggle('sel', garage.flags);
 }
@@ -119,7 +127,7 @@ export function initGarage() {
   bulbs = bm; flags = fm; car.add(bm, fm, glowM);
   onEffects(e => { const gc = e.glow ? S.glows[garage.glow] : null; glowM.visible = gc != null; if (gc != null) glowMat.color.setHex(gc); });
   onTick(d => { glowMat.opacity = S.glowStrength * (0.55 + 0.45 * Math.min(1, d.lights * 1.5)); });
-  body = car.children.find(c => c.userData && c.userData.kind === 'jeepney') || null;
-  build(); applyGarage();
+  body = car.children.find(c => c.userData && (c.userData.kind === 'jeepney' || c.userData.kind === 'tricycle')) || null;
+  build(); applyGarage(); onVehicle(() => applyGarage());
   addEventListener('keydown', e => { if (e.key === 'g' || e.key === 'G') toggle(); if (e.key === 'Escape' && garage.open) toggle(false); });
 }

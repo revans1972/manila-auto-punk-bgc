@@ -3,6 +3,9 @@
 // MAP / RACE / GARAGE / SOUND / EXIT / FULL SCREEN / quality readout. The round mini-map is a small disc in the top-right corner under MENU
 // (never on the road); tap it to fold it to a small chip, tap the chip to bring it back (remembered).
 // Self-tests (used by check/check.py): window.__hudOverlaps(), __hudSmall(), __hudCovered().
+import { free, setFree } from './career.js';
+import { setArrows, ride } from './rides.js';
+import { t, getLang, setLang } from './i18n.js';
 const d = document, $ = id => d.getElementById(id);
 const FS_MSG = 'For full screen: open in Chrome/Safari and Add to Home Screen';
 
@@ -27,6 +30,7 @@ body.swapped #hornb{right:auto;left:calc(var(--L) + var(--u)*1.35 + var(--gap))}
 body #swapb{top:var(--T);left:var(--L);width:44px;height:44px;line-height:40px;font-size:22px}
 body #raceb{top:var(--T);left:calc(var(--L) + 50px);min-width:52px;height:44px;line-height:40px;font-size:12px}   /* fix1: RACE one tap, top-left beside swap */
 body #wallet{left:calc(var(--L) + 108px);max-width:min(172px,calc(100vw - 290px))}
+body.land #racehud{top:var(--T);left:calc(var(--L) + 292px)}
 body #dmg{top:calc(var(--T) + 50px);left:var(--L);width:96px}
 body #racehud{top:calc(var(--T) + 82px);left:var(--L)}
 body #mini{left:auto!important;right:var(--R);bottom:auto!important;top:calc(var(--T) + 50px);margin-left:0!important;transform:none!important;pointer-events:auto!important;touch-action:manipulation;z-index:12}
@@ -44,7 +48,7 @@ body #menub.open{background:#0ff4;border-color:#fff}
 #hudbd{position:fixed;inset:0;z-index:36;display:none;background:#0006;touch-action:none}
 #hudmenu{position:fixed;z-index:40;display:none;top:calc(var(--T) + 50px);right:var(--R);width:min(300px,calc(100vw - 16px));box-sizing:border-box;max-height:calc(var(--vh,100vh) - var(--T) - 58px);overflow-y:auto;-webkit-overflow-scrolling:touch;background:#0b0818f2;border:2px solid #2fe6ff;border-radius:14px;padding:8px;color:#e8f6ff;font:12px/1.3 sans-serif;grid-template-columns:1fr 1fr;gap:8px}
 #hudmenu.on,#hudbd.on{display:grid}
-body.land #hudmenu{width:min(470px,calc(var(--vw,100vw) - 16px));grid-template-columns:repeat(4,1fr)}body.land #hudstat{grid-column:1/5}body.land #hudmenu .fs2{grid-column:auto}body.land #hudmenu .wide{grid-column:auto}#hudbd.on{display:block}
+body.land #hudmenu{width:min(580px,calc(var(--vw,100vw) - 16px));grid-template-columns:repeat(5,1fr)}body.land #hudstat{grid-column:1/6}body.land #hudmenu .fs2{grid-column:auto}body.land #hudmenu .wide{grid-column:auto}#hudbd.on{display:block}
 #hudmenu .mb,#hudmenu #mapbtn,#hudmenu #garb,#hudmenu #sndb,#hudmenu #exitb{position:static!important;display:block;box-sizing:border-box;min-width:0;width:auto!important;height:46px!important;margin:0;padding:0 8px;border-radius:10px;text-align:center;line-height:42px!important;font:800 13px/42px sans-serif!important;user-select:none;-webkit-user-select:none;touch-action:manipulation;opacity:1!important;transform:none!important;bottom:auto!important}
 #hudmenu .mb{background:#7a5cff33;border:2px solid #7a5cff;color:#e6dcff}
 #hudmenu .wide{grid-column:1/3}
@@ -133,6 +137,8 @@ function build() {
   const tg = mk('div', 'minitog', 'MAP'); let off = false; try { off = localStorage.getItem('minioff') === '1'; } catch (x) { /* ignore */ }
   const setMini = v => { d.body.classList.toggle('minioff', v); try { localStorage.setItem('minioff', v ? '1' : '0'); } catch (x) { /* ignore */ } }; setMini(off);
   tap(tg, () => setMini(false)); const mn = $('mini'); if (mn) tap(mn, () => setMini(true));
+  const fr = mk('div', 'freeb', free ? t('menu_career') : t('menu_free'), menu, 'mb'), ar = mk('div', 'arrowb', t('menu_arrows') + (ride.arrows ? ' ON' : ' OFF'), menu, 'mb'), lg = mk('div', 'langb', getLang() === 'en' ? 'TAGALOG' : 'ENGLISH', menu, 'mb');
+  tap(fr, () => setFree(!free)); tap(ar, () => { setArrows(!ride.arrows); ar.textContent = t('menu_arrows') + (ride.arrows ? ' ON' : ' OFF'); }); tap(lg, () => { setLang(getLang() === 'en' ? 'tl' : 'en'); location.reload(); });
   const fm = mk('div', 'fsmenu', 'FULL SCREEN', menu, 'mb fs2'); const cp = mk('div', 'statcopy', 'COPY', menu, 'mb');
   mk('div', 'hudstat', '', menu); // readout after its copy button
   cp.classList.add('wide');
@@ -160,9 +166,9 @@ function startOverlay() {
 }
 
 // ---------- self-tests ----------
-const GROUPS = ['swapb', 'raceb', 'dmg', 'racehud', 'speed', 'clock', 'menub', 'fsb', 'minitog', 'minilab', 'left', 'right', 'gasb', 'brkb', 'boostb', 'hornb', 'mini', 'credit', 'hornlab', 'turnhint', 'wallet', 'gobanner'];
+const GROUPS = ['phone', 'swapb', 'raceb', 'dmg', 'racehud', 'speed', 'clock', 'menub', 'fsb', 'minitog', 'minilab', 'left', 'right', 'gasb', 'brkb', 'boostb', 'hornb', 'mini', 'credit', 'hornlab', 'turnhint', 'wallet', 'gobanner'];
 const CONTROLS = ['swapb', 'raceb', 'minitog', 'menub', 'fsb', 'left', 'right', 'gasb', 'brkb', 'boostb', 'hornb'];
-const MENU_ITEMS = ['mapbtn', 'garb', 'sndb', 'exitb', 'fsmenu', 'statcopy', 'hudstat'];
+const MENU_ITEMS = ['mapbtn', 'garb', 'sndb', 'exitb', 'freeb', 'arrowb', 'langb', 'fsmenu', 'statcopy', 'hudstat'];
 function visibleRect(id) {
   const e = $(id); if (!e) return null; const cs = getComputedStyle(e);
   if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < 0.05) return null;
@@ -183,12 +189,12 @@ window.__hudOverlaps = function () {
 };
 /** touch controls smaller than 44 css px */
 window.__hudSmall = function () {
-  const out = []; for (const id of (menuOpen ? ['menub', 'fsb', 'mapbtn', 'garb', 'sndb', 'exitb', 'fsmenu', 'statcopy'] : CONTROLS)) { const r = visibleRect(id); if (r && Math.min(r.width, r.height) < 43.5) out.push([id, Math.round(r.width), Math.round(r.height)]); }
+  const out = []; for (const id of (menuOpen ? ['menub', 'fsb', 'mapbtn', 'garb', 'sndb', 'exitb', 'freeb', 'arrowb', 'langb', 'fsmenu', 'statcopy'] : CONTROLS)) { const r = visibleRect(id); if (r && Math.min(r.width, r.height) < 43.5) out.push([id, Math.round(r.width), Math.round(r.height)]); }
   return out;
 };
 /** controls whose centre is covered by something else (a thumb would hit the wrong thing) */
 window.__hudCovered = function () {
-  const out = []; for (const id of (menuOpen ? ['menub', 'mapbtn', 'garb', 'sndb', 'exitb', 'fsmenu', 'statcopy'] : CONTROLS)) { const r = visibleRect(id), e = $(id); if (!r) continue;
+  const out = []; for (const id of (menuOpen ? ['menub', 'mapbtn', 'garb', 'sndb', 'exitb', 'freeb', 'arrowb', 'langb', 'fsmenu', 'statcopy'] : CONTROLS)) { const r = visibleRect(id), e = $(id); if (!r) continue;
     const t = d.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (!t || !(t === e || e.contains(t))) out.push([id, t ? (t.id || t.tagName) : null]); }
   return out;
 };

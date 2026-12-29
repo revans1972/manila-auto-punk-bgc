@@ -28,7 +28,8 @@ import { initEconomyUi } from './ui.js';
 import { updateEconomy } from './economy.js';
 import { initWorkshop, workshop } from './workshop.js';
 import { initGarages, updateGarages, garages, garagesInfo, nearestGarage } from './garages.js';
-import { initFares, updateFares, fare } from './fares.js';
+import { initFares, fare } from './fares.js';
+import { initRides, updateRides, ridesDbg } from './rides.js';
 import { updateKnock, knockInfo } from './knock.js';
 import * as walletApi from './wallet.js';
 import { data as saveData } from './save.js';
@@ -51,7 +52,7 @@ buildWorld(scene);
 const spawn = findSpawn();
 initGarages(scene, spawn); initFares(scene); // two open workshop fronts + marked passenger stops (after the street props, before the wet-road streaks)
 createCar(scene, spawn); buildWalker(scene); initEconomyUi(); initWorkshop(); initDamage(scene);
-createTraffic(scene, spawn); initPeople(scene);
+createTraffic(scene, spawn); initPeople(scene); initRides(scene);
 buildStreaks(scene); // fake wet-road light streaks (medium/low), after every light source is registered
 initControls(); initMap(); // big map + mini-map + route (map.js)
 initCamera();
@@ -73,13 +74,13 @@ Object.defineProperty(window.__game, 'time', { get: () => time.hour, enumerable:
 
 const NOKEYS = { up: false, down: false, left: false, right: false, gas: false, brake: false, boost: false };
 window.__game.trafficHit = trafficHit; window.__game.setDamage = setDamage; window.__game.hit = playerHit; window.__game.dmg = dmgInfo; window.__game.workshop = workshop; window.__game.garages = garagesInfo; window.__game.nearestGarage = nearestGarage; window.__game.fare = fare; window.__game.knock = knockInfo; window.__game.wallet = walletApi; window.__game.save = saveData;
-window.__game.people = peopleDbg; window.__game.car = car; window.__game.garage = garage; window.__game.applyGarage = applyGarage; window.__game.race = race; window.__game.walker = walker; window.__game.exitCar = exitCar; window.__game.enterCar = enterCar; window.__game.doorDist = doorDist;
+window.__game.people = peopleDbg; window.__game.rides = ridesDbg; window.__game.car = car; window.__game.garage = garage; window.__game.applyGarage = applyGarage; window.__game.race = race; window.__game.walker = walker; window.__game.exitCar = exitCar; window.__game.enterCar = enterCar; window.__game.doorDist = doorDist;
 const PX = new Uint8Array(4);
 const cityGlow = new T.Color();
 let prev = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
-  step(dt, walker.on || race.frozen || workshop.open || workshop.busy ? NOKEYS : keys); updateWalker(dt, keys); updateKnock(dt); updateDamage(dt, now); updateEconomy(dt); updateGarages(dt, now); updateFares(dt, now); updateTraffic(dt); updatePeople(dt); updateCamera(); updateMap(now); updateRace(dt, now); updateAudio(dt);
+  step(dt, walker.on || race.frozen || workshop.open || workshop.busy ? NOKEYS : keys); updateWalker(dt, keys); updateKnock(dt); updateDamage(dt, now); updateEconomy(dt); updateGarages(dt, now); updateTraffic(dt); updatePeople(dt); updateRides(dt, now); updateCamera(); updateMap(now); updateRace(dt, now); updateAudio(dt);
   updateWeather(dt, camera, time.fogColor, time.lights); updateDayCycle(dt); qualityTick(now, weather.wet);
   ROAD.u.uWet.value = weather.wet; ROAD.u.uTime.value += dt; ROAD.u.uSky.value.copy(time.fogColor).add(cityGlow.setRGB(0.3, 0.14, 0.22).multiplyScalar(time.lights));
   updateReflect(camera, weather.wet, time.lights, ROAD.u, ROAD.u.uTime.value, ground(st.x, st.y));

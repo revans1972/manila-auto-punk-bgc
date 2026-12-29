@@ -1,8 +1,9 @@
 // The player vehicle: model, driving physics (step), and the shared state object `st`.
 import { vehicleProxy } from './shadows.js';
-import { makeFarJeepney } from './trafficmodels.js';
+import { makeFarJeepney, makeFarTricycle } from './trafficmodels.js';
+import { current as currentVehicle, onVehicle } from './career.js';
 import * as T from '../vendor/three.module.min.js';
-import { makeJeepney, JEEPNEYS, addHeadlightPool } from './vehicles.js';
+import { makeJeepney, makeTricycle, JEEPNEYS, TRICYCLES, addHeadlightPool } from './vehicles.js';
 import { ground, hitsBuilding } from './world.js';
 import { surfaceAt } from './ground.js';
 import { trackVehicle } from './reflect.js';
@@ -11,8 +12,11 @@ import { playerHit, dmgInfo } from './damage.js';
 import { effects } from './wallet.js';
 
 // st: x,y metres from centre (y north), a heading radians, v speed m/s
-export const st = { x: 0, y: 0, a: 0, v: 0, damage: 0, boostT: 0, boostCd: 0, shake: 0, turn: 0, hitCd: 0, crashes: 0, fx: 0 };
+export const st = { x: 0, y: 0, a: 0, v: 0, damage: 0, boostT: 0, boostCd: 0, shake: 0, turn: 0, hitCd: 0, crashes: 0, fx: 0, load: 0, crowd: 0, roll: 0 };
 const D = SETTINGS.drive, DM = SETTINGS.damage;
+/** what the player drives now (data/vehicles.js): drive multipliers + the crowd on board (rides.js sets st.load = extra heads over the seats, st.crowd = people aboard) */
+let VEH = currentVehicle(); onVehicle(v => { VEH = v; });
+export const vehicleNow = () => VEH;
 let FX = effects(); export const refreshEffects = () => { FX = effects(); };
 
 export const car = new T.Group();
@@ -35,9 +39,20 @@ function blockSpot(x, y) {
   if (!n) return null; const m = Math.hypot(l / n, w / n) || 1; return [l / n / m, w / n / m];
 }
 
+/** the model for a vehicle row (jeepney livery 0 / tricycle 0 here; garage.js repaints it) */
+export function bodyFor(veh, jeepRow = JEEPNEYS[0], trikeRow = TRICYCLES[0]) { return veh.id === 'jeepney' ? makeJeepney(jeepRow) : makeTricycle(trikeRow); }
+let proxyMesh = null, proxyRow = null;
+/** the shadow-casting stand-in follows the body that is on the car now (kind + paint) */
+export function refitProxy(body, row) {
+  const u = body.userData; if (row) proxyRow = row; const r = proxyRow || (u.kind === 'jeepney' ? JEEPNEYS[0] : TRICYCLES[0]);
+  if (proxyMesh) { car.remove(proxyMesh); proxyMesh.geometry && proxyMesh.geometry.dispose(); proxyMesh = null; }
+  const far = u.kind === 'jeepney' ? makeFarJeepney(r, u.length, u.width, u.height) : makeFarTricycle(r, u.length, u.width, u.height);
+  proxyMesh = vehicleProxy(car, body, far);
+  for (const m of streaks) m.position.z = u.length / 2 + 0.1;
+}
 export function createCar(scene, spawn) {
   Object.assign(st, spawn, { v: 0, damage: st.damage || 0, boostT: 0, boostCd: 0, shake: 0, turn: 0, hitCd: 0, crashes: 0, fx: 0 });
-  const body = makeJeepney(JEEPNEYS[0]); car.add(body); { const u = body.userData; vehicleProxy(car, body, makeFarJeepney(JEEPNEYS[0], u.length, u.width, u.height)); } car.userData.length = body.userData.length; car.userData.width = body.userData.width; addHeadlightPool(car); SIZE.length = body.userData.length; SIZE.width = body.userData.width; makeStreaks(car, body.userData.length); scene.add(car); car.userData.length = body.userData.length; car.userData.width = body.userData.width; trackVehicle(car, true);
+  const body = bodyFor(VEH); car.add(body); refitProxy(body); car.userData.length = body.userData.length; car.userData.width = body.userData.width; addHeadlightPool(car); SIZE.length = body.userData.length; SIZE.width = body.userData.width; makeStreaks(car, body.userData.length); scene.add(car); car.userData.length = body.userData.length; car.userData.width = body.userData.width; trackVehicle(car, true);
   car.position.set(st.x, ground(st.x, st.y), -st.y); car.rotation.y = yaw();
 }
 
@@ -77,11 +92,11 @@ export function step(dt, keys) {
   const boosting = st.boostT > 0;
   if (boosting) { st.boostT -= dt; if (st.boostT <= 0) { st.boostT = 0; st.boostCd = D.boostRecharge; } } else if (st.boostCd > 0) st.boostCd = Math.max(0, st.boostCd - dt);
   st.hitCd = Math.max(0, st.hitCd - dt); st.shake = Math.max(0, st.shake - D.shakeDecay * dt);
-  st.turn = steer * Math.min(1.6, Math.abs(st.v) / 10) * FX.turn * (st.v < -0.5 ? -1 : 1);
+  st.turn = steer * Math.min(1.6, Math.max(Math.abs(st.v) / 10, VEH.drive.turn > 1 ? Math.min(0.9, Math.abs(st.v) / 3.5) : 0)) * FX.turn * VEH.drive.turn * (st.v < -0.5 ? -1 : 1);   // a tricycle turns tight even when slow
   st.a += st.turn * dt * (1 - 0.3 * Math.min(1, Math.abs(st.v) / D.boostVmax));
   if (st.damage >= 75) st.a -= dmgInfo.side * DM.pull * (limp ? 1 : 0.35) * Math.min(1, Math.abs(st.v) / 3) * dt * (st.v < 0 ? -1 : 1);   // bent steering: drifts to the damaged side
-  const accel = SLOW ? 6 : (D.accel * FX.accel + (boosting ? D.boostAccel : 0)) * (limp ? DM.limpAccel / D.accel : 1), rev = SLOW ? 4 : D.reverseAccel;
-  const vmax = SLOW ? 5 : limp ? DM.limpSpeed : (boosting ? D.boostVmax : D.vmax * FX.vmax) * (1 - dloss), vmin = SLOW ? -2 : D.vmin;
+  const accel = SLOW ? 6 : (D.accel * FX.accel * VEH.drive.accel + (boosting ? D.boostAccel * VEH.drive.accel : 0)) * (limp ? DM.limpAccel / D.accel : 1), rev = SLOW ? 4 : D.reverseAccel;
+  const vmax = SLOW ? 5 : limp ? DM.limpSpeed : (boosting ? D.boostVmax * (0.6 + 0.4 * VEH.drive.vmax) : D.vmax * FX.vmax * VEH.drive.vmax) * (1 - dloss) * (1 - Math.min(0.4, st.load * SETTINGS.rides.cram.slowPerHead)), vmin = SLOW ? -2 : D.vmin;
   if (throttle || boosting) st.v += accel * dt; else if (reverse) st.v -= rev * dt; else st.v *= Math.pow(0.74, dt);
   if (brake && st.v > 0.5) st.v *= Math.pow(0.85, dt * 60 * FX.brake);
   if (st.v > vmax) st.v = boosting || throttle && st.v - 20 * dt < vmax ? vmax : Math.max(vmax, st.v - 20 * dt); // hard cap while boosting, otherwise ease down from boost speed
@@ -100,6 +115,7 @@ export function step(dt, keys) {
   } else { st.x = nx; st.y = ny; }
   hud(boosting);
   car.position.set(st.x, ground(st.x, st.y), -st.y); car.rotation.y = yaw();
+  car.rotation.z = st.load > 0 ? Math.sin(performance.now() * 0.0042) * SETTINGS.rides.cram.wobble * Math.min(st.load, 3) * Math.min(1, Math.abs(st.v) / 6) : 0;   // overloaded: the body rolls a little
   // streaks follow the boost level smoothly
   st.fx += ((boosting ? 1 : 0) - st.fx) * Math.min(1, dt * (boosting ? 8 : 4));
   for (const m of streaks) { m.visible = st.fx > 0.02; m.material.opacity = Math.min(1, st.fx * 1.1); m.scale.z = 0.3 + st.fx * (m.userData.w > 0.4 ? 10 : 7) * (0.85 + 0.15 * Math.sin(performance.now() * 0.05 + m.position.x * 7)); }

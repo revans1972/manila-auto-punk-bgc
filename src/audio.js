@@ -176,4 +176,19 @@ export function shout(dist, female, seed) {
   g.connect(master); o.start(t); o.stop(t + 0.4);
 }
 
+/** 'ka-ching': two bright bell notes and a tick, for a fare paid (rides.js). Does nothing until audio is unlocked; obeys the mute button. */
+export function kaching() {
+  audio.kaching = (audio.kaching || 0) + 1;   // counted even when the browser has not unlocked audio (check scripts)
+  const c = audio.ctx; if (!c || c.state !== 'running' || !master || audio.muted) return;
+  const t = c.currentTime;
+  [[1318.5, 0, 0.5], [1760, 0.09, 0.9]].forEach(([f, d, len]) => {
+    for (const [mul, k] of [[1, 0.22], [2.76, 0.07]]) { const o = node(c.createOscillator()), g = node(c.createGain()); o.type = 'sine'; o.frequency.value = f * mul; g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(k, t + d + 0.012); g.gain.exponentialRampToValueAtTime(0.0008, t + d + len); o.connect(g); g.connect(master); o.start(t + d); o.stop(t + d + len + 0.05); }
+  });
+  const n = node(c.createBufferSource()); n.buffer = noiseW; const f = node(c.createBiquadFilter()); f.type = 'highpass'; f.frequency.value = 5000; const ng = node(c.createGain()); ng.gain.setValueAtTime(0.16, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.06); n.connect(f); f.connect(ng); ng.connect(master); n.start(t); n.stop(t + 0.08);
+}
 export const audioDbg = { audio, thump: () => { startAudio(); if (audio.ctx) thump(); }, trafficHonk: () => { const r = rivals.find(x => x.e); if (r) trafficHonk(r); }, level: () => ({ peak: audio.peak, rms: audio.rms, max: audio.max || 0 }), hornOn, hornOff, setHorn, setMuted, startAudio };
+
+/** HOOK (card t_8df7af71, Rod 28 Dec 20:30): animal cargo noises for the jeepney market loads (cockerel crow, hen cluck, pig grunt / squeal), louder on a bump,
+ *  crash or hard braking, positioned on the vehicle, obeying the mute button. Not built yet: the jeepney loads are the next card. rides.js will call
+ *  animalNoise(kind, loudness 0..1) when a carried animal is jolted. */
+export function animalNoise(kind, loudness = 0.3) { void kind; void loudness; }

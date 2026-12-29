@@ -4,17 +4,17 @@
 import { SETTINGS } from './settings.js';
 
 const KEY = SETTINGS.credits.saveKey, VERSION = 1;
-const fresh = () => ({ v: VERSION, credits: SETTINGS.credits.start, owned: {}, damage: 0, best: null, times: [], garage: null, stats: { races: 0, fares: 0, earned: 0, spent: 0, repairs: 0, metres: 0 } });
+const fresh = () => ({ v: VERSION, credits: SETTINGS.credits.start, owned: {}, damage: 0, best: null, times: [], garage: null, known: [], veh: { owned: ['tricycle'], cur: 'tricycle' }, stats: { races: 0, fares: 0, earned: 0, spent: 0, repairs: 0, metres: 0 } });
 let data = fresh(), timer = 0;
 
 function read() {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) { const o = JSON.parse(raw); if (o && o.v === VERSION) return Object.assign(fresh(), o, { stats: Object.assign(fresh().stats, o.stats || {}) }); }
+    if (raw) { const o = JSON.parse(raw); if (o && o.v === VERSION) { const d = Object.assign(fresh(), o, { stats: Object.assign(fresh().stats, o.stats || {}) }); if (!o.veh) d.veh = { owned: ['tricycle', 'jeepney'], cur: 'jeepney' }; return d; } }   // a save from before career mode keeps what it had: the jeepney
     // first run with this build: bring over the older separate keys (race best, garage paint)
     const d = fresh();
     try { const b = JSON.parse(localStorage.getItem(SETTINGS.race.storeKey)); if (b && b.t > 0) { d.best = b; d.times = [{ t: b.t, at: Date.now() }]; } } catch (e) {}
-    try { const g = JSON.parse(localStorage.getItem(SETTINGS.garage.storeKey)); if (g) d.garage = g; } catch (e) {}
+    try { const g = JSON.parse(localStorage.getItem(SETTINGS.garage.storeKey)); if (g) { d.garage = g; d.veh = { owned: ['tricycle', 'jeepney'], cur: 'jeepney' }; } } catch (e) {}
     return d;
   } catch (e) { return fresh(); }
 }

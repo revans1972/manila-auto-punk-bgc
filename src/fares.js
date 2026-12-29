@@ -15,7 +15,7 @@ import { mulberry32 } from './geom.js';
 const F = SETTINGS.credits.fare, rng = mulberry32(0xFA2E);
 export const fare = { phase: 'idle', from: null, to: null, pay: 0, dwell: 0, hits: 0, stops: [] };
 
-function streetNear(x, y) {
+export function streetNear(x, y) {
   let best = 1e9, name = '';
   for (const r of D.R) { if (!r.n) continue; for (let i = 0; i < r.p.length - 1; i++) { const a = r.p[i], b = r.p[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l2)), d = Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t); if (d < best) { best = d; name = r.n; } } }
   return name;

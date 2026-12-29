@@ -99,6 +99,17 @@ export function setDestination(x, y) {
   ensureGraph(); const n = nearestNode(x, y); if (n < 0) return false;
   route.dest = { x: graph.nodes[n].x, y: graph.nodes[n].y, node: n }; route.last = -9; refreshRoute(); return true;
 }
+/** route over the road graph between two map points, without touching the player's own route: { pts: [[x, y]...], len, x, y (the snapped end) } or null */
+export function planRoute(ax, ay, bx, by) {
+  ensureGraph(); const a = nearestNode(ax, ay), b = nearestNode(bx, by); if (a < 0 || b < 0) return null;
+  const p = a === b ? [a] : astar(a, b); if (!p) return null;
+  const pts = p.map(i => [graph.nodes[i].x, graph.nodes[i].y]); let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  return { pts, len: L, x: graph.nodes[b].x, y: graph.nodes[b].y };
+}
+/** nearest road-graph point to (x, y): { x, y, d } or null */
+export function snapToGraph(x, y) { ensureGraph(); const n = nearestNode(x, y); return n < 0 ? null : { x: graph.nodes[n].x, y: graph.nodes[n].y, d: Math.hypot(graph.nodes[n].x - x, graph.nodes[n].y - y) }; }
+/** the painted city (one canvas) and its frame, for the phone GPS: { img, x0, y1, S } */
+export function baseImage() { return base ? { img: base, x0: B.x0, y1: B.y1, S: B.S } : null; }
 export function clearDestination() { route.dest = null; route.pts = null; route.len = 0; updateInfo(); }
 function refreshRoute() {
   if (!route.dest) return; ensureGraph();

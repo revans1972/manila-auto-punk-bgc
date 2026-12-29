@@ -10,8 +10,13 @@ import { refreshEffects } from './car.js';
 import { say } from './ui.js';
 import { applyVolume } from './audio.js';
 import { SETTINGS } from './settings.js';
+import { current, owns as ownsVeh, drive, buyVehicle, free } from './career.js';
+import { VEHICLES } from '../data/vehicles.js';
+import { t } from './i18n.js';
+import { drawBadge } from './badge.js';
 
 const C = SETTINGS.credits, d = document;
+const RP = () => Math.max(1, Math.round(C.repairPerPct * current().repairK));   // repair price per 1 % follows the vehicle (a tricycle is cheap to mend)
 export const workshop = { open: false, busy: false, name: '', tab: 'repair', job: null };
 let panel, els = {}, cur = 0;
 
@@ -19,6 +24,7 @@ const CSS = `
 #wsp{position:fixed;z-index:44;display:none;box-sizing:border-box;background:#0b0818f2;border:2px solid #ffb02e;border-radius:14px;color:#e8f6ff;font:12px/1.3 sans-serif;padding:8px 10px 10px;overflow-y:auto;-webkit-overflow-scrolling:touch;left:8px;right:8px;bottom:8px;max-height:64vh;user-select:none;-webkit-user-select:none;box-shadow:0 0 30px #ffb02e55}
 #wsp.on{display:block}
 body.land #wsp{left:max(8px,env(safe-area-inset-left,0px));right:auto;top:6px;bottom:6px;width:min(350px,50vw);max-height:none}
+#wsp .wsbadge{width:40px;height:40px;flex:none}
 #wsp h3{margin:0 0 3px;font:900 15px sans-serif;letter-spacing:1px;color:#ffb02e;display:flex;justify-content:space-between;align-items:center}
 #wsx{width:34px;height:30px;text-align:center;line-height:30px;border-radius:8px;background:#ffffff1c;font-size:16px;color:#fff;touch-action:manipulation}
 #wsx.off{opacity:.25}
@@ -47,12 +53,12 @@ export function initWorkshop() {
   const h = $c('h3', null, '<span id="wstitle">GARAGE</span>', panel); els.x = $c('div', null, '\u2715', h, () => { if (!workshop.busy) closeWorkshop(); }); els.x.id = 'wsx';
   els.cr = $c('div', null, '', panel); els.cr.id = 'wscr';
   els.tabs = $c('div', null, '', panel); els.tabs.id = 'wstabs';
-  els.tab = {}; for (const [k, n] of [['repair', 'REPAIR'], ['shop', 'UPGRADES'], ['times', 'TIMES']]) els.tab[k] = $c('div', null, n, els.tabs, () => { workshop.tab = k; render(); });
+  els.tab = {}; for (const [k, n] of [['repair', 'REPAIR'], ['veh', t('vehicles')], ['shop', 'UPGRADES'], ['times', 'TIMES']]) els.tab[k] = $c('div', null, n, els.tabs, () => { workshop.tab = k; render(); });
   els.body = $c('div', null, '', panel);
   onWallet(() => { if (workshop.open) render(); });
   addEventListener('keydown', e => { if (e.key === 'Escape' && workshop.open && !workshop.busy) closeWorkshop(); });
 }
-export const price = pct => Math.ceil(pct * C.repairPerPct);
+export const price = pct => Math.ceil(pct * RP());
 
 export function openWorkshop(name) {
   workshop.open = true; workshop.name = name; workshop.tab = 'repair'; panel.classList.add('on'); d.getElementById('wstitle').textContent = name; render();
@@ -63,7 +69,7 @@ function startJob(type) {
   if (workshop.busy || st.damage <= 0.5) return;
   const from = st.damage;
   if (type === 'full') { const p = price(from); if (!spend(p, 'REPAIR')) { msg('Not enough credits - use the free patch-up'); return; } workshop.job = { type, from, to: 0, T: C.repairTime, t: 0, last: 0 }; }
-  else if (type === 'part') { const pct = Math.min(from, Math.floor(credits() / C.repairPerPct)); if (pct < 1 || !spend(pct * C.repairPerPct, 'REPAIR')) return; workshop.job = { type: 'full', from, to: from - pct, T: C.repairTime * pct / Math.max(from, 1) + 0.8, t: 0, last: 0 }; }
+  else if (type === 'part') { const pct = Math.min(from, Math.floor(credits() / RP())); if (pct < 1 || !spend(pct * RP(), 'REPAIR')) return; workshop.job = { type: 'full', from, to: from - pct, T: C.repairTime * pct / Math.max(from, 1) + 0.8, t: 0, last: 0 }; }
   else { if (from <= C.patchTo + 0.5) return; workshop.job = { type, from, to: C.patchTo, T: C.patchTime, t: 0, last: 0 }; }
   workshop.busy = true; render();
 }
@@ -85,19 +91,34 @@ function render() {
   const b = els.body; b.innerHTML = ''; els.fill = els.jobtxt = els.msg = null;
   if (workshop.tab === 'repair') {
     const dmg = st.damage, p = price(dmg), can = credits() >= p;
-    $c('div', 'wsnote', dmg > 0.5 ? 'Repair price: ' + C.repairPerPct + ' credits per 1% of damage.' : 'Nothing to fix - she is running sweet.', b);
+    $c('div', 'wsnote', dmg > 0.5 ? 'Repair price: ' + RP() + ' credits per 1% of damage.' : 'Nothing to fix - she is running sweet.', b);
     const bar = $c('div', 'wsbar', '<i style="width:' + dmg.toFixed(0) + '%;background:' + (dmg > 66 ? '#f33' : dmg > 33 ? '#fa0' : '#3e8') + '"></i>', b); void bar;
     if (workshop.busy) {
       const j = workshop.job; const bb = $c('div', 'wsbar', '<i style="width:0%;background:#ffb02e"></i>', b); els.fill = bb.firstChild; els.jobtxt = $c('div', 'wsnote', '', b); void j;
     } else if (dmg > 0.5) {
       const a = $c('div', 'wsbtn' + (can ? '' : ' dim'), 'FULL REPAIR  -  ' + p + ' cr<small>' + (can ? 'Back to 0% damage in ' + C.repairTime + ' s' : 'You are ' + (p - credits()) + ' credits short') + '</small>', b, () => startJob('full'));
       void a;
-      const afford = Math.min(Math.floor(dmg), Math.floor(credits() / C.repairPerPct));
-      if (!can && afford >= 3) $c('div', 'wsbtn', 'REPAIR ' + afford + '%  -  ' + afford * C.repairPerPct + ' cr<small>All you can afford right now</small>', b, () => startJob('part'));
+      const afford = Math.min(Math.floor(dmg), Math.floor(credits() / RP()));
+      if (!can && afford >= 3) $c('div', 'wsbtn', 'REPAIR ' + afford + '%  -  ' + afford * RP() + ' cr<small>All you can afford right now</small>', b, () => startJob('part'));
       if (dmg > C.patchTo + 0.5) $c('div', 'wsbtn alt' + (can ? ' dim' : ''), 'FREE PATCH-UP to ' + C.patchTo + '%<small>Slow (' + C.patchTime + ' s) and free - you are never stuck</small>', b, () => { if (!can) startJob('patch'); else msg('You can afford the full repair'); });
     }
     els.msg = $c('div', 'wsmsg', '', b);
     $c('div', 'wsnote', 'Drive out when you are done. Earn credits by racing, carrying passengers from stop to stop and driving clean.', b);
+  } else if (workshop.tab === 'veh') {
+    $c('div', 'wsnote', t('cr_short') + ' ' + credits() + (free ? '  |  ' + t('free_on') : ''), b);
+    for (const v of VEHICLES) {
+      const own = ownsVeh(v.id), now = current().id === v.id, can = credits() >= v.price;
+      const sub = v.soon ? v.note : v.note + ' ' + t('seats', { n: v.seats });
+      const row = $c('div', 'wsrow', '<canvas width="40" height="40" class="wsbadge"></canvas><div><b>' + v.name + '</b><span>' + sub + (v.joke ? ' (' + v.joke + ')' : '') + '</span></div>', b);
+      if (v.badge) drawBadge(row.querySelector('canvas'), v.badge); else row.querySelector('canvas').remove();
+      const lab = v.soon ? t('soon') : now ? t('driving') : own ? t('drive') : t('buy') + ' ' + v.price;
+      $c('div', 'wsbuy' + (now || own ? ' own' : v.soon || !can ? ' dim' : ''), lab, row, () => {
+        if (v.soon || now) return;
+        if (own) { if (drive(v.id)) { say(t('switched', { name: v.name }), '', false); } render(); return; }
+        const r = buyVehicle(v.id); if (r.ok) { say(t('bought', { name: v.name }), '', false); drive(v.id); } else msg(t(r.msgKey)); render();
+      });
+    }
+    els.msg = $c('div', 'wsmsg', '', b);
   } else if (workshop.tab === 'shop') {
     for (const it of SHOP) {
       const own = owns(it.id), can = credits() >= it.price, row = $c('div', 'wsrow', '<div><b>' + it.name + '</b><span>' + it.blurb + '</span></div>', b);

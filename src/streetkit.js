@@ -218,7 +218,9 @@ function decoPiece(it, ph, floor, tint) {
 let decoN = 0;
 
 let preloaded = null, ATLAS = null;
-const UPPER = ['condo2', 'condo3', 'condo8', 'old1', 'old2', 'old3', 'mid1', 'mid4'], SHOPS = ['shop1', 'shop3', 'shop5'];   // photo facades used on the slice (game/tex)
+// m28: the tall condo photos (condo2/3/8 = 11-13 px per metre at real size) were the blurry far-left wall on the spawn street; every upper photo must hold >= 35 px/m
+// (old1-3, mid1/4 = 35-76). The slots keep their positions so the random building -> photo draw (and every other wall) is unchanged; the three condo slots wear sharp tiles.
+const UPPER = ['old3', 'mid1', 'mid4', 'old1', 'old2', 'old3', 'mid1', 'mid4'], SHOPS = ['shop1', 'shop3', 'shop5'];   // photo facades used on the slice (game/tex)
 export async function preloadKit() {
   if (preloaded) return preloaded;
   const loader = new GLTFLoader();
@@ -508,7 +510,7 @@ export function buildKit(scene) {
     }
     stats.cells = num; stats.tris = tri;
   });
-  window.__kit = { stats, chunks, cells, KS, mat: MAT, PIECE };
+  window.__kit = { stats, chunks, cells, KS, mat: MAT, PIECE, UPPER, SHOPS, TEX };
   console.log(`[streetkit] ${stats.planned} buildings (${stats.tall} towers), ${stats.edges} edges, ${stats.bays} bays in ${chunks.length} cells, light version ${stats.loTris} tris`);
 }
 

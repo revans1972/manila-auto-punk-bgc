@@ -1,3 +1,10 @@
+// ---- TRIANGLE BUDGET (m27, 29 Dec 2026; cap 400k) -- measured by check/tri_cat.py, landscape spawn view, high quality ----
+// before: 378k land / 359k portrait.  after: 304k land / 274k portrait (draw calls 346 / 293, unchanged; fps 55).
+// Cut: game/src/tilecull.js - the four whole-map ground layers are now drawn per 50-200 m tile, only tiles in the camera view
+//   (or within 35 m of it) are in the index list. Lossless: check/tc_equiv2.py shows 0 differing pixels over 16 headings.
+//   terrain 10 m grid 31.2k -> 6.2k | far ground 12.8k -> 5.2k | pavements+kerbs 27.9k -> ~5k | road paint 21.7k -> ~4k
+// Still the top spenders (unchanged): player vehicle+shadow 25.3k, street-kit cells 21.6k+15.3k+10.0k (street kit total ~52k),
+//   shadow-casting 22.7k-vert mesh 15.1k, traffic vehicle 9.5k, lot props 8.0k, facade 7.5k. Nothing near the camera was changed.
 // Look settings for the Manila BGC slice. All tunable colours, counts and sizes live here
 // so the world can be extended later by changing data, not code.
 export const SETTINGS = {

@@ -8,6 +8,7 @@ import { registerTint, registerLight, onTick } from './daycycle.js';
 import { ground, D, roadWidth, laneCount } from './world.js';
 import { detailTexture, normalTexture, patchTexture } from './asphalt.js';
 import { SETTINGS } from './settings.js';
+import { tileCull } from './tilecull.js';
 
 // Handles other modules need (reflect.js, main.js): raster window, textures, shader uniforms, objects hidden in the mirror pass.
 export const ROAD = { X0: -400, X1: 800, Y0: -1100, Y1: 200, classTex: null, patchTex: null, meshes: [],
@@ -453,7 +454,7 @@ function addKerbs(scene, field) {
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = clamp( roughnessFactor + ( kd - 0.5 ) * 0.35 - 0.25 * uWetK, 0.1, 1.0 );`);
   };
-  { const pm = new T.Mesh(g, mat); pm.userData.groundLike = true; scene.add(pm); }   // pavements + kerbs: receive shadows, never cast
+  { const pm = new T.Mesh(g, mat); pm.userData.groundLike = true; tileCull(pm, 50); scene.add(pm); }   // pavements + kerbs: receive shadows, never cast
   console.log(`[ground] kerbs: ${loops.length} loops, ${segs} pieces, ${pos.length / 9} tris, ${Math.round(performance.now() - t0)} ms`);
 }
 
@@ -584,14 +585,14 @@ function addPaint(scene) {
         }`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n        totalEmissiveRadiance *= wearK;');
   };
-  const paint = new T.Mesh(g, mat); paint.userData.noReflect = true; ROAD.meshes.push(paint); scene.add(paint);
+  const paint = new T.Mesh(g, mat); paint.userData.noReflect = true; tileCull(paint, 50); ROAD.meshes.push(paint); scene.add(paint);
   console.log(`[ground] paint: ${J.length} junctions, ${pos.length / 9} tris, ${Math.round(performance.now() - t0)} ms`);
 }
 
 export function buildGround(scene) {
   const { tex, field } = buildRaster();
   const mat = groundMaterial(tex);
-  for (const m of [gridMesh(X0, X1, Y0, Y1, 10, mat, 0), gridMesh(-1200, 1200, -1200, 1200, 30, mat, 0.5)]) { m.userData.noReflect = true; scene.add(m); } // terrain + far ground (tucked under)
+  for (const [m, ts] of [[gridMesh(X0, X1, Y0, Y1, 10, mat, 0), 60], [gridMesh(-1200, 1200, -1200, 1200, 30, mat, 0.5), 200]]) { m.userData.noReflect = true; tileCull(m, ts); scene.add(m); } // terrain + far ground (tucked under)
   addKerbs(scene, field);
   addPaint(scene);
 }

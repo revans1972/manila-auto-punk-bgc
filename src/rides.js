@@ -9,6 +9,7 @@ import { st, car, vehicleNow } from './car.js';
 import { D, ground, roadDist, hitsBuilding, roadWidth } from './world.js';
 import { surfaceAt } from './ground.js';
 import { planRoute, snapToGraph, setDestination, clearDestination, mapInfo } from './map.js';
+import { navState, navPrefs } from './nav.js';
 import { earn } from './wallet.js';
 import { data, commit } from './save.js';
 import { markers, addMarker } from './markers.js';
@@ -31,7 +32,7 @@ const ARROW_KEY = 'manila-arrows';
 export const ride = { phase: 'idle', timer: R.firstOffer, offer: null, ans: 0, t0: 0, dmg0: 0, crashes0: 0, lastPts: null, arrows: true, paid: null,
   stats: { offers: 0, accepted: 0, skipped: 0, missed: 0, paid: 0, earned: 0, cancelled: 0 } };
 try { ride.arrows = localStorage.getItem(ARROW_KEY) == null ? R.roadArrows : localStorage.getItem(ARROW_KEY) === '1'; } catch (e) { ride.arrows = R.roadArrows; }
-export function setArrows(on) { ride.arrows = !!on; try { localStorage.setItem(ARROW_KEY, on ? '1' : '0'); } catch (e) { /* ignore */ } if (arrowMesh) arrowMesh.visible = ride.arrows && arrowN > 0; }
+export function setArrows(on) { ride.arrows = !!on; navPrefs.line = !!on; try { localStorage.setItem(ARROW_KEY, on ? '1' : '0'); } catch (e) { /* ignore */ } if (arrowMesh) arrowMesh.visible = ride.arrows && arrowN > 0; }
 
 let laughT = 1.5, scene0 = null, crew = [], marks = {}, mapMark = null, arrowMesh = null, arrowN = 0, frame = 0, navT = 0, nav = null, gpsT = 0;
 
@@ -91,9 +92,9 @@ function makeOffer(forceKind) {
     const dr = places.filter(p => { const d = Math.hypot(p.x - sn.x, p.y - sn.y); return d >= R.tripDist[0] && d <= R.tripDist[1] && p.street !== pk.street; });
     if (!dr.length) continue;
     const fresh = dr.filter(p => !data.known.includes(p.name)), pool = fresh.length && Math.random() < 0.65 ? fresh : dr, drop = pool[Math.floor(Math.random() * pool.length)];
-    const r1 = planRoute(st.x, st.y, sn.x, sn.y), r2 = planRoute(sn.x, sn.y, drop.x, drop.y); if (!r1 || !r2) continue;
+    const r1 = planRoute(st.x, st.y, sn.x, sn.y, st.a), r2 = planRoute(sn.x, sn.y, drop.x, drop.y); if (!r1 || !r2) continue;   // nav1: both legs must be drivable on the directed graph (one-ways respected)
     const party = Math.min(veh.party, wpick(R.party[veh.id] || R.party.tricycle));
-    const kerb = kerbFor(sn.x, sn.y);
+    const kerb = kerbFor(sn.x, sn.y); if (Math.hypot(kerb.x - sn.x, kerb.y - sn.y) > 8.5) continue;   // nav1: the passenger must stand where a car on the carriageway can stop next to them (<= 12 m with the lane offset)
     const o = { id: ++offerId, name: PASSENGERS[Math.floor(Math.random() * PASSENGERS.length)], party, model: Math.floor(Math.random() * 8),
       pick: { x: sn.x, y: sn.y, kx: kerb.x, ky: kerb.y, tx: kerb.tx, ty: kerb.ty, street: pk.street }, drop: { ...drop }, d1: r1.len, d2: r2.len, new: !data.known.includes(drop.name) };
     o.fare = fareFor(o, veh, 0, 0, 0).pay;   // the advertised fare: no bonus, no damage
@@ -212,13 +213,7 @@ function routeAhead() {
   for (let i = 0; i < raw.length - 1; i++) { const a = raw[i], b = raw[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy || 1, tt = Math.max(0, Math.min(1, ((st.x - a[0]) * dx + (st.y - a[1]) * dy) / l2)), d = Math.hypot(st.x - a[0] - dx * tt, st.y - a[1] - dy * tt); if (d < bd) { bd = d; bi = i; bt = tt; } }
   const a = raw[bi], b = raw[bi + 1], pts = [[a[0] + (b[0] - a[0]) * bt, a[1] + (b[1] - a[1]) * bt]]; for (let i = bi + 1; i < raw.length; i++) pts.push(raw[i]);
   const len = []; let remain = 0; for (let i = 0; i < pts.length - 1; i++) { const l = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]); len.push(l); remain += l; }
-  let turn = 0, turnDist = remain, acc = 0;
-  for (let i = 0; i < pts.length - 2; i++) {
-    acc += len[i]; const x1 = pts[i + 1][0] - pts[i][0], y1 = pts[i + 1][1] - pts[i][1], x2 = pts[i + 2][0] - pts[i + 1][0], y2 = pts[i + 2][1] - pts[i + 1][1];
-    const l1 = Math.hypot(x1, y1), l2 = Math.hypot(x2, y2); if (l1 < 0.5 || l2 < 0.5) continue;
-    const dot = (x1 * x2 + y1 * y2) / (l1 * l2), cr = x1 * y2 - y1 * x2;
-    if (dot < 0.86 && acc > 8) { turn = cr > 0 ? -1 : 1; turnDist = acc; break; }
-  }
+  const turn = navState.dir === 'left' ? -1 : navState.dir === 'right' ? 1 : 0, turnDist = navState.on && turn ? navState.dist : remain;   // nav1: the turn comes from real junctions on the road graph (nav.js), not from the angle of the polyline
   return { pts, len, remain, turn, turnDist, off: bd };
 }
 
@@ -227,7 +222,7 @@ function showOffer(o) { ride.offer = o; ride.phase = 'offer'; ride.ans = R.answe
 function goIdle(gap) { ride.phase = 'idle'; ride.offer = null; ride.timer = gap ?? (R.gap[0] + Math.random() * (R.gap[1] - R.gap[0])); setPhone({ kind: 'idle' }); }
 export function accept() {
   if (ride.phase !== 'offer') return false; const o = ride.offer; ride.stats.accepted++; ride.phase = 'pickup';
-  spawnCrew(o); setDestination(o.pick.x, o.pick.y); ride.lastPts = null; marks.pick.visible = true;
+  spawnCrew(o); setDestination(o.pick.x, o.pick.y, 'pick'); ride.lastPts = null; marks.pick.visible = true;
   mapMark = addMarker({ x: o.pick.kx, y: o.pick.ky, kind: 'fare', label: o.name }); startNav(); return true;
 }
 export function skip() { if (ride.phase !== 'offer') return false; ride.stats.skipped++; goIdle(); return true; }
@@ -268,7 +263,7 @@ export function updateRides(dt, now) {
     ride.bt -= dt; if (ride.bt <= 0) {
       const o = ride.offer, veh = vehicleNow(); seatCrew(); laughT = 0.8; st.crowd = o.party; st.load = Math.max(0, o.party - veh.seats); if (st.load > 0) say(t('overload'), '', false);
       ride.phase = 'trip'; ride.t0 = performance.now(); ride.dmg0 = st.damage; ride.crashes0 = st.crashes; ride.lastPts = null;
-      dropMarkerMap(); mapMark = addMarker({ x: o.drop.x, y: o.drop.y, kind: 'fare', label: o.drop.name }); setDestination(o.drop.x, o.drop.y); marks.drop.visible = true;
+      dropMarkerMap(); mapMark = addMarker({ x: o.drop.x, y: o.drop.y, kind: 'fare', label: o.drop.name }); setDestination(o.drop.x, o.drop.y, 'drop'); marks.drop.visible = true;
     }
   } else if (ride.phase === 'trip') {
     if (st.load > 0) { laughT -= dt; if (laughT <= 0) { laugh(Math.min(1, st.load / 3)); const L = R.cram.laughEvery; laughT = L[0] + Math.random() * (L[1] - L[0]); } }   // m48: the crammed crew laughs / clucks now and then (mute button respected inside laugh())
@@ -297,7 +292,7 @@ export function updateRides(dt, now) {
 
 // ------------------------------------------------------------------------------------------------ init + test hooks
 export function initRides(scene) {
-  scene0 = scene; marks.pick = makeMarker(0xffd34d); marks.drop = makeMarker(0x35ffb0); scene.add(marks.pick, marks.drop); initArrows(scene);
+  scene0 = scene; marks.pick = makeMarker(0xffd34d); marks.drop = makeMarker(0x35ffb0); scene.add(marks.pick, marks.drop); 
   // the older stop-to-stop fares (fares.js) are replaced by ride requests: their map stops go; the painted yellow bays stay as street decoration
   for (let i = markers.length - 1; i >= 0; i--) if (markers[i].kind === 'stop' || markers[i].kind === 'fare') markers.splice(i, 1);
   initPhone({ accept, skip, cancel }); setPhone({ kind: 'idle' }); onLang(() => { if (ride.phase === 'offer') setPhone({ kind: 'offer', offer: ride.offer }); });

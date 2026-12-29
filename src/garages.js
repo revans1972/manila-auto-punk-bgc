@@ -166,7 +166,7 @@ export function updateGarages(dt, now) {
   const n = nearestGarage(), wrecked = st.damage >= 100;
   for (const g of garages) { g.marker.near = g === n.g; g.marker.hot = wrecked && g === n.g; }
   if (auto.on) { /* autogarage.js owns the banner */ } else if (wrecked && !workshop.open) setBanner('GO TO THE GARAGE<small>' + n.g.name + '  -  ' + Math.round(n.d) + ' m</small>'); else setBanner(null);
-  if (wrecked && !was100) { setDestination(n.g.x, n.g.y); }   // the map route points the way the moment the jeepney gives up
+  if (wrecked && !was100) { setDestination(n.g.x, n.g.y, 'garage'); }   // the map route points the way the moment the jeepney gives up
   was100 = wrecked;
   if (workshop.open || workshop.busy) { st.v *= Math.pow(0.002, dt); return; }
   for (const g of garages) {

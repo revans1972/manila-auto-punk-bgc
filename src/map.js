@@ -5,6 +5,7 @@ import { D, roadWidth } from './world.js';
 import { st } from './car.js';
 import { keys } from './controls.js';
 import { buildRoadGraph } from './roadgraph.js';
+import * as NR from './navroute.js';
 import { SETTINGS } from './settings.js';
 import { raceMap } from './race.js';
 import { markers } from './markers.js';
@@ -16,10 +17,10 @@ const MINOR_NAME = /^Lane |Driveway|Drop-off|Lobby|Entrance|Minipark/;
 const DISTRICT = 'TAGUIG / BGC';
 const COL = { bg: '#0b0716', park: '#12462f', parkEdge: '#1f7a4f', bld: '#1d1536', bldEdge: '#2c2150', casing: '#05030c', minor: '#4b3f86', mid: '#7a68d8', major: '#b79bff', walk: '#2a2250', route: '#ff3df2', routeCore: '#ffffff', me: '#00f0ff', dest: '#ffd34d' };
 
-let base = null, B = null, graph = null, adj = null, snapNodes = null;
+let base = null, B = null, graph = null;
 let big = null, mini = null, ov = null, bctx = null, mctx = null, el = {};
 const view = { cx: 0, cy: 0, s: 0.55, follow: true };
-const route = { dest: null, pts: null, len: 0, last: 0 };
+const route = { dest: null, pts: null, len: 0, last: 0, nr: null, prefer: null };
 let open = false, curStreet = '', streetT = 0, frame = 0, dpr = 1, labels = null;
 
 export const mapInfo = { get open() { return open; }, route, view };
@@ -76,49 +77,34 @@ function buildLabels() {
 }
 
 // ---------- road graph + route ----------
+// The route is a DIRECTED shortest path on the drivable graph (navroute.js): one-ways respected, no U-turn through buildings, the line starts ON the
+// carriageway under the vehicle (not straight from the car to the nearest node) and is rebuilt every 0.7 s, so leaving the route re-routes within 2 s.
 function ensureGraph() {
   if (graph) return;
-  graph = buildRoadGraph(D.R, roadWidth, { x: st.x, y: st.y });
-  adj = new Map(); snapNodes = new Set();
-  const add = (a, b, w) => { if (!adj.has(a)) adj.set(a, []); adj.get(a).push([b, w]); snapNodes.add(a); };
-  for (const e of graph.edges) { add(e.a, e.b, e.len); add(e.b, e.a, e.len); }
+  graph = buildRoadGraph(D.R, roadWidth, { x: st.x, y: st.y }); NR.setGraph(graph);
 }
-function nearestNode(x, y) {
-  let best = -1, bd = 1e12; for (const i of snapNodes) { const n = graph.nodes[i], d = (n.x - x) ** 2 + (n.y - y) ** 2; if (d < bd) { bd = d; best = i; } } return best;
+export function setDestination(x, y, kind) {
+  ensureGraph(); const n = NR.nearestNode(x, y); if (n < 0) return false;
+  route.dest = { x: graph.nodes[n].x, y: graph.nodes[n].y, node: n, kind: kind || 'other', keep: !!kind }; route.last = -9; route.prefer = null; refreshRoute(); return true;
 }
-function astar(from, to) {
-  const N = graph.nodes, g = new Map([[from, 0]]), prev = new Map(), open = new Set([from]), f = new Map([[from, 0]]), h = i => Math.hypot(N[i].x - N[to].x, N[i].y - N[to].y);
-  while (open.size) {
-    let cur = -1, cf = 1e12; for (const i of open) { const v = f.get(i); if (v < cf) { cf = v; cur = i; } }
-    if (cur === to) { const out = [to]; while (prev.has(out[0])) out.unshift(prev.get(out[0])); return out; }
-    open.delete(cur);
-    for (const [nb, w] of adj.get(cur) || []) { const ng = g.get(cur) + w; if (ng < (g.get(nb) ?? 1e12)) { g.set(nb, ng); prev.set(nb, cur); f.set(nb, ng + h(nb)); open.add(nb); } }
-  }
-  return null;
-}
-export function setDestination(x, y) {
-  ensureGraph(); const n = nearestNode(x, y); if (n < 0) return false;
-  route.dest = { x: graph.nodes[n].x, y: graph.nodes[n].y, node: n }; route.last = -9; refreshRoute(); return true;
-}
-/** route over the road graph between two map points, without touching the player's own route: { pts: [[x, y]...], len, x, y (the snapped end) } or null */
-export function planRoute(ax, ay, bx, by) {
-  ensureGraph(); const a = nearestNode(ax, ay), b = nearestNode(bx, by); if (a < 0 || b < 0) return null;
-  const p = a === b ? [a] : astar(a, b); if (!p) return null;
-  const pts = p.map(i => [graph.nodes[i].x, graph.nodes[i].y]); let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-  return { pts, len: L, x: graph.nodes[b].x, y: graph.nodes[b].y };
+/** route over the road graph from a map point to the node nearest (bx, by), without touching the player's own route: { pts: [[x, y]...], len, x, y (the snapped end), nr } or null.
+ *  `a` = heading of the vehicle at (ax, ay) (it may not turn round on the spot); omit it for a start at a junction. */
+export function planRoute(ax, ay, bx, by, a) {
+  ensureGraph(); const b = NR.nearestNode(bx, by); if (b < 0) return null;
+  const r = a === 'any' ? NR.routeFromPos(ax, ay, null, b) : a == null ? NR.routeFromNode(NR.nearestNode(ax, ay), b) : NR.routeFromPos(ax, ay, a, b);
+  if (!r) return null;   // (a === 'any': either way along the road under the vehicle - the GO TO GARAGE autopilot may turn round)
+  return { pts: r.pts, len: r.len, x: graph.nodes[b].x, y: graph.nodes[b].y, nr: r };
 }
 /** nearest road-graph point to (x, y): { x, y, d } or null */
-export function snapToGraph(x, y) { ensureGraph(); const n = nearestNode(x, y); return n < 0 ? null : { x: graph.nodes[n].x, y: graph.nodes[n].y, d: Math.hypot(graph.nodes[n].x - x, graph.nodes[n].y - y) }; }
+export function snapToGraph(x, y) { ensureGraph(); const n = NR.nearestNode(x, y); return n < 0 ? null : { x: graph.nodes[n].x, y: graph.nodes[n].y, d: Math.hypot(graph.nodes[n].x - x, graph.nodes[n].y - y), node: n }; }
 /** the painted city (one canvas) and its frame, for the phone GPS: { img, x0, y1, S } */
 export function baseImage() { return base ? { img: base, x0: B.x0, y1: B.y1, S: B.S } : null; }
-export function clearDestination() { route.dest = null; route.pts = null; route.len = 0; updateInfo(); }
-function refreshRoute() {
+export function clearDestination() { route.dest = null; route.pts = null; route.len = 0; route.nr = null; updateInfo(); }
+export function refreshRoute() {
   if (!route.dest) return; ensureGraph();
-  const a = nearestNode(st.x, st.y), p = a >= 0 ? astar(a, route.dest.node) : null;
-  if (!p) { route.pts = null; route.len = 0; updateInfo('no road route'); return; }
-  const pts = [[st.x, st.y]]; p.forEach(i => pts.push([graph.nodes[i].x, graph.nodes[i].y]));
-  let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-  route.pts = pts; route.len = L; updateInfo();
+  const r = NR.routeFromPos(st.x, st.y, st.a, route.dest.node, route.prefer);
+  if (!r) { route.pts = null; route.len = 0; route.nr = null; updateInfo('no road route'); return; }
+  route.nr = r; route.pts = r.pts; route.len = r.len; route.prefer = new Set(r.edges.slice(0, 3).map(e => e.id)); updateInfo();
 }
 function updateInfo(msg) {
   if (!el.info) return;
@@ -319,8 +305,8 @@ export function initMap() {
 export function updateMap(now) {
   if (!mini) return; frame++;
   if (route.dest) {
-    if (Math.hypot(st.x - route.dest.x, st.y - route.dest.y) < M.arriveM) clearDestination();
-    else if (now - route.last > 1500) { route.last = now; refreshRoute(); }
+    if (Math.hypot(st.x - route.dest.x, st.y - route.dest.y) < M.arriveM && !route.dest.keep) clearDestination();
+    else if (now - route.last > 700) { route.last = now; refreshRoute(); }
   }
   if (now - streetT > 600) { streetT = now; curStreet = nearestStreetName(); el.lab.textContent = curStreet ? curStreet : 'BGC'; }
   if (open) drawBig(now); else if (frame % 2 === 0) drawMini(now);

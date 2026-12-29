@@ -343,7 +343,7 @@ export const SETTINGS = {
   damage: {
     stages: [25, 50, 75, 100],        // % damage at which each look arrives: dents+scuffs / cracked screen + one lamp out / hanging bumper + grey smoke / black smoke, pull, limp
     cracked: 50, lampOut: 50, bumper: 75, greySmoke: 75, blackSmoke: 100,
-    limpSpeed: 4.1,                   // m/s = 14.8 km/h: top speed at 100 %
+    limpSpeed: 5.6,                   // m/s = 20 km/h: top speed at 100 % (was 4.1: with real one-way road routes the limp to the garage took > 2.5 min)
     limpAccel: 3.4,                   // m/s2 at 100 %
     topSpeedLoss: 0.22,               // fraction of top speed lost between 50 % and 99 %
     pull: 0.035,                       // rad/s of steering drift at 100 % (towards the damaged side), 0.35 of it from 75 %
@@ -369,7 +369,7 @@ export const SETTINGS = {
   rides: {
     firstOffer: 5, gap: [8, 18], answer: 8,           // seconds: first request after the start, pause between requests, time to answer one
     pickupDist: [80, 320], tripDist: [260, 1200],     // straight-line metres: player -> passenger, passenger -> drop-off
-    arrive: 9, stopSpeed: 1.8, dwell: 0.6, board: 1.5, // within this many metres + slower than this (m/s) for dwell seconds = stopped; boarding / getting out time (s)
+    arrive: 12, stopSpeed: 1.8, dwell: 0.6, board: 1.5, // within this many metres + slower than this (m/s) for dwell seconds = stopped; boarding / getting out time (s)
     pay: { base: 24, perMetre: 0.14, speedBonus: 0.35, parSpeed: 9.5, dmgCut: 0.02, minK: 0.4 },   // per head: base + route metres x perMetre; up to +35 % if faster than par; -2 % per damage point taken, never below 40 %
     party: { tricycle: [[1, 16], [2, 22], [3, 24], [4, 18], [5, 12], [6, 8]], jeepney: [[3, 26], [4, 24], [5, 20], [6, 14], [7, 10], [8, 6]] },   // [people, weight]
     cram: { slowPerHead: 0.045, wobble: 0.045, squash: 0.03, squashBounce: 0.012, laughEvery: [4, 9] },   // m48: body height squash per extra head (springs), extra bounce on bumps, seconds between laughs/clucks        // more than the seats: top speed -4.5 % per extra head, and the body rolls a little

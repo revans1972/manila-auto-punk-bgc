@@ -38,7 +38,8 @@ import * as walletApi from './wallet.js';
 import { data as saveData } from './save.js';
 import { preloadPeople, initPeople, updatePeople, peopleDbg } from './people.js';
 import { initAutoGarage, autoKeys, updateAutoUi, autoDbg } from './autogarage.js';
-import { initMap, updateMap, mapInfo, setDestination, openMap, closeMap } from './map.js';
+import { say as navSay, initNav, updateNav, navDbg, navState, navTick, lineAhead, setVoice, navPrefs, voiceAvailable } from './nav.js';
+import { initMap, updateMap, mapInfo, refreshRoute, clearDestination, setDestination, openMap, closeMap } from './map.js';
 
 const renderer = new T.WebGLRenderer({ antialias: true });
 onQuality(() => { renderer.setPixelRatio(Math.min(devicePixelRatio, Q.cfg.pixelRatio)); renderer.setSize(innerWidth, innerHeight); });
@@ -58,7 +59,7 @@ initGarages(scene, spawn); initFares(scene); // two open workshop fronts + marke
 createCar(scene, spawn); buildWalker(scene); initEconomyUi(); initGoal(); initWorkshop(); initDamage(scene);
 createTraffic(scene, spawn); initPeople(scene); initRides(scene);
 buildStreaks(scene); // fake wet-road light streaks (medium/low), after every light source is registered
-initControls(); initMap(); initAutoGarage(); // big map + mini-map + route (map.js)
+initControls(); initMap(); initAutoGarage(); initNav(scene); // big map + mini-map + route (map.js)
 initCamera();
 initShadows(renderer, time.sunLight, scene); markShadows(scene);
 initAir(scene, camera, car); initPost(renderer, scene, camera); initRace(scene); initGarage(); initAudio(); await import('./hud.js'); // race gate, rings and trail are added after the shadow pass is set up (no shadow casting) // light in the air, then bloom + grading (quality-gated)
@@ -73,7 +74,7 @@ if (signCam) { window.__game.signPos = signCam.pos; window.__game.signTarget = s
 Object.defineProperty(window.__game, 'wet', { get: () => weather.wet, set: v => { weather.wet = Math.max(0, Math.min(1, +v || 0)); weather.pinned = true; }, enumerable: true });
 Object.defineProperty(window.__game, 'quality', { get: () => Q.level, set: v => { Q.pinned = true; setQuality(v); }, enumerable: true });
 window.__game.renderOnce = () => { renderFrame(time.hour, weather.wet, time.lights); const gl = renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, PX); }; // check scripts: time one frame
-window.__game.auto = autoDbg; window.__game.audio = audioDbg; window.__game.map = { info: mapInfo, setDestination, openMap, closeMap }; window.__game.traffic = trafficDbg; window.__game.qualityInfo = Q; window.__game.post = postDbg.dbg; window.__game.air = airDbg.dbg;
+window.__game.nav = { say: navSay, dbg: navDbg, state: navState, tick: navTick, line: lineAhead, setVoice, prefs: navPrefs, voiceAvailable }; window.__game.auto = autoDbg; window.__game.audio = audioDbg; window.__game.map = { info: mapInfo, refresh: refreshRoute, clear: clearDestination, setDestination, openMap, closeMap }; window.__game.traffic = trafficDbg; window.__game.qualityInfo = Q; window.__game.post = postDbg.dbg; window.__game.air = airDbg.dbg;
 Object.defineProperty(window.__game, 'time', { get: () => time.hour, enumerable: true }); // 0-24 h
 
 const NOKEYS = { up: false, down: false, left: false, right: false, gas: false, brake: false, boost: false };
@@ -85,7 +86,7 @@ const cityGlow = new T.Color();
 let prev = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
-  if (!robotMode) step(dt, walker.on || race.frozen || workshop.open || workshop.busy ? NOKEYS : (autoKeys(dt, keys) || keys)); updateWalker(dt, keys); updateKnock(dt); updateDamage(dt, now); updateEconomy(dt); updateGarages(dt, now); if (!robotMode) { updateTraffic(dt); updatePeople(dt); updateRides(dt, now); updateRoofAnimals(dt, now); } updateCamera(); updateMap(now); updateAutoUi(now); updateRace(dt, now); updateAudio(dt);
+  if (!robotMode) step(dt, walker.on || race.frozen || workshop.open || workshop.busy ? NOKEYS : (autoKeys(dt, keys) || keys)); updateWalker(dt, keys); updateKnock(dt); updateDamage(dt, now); updateEconomy(dt); updateGarages(dt, now); if (!robotMode) { updateTraffic(dt); updatePeople(dt); updateRides(dt, now); updateRoofAnimals(dt, now); } updateCamera(); updateMap(now); updateNav(dt, now); updateAutoUi(now); updateRace(dt, now); updateAudio(dt);
   updateWeather(dt, camera, time.fogColor, time.lights); updateDayCycle(dt); qualityTick(now, weather.wet);
   ROAD.u.uWet.value = weather.wet; ROAD.u.uTime.value += dt; ROAD.u.uSky.value.copy(time.fogColor).add(cityGlow.setRGB(0.3, 0.14, 0.22).multiplyScalar(time.lights));
   updateReflect(camera, weather.wet, time.lights, ROAD.u, ROAD.u.uTime.value, ground(st.x, st.y));

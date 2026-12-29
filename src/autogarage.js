@@ -36,7 +36,7 @@ function lane(p, off) {
 export function canGo() { return st.damage >= A.from; }
 
 function plan(g) {
-  const r = planRoute(st.x, st.y, g.fx, g.fy);
+  const r = planRoute(st.x, st.y, g.fx, g.fy, 'any');
   let base = [[st.x, st.y]];
   if (r) { const rp = densify(r.pts, 3); base = base.concat(lane(rp, A.laneOff)); }
   const bay = [g.x, g.y], pre = [g.fx - g.vx * 0.5, g.fy - g.vy * 0.5];
@@ -48,9 +48,10 @@ function plan(g) {
 
 export function startAuto(forced = false) {
   if (auto.on || workshop.open || workshop.busy || walker.on) return false;
-  const n = nearestGarage(); if (!n) return false;
+  let n = nearestGarage(); if (!n) return false;
+  { let bl = 1e9; for (const g of garages) { const r = planRoute(st.x, st.y, g.fx, g.fy, 'any'); if (r && r.len < bl) { bl = r.len; n = { g, d: 0 }; } } }   // nav1: the garage that is nearest BY ROAD, not as the crow flies
   auto.g = n.g; auto.on = true; st.auto = true; auto.forced = forced; stuckT = 0; anchor = null; rec = 0; recDone = 0; waitT = 0; ignoreT = 0; acc = 0; started = performance.now();
-  plan(n.g); setDestination(n.g.fx, n.g.fy);
+  plan(n.g); setDestination(n.g.fx, n.g.fy, 'garage');
   if (forced) say(tr('auto_limp'), '', true);
   ui(); return true;
 }

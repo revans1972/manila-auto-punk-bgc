@@ -4,6 +4,11 @@
 // Voice hook: a short spoken clip per line may live at audio/<lang>/<key>.mp3 (optional; none exist yet - see voiceUrl()).
 export const STRINGS = {
   en: {
+    nav_left: 'LEFT', nav_right: 'RIGHT', nav_uturn: 'U-TURN', nav_straight: 'STRAIGHT ON', nav_arrive: 'ARRIVE', nav_then: 'then {dir} onto {street}', nav_then_nost: 'then {dir}', nav_togo: '{d} to go', nav_nostreet: 'the road ahead',
+    nav_k_pick: 'PICK-UP', nav_k_drop: 'DROP-OFF', nav_k_garage: 'GARAGE', nav_k_race: 'RACE START', nav_k_other: 'DESTINATION',
+    nav_w_left: 'left', nav_w_right: 'right', say_in: 'In {n} metres, turn {dir} onto {street}', say_in_nost: 'In {n} metres, turn {dir}', say_turn: 'Turn {dir}', say_uturn_in: 'In {n} metres, make a U-turn', say_uturn: 'Make a U-turn', say_arrive: 'You have arrived',
+    menu_race_route: 'ROUTE: RACE START',
+    menu_voice: 'VOICE', menu_vol: 'VOLUME', vol_master: 'MASTER', vol_fx: 'ENGINE + EFFECTS', vol_voice: 'VOICE',
     app: 'Arangkada!', looking: 'Looking for riders...', ride_request: 'Ride request', accept: 'ACCEPT', skip: 'SKIP', cancel: 'CANCEL',
     pickup: 'Pick-up', dropoff: 'Drop-off', fare: 'Fare', people_one: '{n} passenger', people_many: '{n} passengers',
     go_pickup: 'Go to {name}', go_dropoff: 'Take them to {place}', pick_wait: 'Stop next to {name}', on_board: 'On board',
@@ -122,6 +127,11 @@ export const STRINGS = {
 
   },
   tl: {
+    nav_left: 'KALIWA', nav_right: 'KANAN', nav_uturn: 'BALIK', nav_straight: 'DIRETSO', nav_arrive: 'NANDITO NA', nav_then: 'tapos {dir} sa {street}', nav_then_nost: 'tapos {dir}', nav_togo: '{d} pa', nav_nostreet: 'ang daan sa unahan',   // jen?
+    nav_k_pick: 'SUNDUIN', nav_k_drop: 'IHATID', nav_k_garage: 'GARAHE', nav_k_race: 'SIMULA NG KARERA', nav_k_other: 'PUPUNTAHAN',   // jen?
+    nav_w_left: 'kaliwa', nav_w_right: 'kanan', say_in: 'Sa {n} metro, lumiko sa {dir} papuntang {street}', say_in_nost: 'Sa {n} metro, lumiko sa {dir}', say_turn: 'Lumiko sa {dir}', say_uturn_in: 'Sa {n} metro, bumalik ka', say_uturn: 'Bumalik ka', say_arrive: 'Nandito na kayo',   // jen?
+    menu_race_route: 'DAAN: SIMULA NG KARERA',   // jen?
+    menu_voice: 'BOSES', menu_vol: 'LAKAS NG TUNOG', vol_master: 'PANGKALAHATAN', vol_fx: 'MAKINA + EPEKTO', vol_voice: 'BOSES',   // jen?
     app: 'Arangkada!', looking: 'Naghahanap ng pasahero...', ride_request: 'Hiling na sakay', accept: 'TANGGAPIN', skip: 'LAKTAWAN', cancel: 'KANSELAHIN',   // jen? (every Tagalog word in this line is unchecked)
     pickup: 'Sundo', dropoff: 'Baba', fare: 'Pamasahe', people_one: '{n} pasahero', people_many: '{n} pasahero',   // jen? (every Tagalog word in this line is unchecked)
     go_pickup: 'Pumunta kay {name}', go_dropoff: 'Ihatid sila sa {place}', pick_wait: 'Huminto sa tabi ni {name}', on_board: 'Sakay na',   // jen? (every Tagalog word in this line is unchecked)

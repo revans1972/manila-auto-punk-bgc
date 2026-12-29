@@ -6,9 +6,9 @@ const SKIP = /footway|path|steps|pedestrian|cycleway|bridleway|corridor|service|
 export function buildRoadGraph(roads, widthOf, anchor) {
   const T = SETTINGS.traffic, nodes = [], key = new Map(), edges = [];
   const node = (x, y) => { const k = Math.round(x * 2) + ',' + Math.round(y * 2); let i = key.get(k); if (i === undefined) { i = nodes.length; key.set(k, i); nodes.push({ x, y, out: [], nb: new Set() }); } return i; };
-  const add = (a, b, w, off) => {
+  const add = (a, b, w, off, nm) => {
     const A = nodes[a], B = nodes[b], len = Math.hypot(B.x - A.x, B.y - A.y);
-    const e = { id: edges.length, a, b, x0: A.x, y0: A.y, x1: B.x, y1: B.y, len, dx: (B.x - A.x) / len, dy: (B.y - A.y) / len, w, off }; edges.push(e); A.out.push(e); return e;
+    const e = { id: edges.length, a, b, x0: A.x, y0: A.y, x1: B.x, y1: B.y, len, dx: (B.x - A.x) / len, dy: (B.y - A.y) / len, w, off, n: nm || '' }; edges.push(e); A.out.push(e); return e;
   };
   for (const r of roads) {
     if (SKIP.test(r.t)) continue;
@@ -16,7 +16,7 @@ export function buildRoadGraph(roads, widthOf, anchor) {
     for (let i = 0; i < r.p.length - 1; i++) {
       const a = node(r.p[i][0], r.p[i][1]), b = node(r.p[i + 1][0], r.p[i + 1][1]); if (a === b) continue;
       nodes[a].nb.add(b); nodes[b].nb.add(a);
-      if (ow >= 0) add(a, b, w, off); if (ow <= 0) add(b, a, w, off);
+      if (ow >= 0) add(a, b, w, off, r.n); if (ow <= 0) add(b, a, w, off, r.n);
     }
   }
   // keep only the connected piece that holds the anchor (the spawn street): vehicles never sit on an island

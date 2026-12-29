@@ -3,7 +3,9 @@
 // MAP / RACE / GARAGE / SOUND / EXIT / FULL SCREEN / quality readout. The round mini-map is a small disc in the top-right corner under MENU
 // (never on the road); tap it to fold it to a small chip, tap the chip to bring it back (remembered).
 // Self-tests (used by check/check.py): window.__hudOverlaps(), __hudSmall(), __hudCovered().
-import { resetSave } from './save.js';
+import { resetSave, data as saveData, commit as saveCommit } from './save.js';
+import { setVoice, navPrefs, onVoiceReady } from './nav.js';
+import { applyVolume } from './audio.js';
 import { free, setFree } from './career.js';
 import { setArrows, ride } from './rides.js';
 import { t, getLang, setLang, translateDom } from './i18n.js';
@@ -54,6 +56,9 @@ body.land #hudmenu{width:min(660px,calc(var(--vw,100vw) - 16px));grid-template-c
 #hudmenu .mb{white-space:nowrap;overflow:hidden;background:#7a5cff33;border:2px solid #7a5cff;color:#e6dcff}
 #hudmenu .wide{grid-column:1/3}
 #hudmenu #againb{background:#ff4d3d33;border-color:#ff4d3d;color:#ffd6d0}
+#hudmenu #voiceb{background:#19f0c833;border-color:#19f0c8;color:#d6fff6}
+#volp{grid-column:1/-1;display:grid;grid-template-columns:1fr;gap:1px}#volp b{font:800 11px sans-serif;color:#9ff;letter-spacing:1px}#volp label{display:grid;grid-template-columns:104px 1fr 36px;align-items:center;gap:6px;font:700 11px sans-serif;color:#e8f6ff}#volp input{width:100%;height:28px;accent-color:#2fe6ff;margin:0}#volp em{font-style:normal;text-align:right;color:#bff}
+body.land #volp{grid-column:1/7;grid-template-columns:repeat(3,1fr);column-gap:10px;row-gap:0}body.land #volp b{grid-column:1/4}body.land #volp label{grid-template-columns:1fr 34px;grid-template-rows:14px 26px}body.land #volp label span{grid-column:1/3}body.land #volp label input{grid-column:1}body.land #hudstat{column-count:2;column-gap:14px;padding:4px 8px}@media (max-height:360px){body.land #hudstat{display:none}}
 #hudstat{grid-column:1/3;font:11px/1.45 ui-monospace,Consolas,monospace;color:#bfe;background:#ffffff10;border-radius:8px;padding:6px 8px;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
 #startov{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(ellipse at 50% 60%,#3a0f55ee,#07040ff2);color:#e8f6ff;font-family:sans-serif;text-align:center;padding:8px;box-sizing:border-box}
 #startov h1{margin:0;font:900 clamp(20px,6vh,34px)/1.1 sans-serif;letter-spacing:2px;color:#fff;text-shadow:0 0 14px #ff3df2}
@@ -144,6 +149,14 @@ function build() {
   const fr = mk('div', 'freeb', free ? t('menu_career') : t('menu_free'), menu, 'mb'), ar = mk('div', 'arrowb', t('menu_arrows') + (ride.arrows ? ' ' + t('on') : ' ' + t('off')), menu, 'mb'), lg = mk('div', 'langb', t('menu_wika'), menu, 'mb');
   tap(fr, () => setFree(!free)); tap(ar, () => { setArrows(!ride.arrows); ar.textContent = t('menu_arrows') + (ride.arrows ? ' ' + t('on') : ' ' + t('off')); }); tap(lg, () => { setLang(getLang() === 'en' ? 'tl' : 'en'); location.reload(); });
   const gg = mk('div', 'gogarb', t('auto_go'), menu, 'mb'); tap(gg, () => { window.__game.auto.menu(); setMenu(false); });
+  // VOICE (spoken directions, default OFF; hidden when the browser has no speech voices) + VOLUME sliders (MASTER, ENGINE + EFFECTS, VOICE), all saved in save.js
+  const vb = mk('div', 'voiceb', '', menu, 'mb'); const vlab = () => { vb.textContent = t('menu_voice') + ' ' + (navPrefs.voice ? t('on') : t('off')); }; vlab(); tap(vb, () => { setVoice(!navPrefs.voice); vlab(); });
+  const vp = mk('div', 'volp', '', menu); vp.innerHTML = '<b>' + t('menu_vol') + '</b>';
+  const row = (k, lab) => { const r = d.createElement('label'); r.innerHTML = '<span>' + lab + '</span><input type="range" min="0" max="100" step="5"><em></em>'; const inp = r.querySelector('input'), em = r.querySelector('em'); inp.value = Math.round(saveData.vol[k] * 100); em.textContent = inp.value + '%';
+    inp.addEventListener('input', () => { saveData.vol[k] = inp.value / 100; em.textContent = inp.value + '%'; saveCommit(); applyVolume(); }); for (const ev of ['pointerdown', 'touchstart', 'mousedown']) inp.addEventListener(ev, e => e.stopPropagation()); vp.appendChild(r); return r; };
+  row('master', t('vol_master')); row('fx', t('vol_fx')); vp.voiceRow = row('voice', t('vol_voice'));
+  onVoiceReady(ok => { vb.style.display = ok ? '' : 'none'; vp.voiceRow.style.display = ok ? '' : 'none'; });
+  const rr = mk('div', 'racerb', t('menu_race_route'), menu, 'mb'); tap(rr, () => { window.__game.map.setDestination(window.__game.race.gate.x, window.__game.race.gate.y, 'race'); setMenu(false); });
   const sa = mk('div', 'againb', t('menu_again'), menu, 'mb'); let saT = 0; tap(sa, () => { if (!saT) { sa.textContent = t('menu_again_sure'); saT = setTimeout(() => { saT = 0; sa.textContent = t('menu_again'); }, 3500); } else { clearTimeout(saT); try { sessionStorage.removeItem('manila-ng'); } catch (x) { /* ignore */ } resetSave(); location.reload(); } });
   const fm = mk('div', 'fsmenu', t('menu_full'), menu, 'mb fs2'); const cp = mk('div', 'statcopy', t('menu_copy'), menu, 'mb');
   mk('div', 'hudstat', '', menu); // readout after its copy button
@@ -172,9 +185,9 @@ function startOverlay() {
 }
 
 // ---------- self-tests ----------
-const GROUPS = ['phone', 'gogar', 'swapb', 'raceb', 'dmg', 'racehud', 'speed', 'clock', 'menub', 'fsb', 'minitog', 'minilab', 'left', 'right', 'gasb', 'brkb', 'boostb', 'hornb', 'mini', 'credit', 'hornlab', 'turnhint', 'wallet', 'gobanner'];
+const GROUPS = ['navhud', 'phone', 'gogar', 'swapb', 'raceb', 'dmg', 'racehud', 'speed', 'clock', 'menub', 'fsb', 'minitog', 'minilab', 'left', 'right', 'gasb', 'brkb', 'boostb', 'hornb', 'mini', 'credit', 'hornlab', 'turnhint', 'wallet', 'gobanner'];
 const CONTROLS = ['swapb', 'raceb', 'minitog', 'menub', 'fsb', 'left', 'right', 'gasb', 'brkb', 'boostb', 'hornb'];
-const MENU_ITEMS = ['mapbtn', 'garb', 'gogarb', 'sndb', 'exitb', 'freeb', 'arrowb', 'langb', 'againb', 'fsmenu', 'statcopy', 'hudstat'];
+const MENU_ITEMS = ['mapbtn', 'garb', 'gogarb', 'sndb', 'exitb', 'freeb', 'arrowb', 'langb', 'againb', 'racerb', 'voiceb', 'volp', 'fsmenu', 'statcopy', 'hudstat'];
 function visibleRect(id) {
   const e = $(id); if (!e) return null; const cs = getComputedStyle(e);
   if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < 0.05) return null;
@@ -195,12 +208,12 @@ window.__hudOverlaps = function () {
 };
 /** touch controls smaller than 44 css px */
 window.__hudSmall = function () {
-  const out = []; for (const id of (menuOpen ? ['menub', 'fsb', 'mapbtn', 'garb', 'sndb', 'exitb', 'freeb', 'arrowb', 'langb', 'againb', 'fsmenu', 'statcopy'] : CONTROLS)) { const r = visibleRect(id); if (r && Math.min(r.width, r.height) < 43.5) out.push([id, Math.round(r.width), Math.round(r.height)]); }
+  const out = []; for (const id of (menuOpen ? ['menub', 'fsb', 'mapbtn', 'garb', 'sndb', 'exitb', 'freeb', 'arrowb', 'langb', 'againb', 'voiceb', 'volp', 'fsmenu', 'statcopy'] : CONTROLS)) { const r = visibleRect(id); if (r && Math.min(r.width, r.height) < 43.5) out.push([id, Math.round(r.width), Math.round(r.height)]); }
   return out;
 };
 /** controls whose centre is covered by something else (a thumb would hit the wrong thing) */
 window.__hudCovered = function () {
-  const out = []; for (const id of (menuOpen ? ['menub', 'mapbtn', 'garb', 'sndb', 'exitb', 'freeb', 'arrowb', 'langb', 'againb', 'fsmenu', 'statcopy'] : CONTROLS)) { const r = visibleRect(id), e = $(id); if (!r) continue;
+  const out = []; for (const id of (menuOpen ? ['menub', 'mapbtn', 'garb', 'sndb', 'exitb', 'freeb', 'arrowb', 'langb', 'againb', 'voiceb', 'volp', 'fsmenu', 'statcopy'] : CONTROLS)) { const r = visibleRect(id), e = $(id); if (!r) continue;
     const t = d.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (!t || !(t === e || e.contains(t))) out.push([id, t ? (t.id || t.tagName) : null]); }
   return out;
 };

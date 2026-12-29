@@ -14,6 +14,7 @@ export const STRINGS = {
     not_enough: 'Not enough credits', bought: '{name} bought', switched: 'Now driving the {name}', seats: '{n} seats',
     menu_free: 'FREE DRIVE', menu_career: 'CAREER', menu_arrows: 'ARROWS', menu_lang: 'ENGLISH', free_on: 'Free drive: everything unlocked', career_on: 'Career: start in the tricycle',
     garage_title: 'GARAGE', cr_short: 'CREDITS', overload: 'Overloaded! Hold on...',
+    goal_for: 'Saving for the {name}', in_garage: 'It is in your garage', wallet_now: 'Wallet: {n} cr',
   },
   tl: {
     app: 'Sakay!', looking: 'TODO-JEN', ride_request: 'TODO-JEN', accept: 'TANGGAPIN', skip: 'LAKTAWAN', cancel: 'KANSELAHIN',
@@ -26,5 +27,6 @@ export const STRINGS = {
     not_enough: 'TODO-JEN', bought: 'TODO-JEN', switched: 'TODO-JEN', seats: 'TODO-JEN',
     menu_free: 'TODO-JEN', menu_career: 'TODO-JEN', menu_arrows: 'TODO-JEN', menu_lang: 'TAGALOG', free_on: 'TODO-JEN', career_on: 'TODO-JEN',
     garage_title: 'TODO-JEN', cr_short: 'TODO-JEN', overload: 'TODO-JEN',
+    goal_for: 'TODO-JEN', in_garage: 'TODO-JEN', wallet_now: 'TODO-JEN',
   },
 };

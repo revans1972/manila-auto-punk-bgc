@@ -26,6 +26,7 @@ import { initGarage, garage, applyGarage } from './garage.js';
 import { initAudio, updateAudio, audioDbg } from './audio.js';
 import { initDamage, updateDamage, setDamage, dmgInfo, playerHit, trafficHit } from './damage.js';
 import { initEconomyUi } from './ui.js';
+import { initGoal, showPayout, buyGoal, nextGoal } from './goal.js';
 import { updateEconomy } from './economy.js';
 import { initWorkshop, workshop } from './workshop.js';
 import { initGarages, updateGarages, garages, garagesInfo, nearestGarage } from './garages.js';
@@ -52,7 +53,7 @@ initVehicleLook(renderer); scene.environment = ENV.tex; // chrome environment + 
 buildWorld(scene);
 const spawn = findSpawn();
 initGarages(scene, spawn); initFares(scene); // two open workshop fronts + marked passenger stops (after the street props, before the wet-road streaks)
-createCar(scene, spawn); buildWalker(scene); initEconomyUi(); initWorkshop(); initDamage(scene);
+createCar(scene, spawn); buildWalker(scene); initEconomyUi(); initGoal(); initWorkshop(); initDamage(scene);
 createTraffic(scene, spawn); initPeople(scene); initRides(scene);
 buildStreaks(scene); // fake wet-road light streaks (medium/low), after every light source is registered
 initControls(); initMap(); // big map + mini-map + route (map.js)
@@ -74,7 +75,7 @@ window.__game.audio = audioDbg; window.__game.map = { info: mapInfo, setDestinat
 Object.defineProperty(window.__game, 'time', { get: () => time.hour, enumerable: true }); // 0-24 h
 
 const NOKEYS = { up: false, down: false, left: false, right: false, gas: false, brake: false, boost: false };
-window.__game.trafficHit = trafficHit; window.__game.setDamage = setDamage; window.__game.hit = playerHit; window.__game.dmg = dmgInfo; window.__game.workshop = workshop; window.__game.garages = garagesInfo; window.__game.nearestGarage = nearestGarage; window.__game.fare = fare; window.__game.knock = knockInfo; window.__game.wallet = walletApi; window.__game.save = saveData;
+window.__game.trafficHit = trafficHit; window.__game.setDamage = setDamage; window.__game.hit = playerHit; window.__game.dmg = dmgInfo; window.__game.workshop = workshop; window.__game.garages = garagesInfo; window.__game.nearestGarage = nearestGarage; window.__game.fare = fare; window.__game.knock = knockInfo; window.__game.wallet = walletApi; window.__game.goal = { showPayout, buyGoal, nextGoal }; window.__game.save = saveData;
 window.__game.people = peopleDbg; window.__game.rides = ridesDbg; window.__game.car = car; window.__game.garage = garage; window.__game.applyGarage = applyGarage; window.__game.race = race; window.__game.walker = walker; window.__game.exitCar = exitCar; window.__game.enterCar = enterCar; window.__game.doorDist = doorDist;
 if (robotMode) window.__robot = initRobot(graphNow());   // ?robot=1: check/robot_driver.py steers the vehicle and reads its state (robot.js); traffic, people and rides are off
 const PX = new Uint8Array(4);

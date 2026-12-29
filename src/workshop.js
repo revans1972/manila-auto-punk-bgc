@@ -10,6 +10,7 @@ import { refreshEffects } from './car.js';
 import { say } from './ui.js';
 import { applyVolume } from './audio.js';
 import { SETTINGS } from './settings.js';
+import { goalHtml, buyGoal } from './goal.js';
 import { current, owns as ownsVeh, drive, buyVehicle, free } from './career.js';
 import { VEHICLES } from '../data/vehicles.js';
 import { t } from './i18n.js';

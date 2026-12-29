@@ -9,6 +9,8 @@
 import { t, onLang } from './i18n.js';
 import { baseImage } from './map.js';
 import { st } from './car.js';
+import { goalHtml, buyGoal } from './goal.js';
+import { onWallet } from './wallet.js';
 
 const d = document;
 const CSS = `
@@ -73,10 +75,11 @@ export function initPhone(cb) {
   d.body.appendChild(el); body = d.getElementById('phbd'); hd = d.getElementById('phst');
   tapOn(el, () => { big = !big; el.classList.toggle('big', big); phoneState.big = big; lastHtml = ''; });
   onLang(() => { lastHtml = ''; });
+  onWallet(() => { if (view && (view.kind === 'idle' || view.kind === 'paid')) setPhone(view); });   // the goal bar follows the wallet
   // delegated buttons (the body is re-written when the state changes)
   body.addEventListener('pointerdown', e => {
     const b = e.target.closest('[data-act]'); if (!b) return; e.preventDefault(); e.stopPropagation();
-    const a = b.dataset.act; if (a === 'ok') onAccept(); else if (a === 'no') onSkip(); else if (a === 'cancel') onCancel();
+    const a = b.dataset.act; if (a === 'ok') onAccept(); else if (a === 'no') onSkip(); else if (a === 'cancel') onCancel(); else if (a === 'buy') { buyGoal(); lastHtml = ''; if (view) setPhone(view); }
   });
   return el;
 }
@@ -90,7 +93,7 @@ export const fmtDist = dist;
 export function setPhone(v) {
   if (!el) return; view = v; phoneState.kind = v.kind; let h = '';
   hd.textContent = v.kind === 'offer' ? dist(v.offer.d1 + v.offer.d2) : v.kind === 'nav' ? (v.phase === 'trip' ? t('on_board') : t('pickup')) + '  ' + v.fare + ' ' + t('credits') : '';
-  if (v.kind === 'idle') h = '<div class="idle">' + t('looking') + '<br><s></s><s></s><s></s></div>';
+  if (v.kind === 'idle') h = '<div class="idle">' + t('looking') + '<br><s></s><s></s><s></s></div>' + goalHtml();
   else if (v.kind === 'offer') {
     const o = v.offer;
     h = '<div class="txt"><div class="who"><span>' + esc(o.name) + (o.party > 1 ? ' ×' + o.party : '') + '</span><b>' + o.fare + ' ' + t('credits') + '</b></div>'
@@ -103,7 +106,7 @@ export function setPhone(v) {
       + '<div class="goal">' + esc(v.goal) + '</div>'
       + '<div class="cancel" data-act="cancel">' + t('cancel') + '</div>';
   } else if (v.kind === 'paid') {
-    h = '<div class="paid"><h4>' + t('fare_paid') + '</h4><div class="amt">+' + v.pay + ' ' + t('credits') + '</div>' + (v.lines || []).map(l => '<small>' + esc(l) + '</small>').join('') + '<small>' + t('thanks') + '</small></div>';
+    h = '<div class="paid"><h4>' + t('fare_paid') + '</h4><div class="amt">+' + v.pay + ' ' + t('credits') + '</div>' + (v.lines || []).map(l => '<small>' + esc(l) + '</small>').join('') + '<small>' + t('thanks') + '</small></div>' + goalHtml();
   }
   if (h !== lastHtml) {
     lastHtml = h; body.innerHTML = h; body.className = 'bd' + (v.kind === 'offer' ? ' off' : ''); cvG = d.getElementById('phgps'); cvT = d.getElementById('phturn'); ctxG = cvG ? cvG.getContext('2d') : null; ctxT = cvT ? cvT.getContext('2d') : null;

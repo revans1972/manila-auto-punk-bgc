@@ -18,6 +18,7 @@ import { fareK } from '../data/vehicles.js';
 import { makePassenger, faceYaw } from './people.js';
 import { t, onLang } from './i18n.js';
 import { streetNear } from './fares.js';
+import { showPayout } from './goal.js';
 import { initPhone, setPhone, setTimer, drawGps, hidePhone } from './phone.js';
 import { kaching } from './audio.js';
 import { say } from './ui.js';
@@ -244,7 +245,7 @@ function pay() {
   const f = fareFor(o, veh, secs, dmg, cr), lines = [];
   if (f.bonus > 0) lines.push(t('tip_fast') + ' +' + f.bonus); if (f.cut > 0) lines.push(t('tip_bumps') + ' -' + f.cut);
   earn(f.pay, 'FARE'); data.stats.fares++; ride.stats.paid++; ride.stats.earned += f.pay; if (!data.known.includes(o.drop.name)) data.known.push(o.drop.name); commit();
-  kaching(); ride.paid = { pay: f.pay, bonus: f.bonus, cut: f.cut, at: performance.now() }; setPhone({ kind: 'paid', pay: f.pay, lines });
+  kaching(); ride.paid = { pay: f.pay, bonus: f.bonus, cut: f.cut, at: performance.now() }; setPhone({ kind: 'paid', pay: f.pay, lines }); showPayout(f.pay, o.drop.name, lines);
 }
 
 export function updateRides(dt, now) {

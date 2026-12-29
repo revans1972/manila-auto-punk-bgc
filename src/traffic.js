@@ -10,6 +10,7 @@ import { st, hitByVehicle, SIZE } from './car.js';
 import { camera } from './camera.js';
 import { SETTINGS } from './settings.js';
 import { buildRoadGraph } from './roadgraph.js';
+import { floorY } from './levels.js';
 import { trafficHit, trafficReset } from './damage.js';
 
 export const rivals = [];                       // every traffic vehicle (kept name: other files import it)
@@ -106,7 +107,7 @@ function keepTricycles(dt, first) {
 }
 
 export function createTraffic(scene, spawn) {
-  G = buildRoadGraph(D.R, roadWidth, spawn);
+  G = buildRoadGraph(D.R.concat(D.RL || []), roadWidth, spawn);
   console.log(`[traffic] road graph: ${G.stats.nodes} nodes, ${G.stats.edges} drivable pieces (${G.stats.junctions} junctions)`);
   const order = []; for (const k in TS.mix) for (let i = 0; i < TS.mix[k]; i++) order.push(k);
   for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
@@ -191,7 +192,7 @@ function collide(c) {
 
 function syncModel(c, t) {
   const v = c.v3, hl = Math.hypot(c.hx, c.hy) || 1;
-  v.position.set(c.x, ground(c.x, c.y) + c.hop * Math.abs(Math.sin(t * 16)), -c.y);
+  v.position.set(c.x, (c.e && c.e.tn ? floorY(c.x, c.y) : ground(c.x, c.y)) + c.hop * Math.abs(Math.sin(t * 16)), -c.y);
   v.rotation.y = Math.atan2(c.hy / hl, c.hx / hl) - Math.PI / 2 + c.wob * Math.sin(t * 14);
   const dc = Math.hypot(v.position.x - camera.position.x, v.position.z - camera.position.z), near = dc < TS.nearDist;
   if (near !== c.near) { c.near = near; v.userData.setNear(near); }

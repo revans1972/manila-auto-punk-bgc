@@ -44,6 +44,7 @@ function paintBase() {
     const k = rank(r), w = Math.max(2.4, safeW(r) * 0.9) * S;
     c.beginPath(); poly(r.p); c.lineWidth = pass ? w : w + 2.4 * S; c.strokeStyle = pass ? (k === 3 ? COL.major : k === 2 ? COL.mid : COL.minor) : COL.casing; c.stroke();
   }
+  c.save(); c.setLineDash([5 * S, 4 * S]); c.strokeStyle = '#f2a33a'; c.lineWidth = 2.2 * S; (D.RL || []).filter(r => r.tn === 'yes' && !SKIP_WALK.test(r.t)).forEach(r => { c.beginPath(); poly(r.p); c.stroke(); }); c.restore();   // bridges1: the underpass, dashed amber
   c.strokeStyle = COL.walk; c.lineWidth = 0.9;
   D.R.filter(r => SKIP_WALK.test(r.t) && r.p.length > 1).forEach(r => { c.beginPath(); poly(r.p); c.stroke(); });
 }
@@ -81,7 +82,7 @@ function buildLabels() {
 // carriageway under the vehicle (not straight from the car to the nearest node) and is rebuilt every 0.7 s, so leaving the route re-routes within 2 s.
 function ensureGraph() {
   if (graph) return;
-  graph = buildRoadGraph(D.R, roadWidth, { x: st.x, y: st.y }); NR.setGraph(graph);
+  graph = buildRoadGraph(D.R.concat(D.RL || []), roadWidth, { x: st.x, y: st.y }); NR.setGraph(graph);
 }
 export function setDestination(x, y, kind) {
   ensureGraph(); const n = NR.nearestNode(x, y); if (n < 0) return false;

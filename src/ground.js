@@ -9,6 +9,8 @@ import { ground, D, roadWidth, laneCount } from './world.js';
 import { detailTexture, normalTexture, patchTexture } from './asphalt.js';
 import { SETTINGS } from './settings.js';
 import { tileCull } from './tilecull.js';
+import { holePieces, tunnelAt } from './levels.js';
+import { buildLevels } from './levelmesh.js';
 
 // Handles other modules need (reflect.js, main.js): raster window, textures, shader uniforms, objects hidden in the mirror pass.
 export const ROAD = { X0: -400, X1: 800, Y0: -1100, Y1: 200, classTex: null, patchTex: null, meshes: [],
@@ -28,9 +30,11 @@ const C_PLOT = [80, 72, 60], C_GRASS = [46, 108, 62], C_PAV = [204, 200, 190], C
 function hh(x, y) { let h = Math.imul(Math.floor(x) ^ 0x9E3779B9, 2654435761) ^ Math.imul(Math.floor(y) + 0x7F4A7C15, 1597334677); h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return (h >>> 0) / 4294967296; }
 function vn(x, y) { const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy); return (hh(ix, iy) * (1 - sx) + hh(ix + 1, iy) * sx) * (1 - sy) + (hh(ix, iy + 1) * (1 - sx) + hh(ix + 1, iy + 1) * sx) * sy; }
 
+const HOLE = { n: 0, v: Array.from({ length: 32 }, () => new T.Vector4()), hw: SETTINGS.levels.tunnel.hw + 0.3 };   // bridges1: the open stretches of the underpass are cut out of the terrain
 let CLS = null; // 0 plot, 1 pavement, 2 road (one byte per raster pixel)
 export function surfaceAt(x, y) {
   if (!CLS) return 1;
+  if (tunnelAt(x, y, SETTINGS.levels.tunnel.hw)) return 2;   // bridges1: the underpass floor is road
   const c = Math.floor((x - X0) * PX), r = Math.floor((Y1 - y) * PX);
   if (c < 0 || r < 0 || c >= W || r >= H) return 0;
   return CLS[r * W + c];
@@ -247,7 +251,7 @@ function groundMaterial(tex) {
   const det = detailTexture(), patch = patchTexture(), nrm = normalTexture(), R = SETTINGS.road;
   ROAD.patchTex = patch; ROAD.classTex = tex;
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, ROAD.u, { tDetail: { value: det }, tPatch: { value: patch }, tNorm: { value: nrm },
+    Object.assign(sh.uniforms, ROAD.u, { uHole: { value: HOLE.v }, uHoleN: { value: HOLE.n }, uHoleHW: { value: HOLE.hw }, tDetail: { value: det }, tPatch: { value: patch }, tNorm: { value: nrm },
       uRoad: { value: new T.Vector4(R.dryRough, R.trackRough, R.wetRough, R.puddleRough) },
       uDark: { value: new T.Vector4(R.wetDark, R.puddleDark, R.puddleThresholdDry, R.puddleThresholdWet) },
       uGlossK: { value: new T.Vector4(R.reflectGain, R.reflectFilm, R.grainSlope, R.pavementWetDark) },
@@ -258,12 +262,14 @@ function groundMaterial(tex) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xyz; vWP = vW.xz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vW; varying vec2 vWP;
+      uniform vec4 uHole[32]; uniform float uHoleN, uHoleHW;
       uniform sampler2D tDetail, tPatch, tNorm, tReflect;
       uniform vec3 uSmear; uniform float uWet, uTime, uPlaneY, uRefl, uSpillK; uniform vec4 uSpillP[8]; uniform vec3 uSpillC[8]; uniform mat4 uReflMat; uniform vec3 uSky; uniform vec4 uRoad, uDark, uGlossK, uPave; uniform float uPaveFade, uPaveNight; uniform vec4 uSurf, uSurf2;
       float hash21( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
       float vn( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( hash21( i ), hash21( i + vec2( 1.0, 0.0 ) ), f.x ), mix( hash21( i + vec2( 0.0, 1.0 ) ), hash21( i + vec2( 1.0 ) ), f.x ), f.y ); }
       float wA, wV, wG, track, puddle, oilG;`)
       .replace('#include <map_fragment>', `
+        for ( int hi = 0; hi < 32; hi ++ ) { if ( float( hi ) >= uHoleN ) break; vec2 ha = uHole[hi].xy, hb = uHole[hi].zw - ha; float ht = dot( vWP - ha, hb ) / dot( hb, hb ); if ( ht > -0.02 && ht < 1.02 && length( vWP - ha - hb * ht ) < uHoleHW ) discard; }
         vec4 gs = texture2D( map, vMapUv );
         float cl = gs.a * 255.0;
         wA = clamp( 1.0 - abs( cl ) / 85.0, 0.0, 1.0 );
@@ -617,9 +623,11 @@ function addPaint(scene) {
 }
 
 export function buildGround(scene) {
+  holePieces().slice(0, 32).forEach((p, i) => { HOLE.v[i].set(p[0], -p[1], p[2], -p[3]); HOLE.n = i + 1; });   // map (x, y north) -> world (x, z = -y)
   const { tex, field } = buildRaster();
   const mat = groundMaterial(tex);
   for (const [m, ts] of [[gridMesh(X0, X1, Y0, Y1, 10, mat, 0), 60], [gridMesh(-1200, 1200, -1200, 1200, 30, mat, 0.5), 200]]) { m.userData.noReflect = true; m.userData.noRoadClear = true; tileCull(m, ts); scene.add(m); } // terrain + far ground (tucked under)
   addKerbs(scene, field);
   addPaint(scene);
+  buildLevels(scene);
 }

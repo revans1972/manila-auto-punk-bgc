@@ -10,8 +10,9 @@
 // LIGHT: both are self-lit (toneMapped off, fog off), brightened by the day cycle's lamp level at night so the bloom picks them up.
 // CAMERA: judged from the chase camera 9-12 m behind and 3-4 m up, 40-50 deg fov, on a 844x390 landscape screen.
 import * as T from '../vendor/three.module.min.js';
-import { st } from './car.js';
+import { st, car } from './car.js';
 import { ground } from './world.js';
+import { driveY } from './levels.js';
 import { mapInfo } from './map.js';
 import { along } from './navroute.js';
 import { t, getLang, onLang } from './i18n.js';
@@ -116,7 +117,7 @@ function updateWorld(now) {
     let n = 0;
     for (let k = 0; k < L.length && n + 2 <= MAXV; k++) {
       const q = L[k], p0 = L[Math.max(0, k - 1)], p1 = L[Math.min(L.length - 1, k + 1)], dx = p1[0] - p0[0], dy = p1[1] - p0[1], l = Math.hypot(dx, dy) || 1, nx = dy / l, ny = -dx / l;
-      for (const sd of [-1, 1]) { const x = q[0] + nx * W * sd, y = q[1] + ny * W * sd; pa.setXYZ(n, x, ground(x, y) + 0.2, -y); ua.setXY(n, sd, q[2]); n++; }
+      for (const sd of [-1, 1]) { const x = q[0] + nx * W * sd, y = q[1] + ny * W * sd; pa.setXYZ(n, x, driveY(x, y, car.position.y) + 0.2, -y); ua.setXY(n, sd, q[2]); n++; }
     }
     pa.needsUpdate = true; ua.needsUpdate = true; lineMesh.geometry.setDrawRange(0, (n / 2 - 1) * 6); lineU.uS0.value = navState.s; lineU.uTime.value = frozenT != null ? frozenT : now / 1000; lineU.uNight.value = time.lights; lineMesh.visible = true;
   } else lineMesh.visible = false;

@@ -5,6 +5,7 @@ import { current as currentVehicle, onVehicle } from './career.js';
 import * as T from '../vendor/three.module.min.js';
 import { makeJeepney, makeTricycle, JEEPNEYS, TRICYCLES, addHeadlightPool } from './vehicles.js';
 import { ground, hitsBuilding, hardHit } from './world.js';
+import { driveY, levelBlocked } from './levels.js';
 import { surfaceAt } from './ground.js';
 import { trackVehicle } from './reflect.js';
 import { SETTINGS } from './settings.js';
@@ -29,7 +30,7 @@ const yaw = () => st.a - Math.PI / 2;
 // footprint test: nose, tail and four side points at the model's real length/width
 function blocked(x, y) {
   const c = Math.cos(st.a), s = Math.sin(st.a), L = SIZE.length / 2 - 0.3, W = SIZE.width / 2 - 0.1;
-  for (const [l, w] of [[L, 0], [-L, 0], [L, W], [L, -W], [-L, W], [-L, -W], [0, W], [0, -W]]) if (hitsBuilding(x + c * l - s * w, y + s * l + c * w)) return true;
+  for (const [l, w] of [[L, 0], [-L, 0], [L, W], [L, -W], [-L, W], [-L, -W], [0, W], [0, -W]]) if (hitsBuilding(x + c * l - s * w, y + s * l + c * w) || levelBlocked(x + c * l - s * w, y + s * l + c * w, car.position.y)) return true;   // bridges1: tunnel walls / open cut
   const h = hardHit(x, y, st.a, L, W, null); if (h && h !== hardHit(st.x, st.y, st.a, L, W, null)) return true;   // lamp posts, trunks, shelters, stalls, gate pylons are solid (a prop already overlapped does not trap you)
   return false;
 }
@@ -63,7 +64,7 @@ export function refitProxy(body, row) {
 export function createCar(scene, spawn) {
   Object.assign(st, spawn, { v: 0, damage: st.damage || 0, boostT: 0, boostCd: 0, shake: 0, turn: 0, hitCd: 0, crashes: 0, fx: 0 });
   const body = bodyFor(VEH); car.add(body); refitProxy(body); car.userData.length = body.userData.length; car.userData.width = body.userData.width; addHeadlightPool(car); SIZE.length = body.userData.length * VS; SIZE.width = body.userData.width * VS; car.scale.setScalar(VS); makeStreaks(car, body.userData.length); scene.add(car); car.userData.length = body.userData.length; car.userData.width = body.userData.width; trackVehicle(car, true);
-  car.position.set(st.x, ground(st.x, st.y), -st.y); car.rotation.y = yaw();
+  car.position.set(st.x, driveY(st.x, st.y, car.position.y), -st.y); car.rotation.y = yaw();
 }
 
 /** Another vehicle touched the player. (nx,ny) = unit vector from that vehicle to the player, closing = closing speed (m/s), pen = overlap (m). */
@@ -146,7 +147,7 @@ export function step(dt, keys) {
     }
   } else { st.x = nx; st.y = ny; }
   hud(boosting);
-  car.position.set(st.x, ground(st.x, st.y), -st.y); car.rotation.y = yaw();
+  car.position.set(st.x, driveY(st.x, st.y, car.position.y), -st.y); car.rotation.y = yaw();
   for (const c of car.children) if (c.userData.crewUpdate) c.userData.crewUpdate(dt, st.v, st.turn);   // m38: rider + passenger lean and bob
   // m48: the springs give: an overloaded tricycle's BODY sits lower (squash) and bobs; the people ride on the car group, so they are not squashed
   const bd = car.children.find(c => c.userData && c.userData.kind === 'tricycle');

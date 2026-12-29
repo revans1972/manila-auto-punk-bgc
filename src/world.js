@@ -1,5 +1,6 @@
 // World: ground, parks, roads, pavements, buildings, collision. Data comes from window.BGC (data/*.js).
 import * as T from '../vendor/three.module.min.js';
+import { setGround } from './levels.js';
 import { addBuildings } from './buildings.js';
 import { registerTint } from './daycycle.js';
 import { buildGround } from './ground.js';
@@ -18,6 +19,8 @@ export function ground(x, y) { // x east, y north, metres from centre; bilinear 
   const i = Math.floor(fi), j = Math.floor(fj), u = fi - i, v = fj - j, g = TG.g;
   return (g[j][i] * (1 - u) + g[j][i + 1] * u) * (1 - v) + (g[j + 1][i] * (1 - u) + g[j + 1][i + 1] * u) * v;
 }
+
+setGround(ground);   // bridges1: levels.js needs the terrain height
 
 // carriageway width in metres by OSM class. A lane must fit a 2.6 m jeepney with a
 // small clearance, so if `lanes` is tagged we grow the width until every lane is at

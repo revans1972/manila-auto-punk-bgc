@@ -6,6 +6,8 @@ import { st, car, step, SIZE } from './car.js';
 import { keys } from './controls.js';
 import { ground, hitsBuilding, hardHit, HARD, D } from './world.js';
 import { surfaceAt, ROAD } from './ground.js';
+import { levelStats } from './levelmesh.js';
+import { driveY, floorY, LV, tunnelAt, tunnelDepth, bridgeTopAt, prepareBridge } from './levels.js';
 import { race } from './race.js';
 import { SETTINGS } from './settings.js';
 
@@ -29,7 +31,7 @@ export function initRobot(graph) {
     ev.push(Object.assign({ kind, t: +T.toFixed(2), x: +st.x.toFixed(1), y: +st.y.toFixed(1), a: +st.a.toFixed(2), v: +st.v.toFixed(1), road: surfaceAt(st.x, st.y) === 2 }, extra || {}));
   };
   const watch = () => {   // per-step checks that are not "stuck"
-    const gy = ground(st.x, st.y);
+    const gy = driveY(st.x, st.y, car.position.y);   // bridges1: the level the vehicle is on
     if (!isFinite(st.x) || !isFinite(st.y) || !isFinite(car.position.y) || car.position.y < gy - 0.3) note('below_ground', { y: car.position.y, ground: gy });
     if (st.x < ROAD.X0 || st.x > ROAD.X1 || st.y < ROAD.Y0 || st.y > ROAD.Y1) note('off_map');
     const sl = slope(st.x, st.y, st.a); if (sl > 0.5 || Math.abs(car.rotation.z) > 0.5) note('tipped', { slopeDeg: +(sl * 57.3).toFixed(0), rollDeg: +(car.rotation.z * 57.3).toFixed(0) });
@@ -56,22 +58,27 @@ export function initRobot(graph) {
 
   let opts = {}; let path = null, vlim = [], idx = 0, acc = 0, rec = null, stuckHere = [];
   const api = {
-    graph: () => ({ nodes: graph.nodes.map(n => [+n.x.toFixed(1), +n.y.toFixed(1)]), edges: graph.edges.map(e => [e.a, e.b, +e.w.toFixed(1), +e.off.toFixed(1), e.n || '']) }),
+    graph: () => ({ nodes: graph.nodes.map(n => [+n.x.toFixed(1), +n.y.toFixed(1)]), edges: graph.edges.map(e => [e.a, e.b, +e.w.toFixed(1), +e.off.toFixed(1), e.n || '', e.tn ? 1 : 0, e.ramp ? 1 : 0]) }),
     hard: () => HARD.list.map(h => [+h.x.toFixed(1), +h.y.toFixed(1), h.r, h.kind]),
     hardSolid: v => { HARD.solid = !!v; return HARD.solid; },
     buildings: () => D.B.map(b => b.p.map(q => [+q[0].toFixed(1), +q[1].toFixed(1)])),
     roads: () => D.R.map(r => ({ t: r.t, p: r.p.map(q => [+q[0].toFixed(1), +q[1].toFixed(1)]) })),
+    /** bridges1: the levels in the loaded area, for the proof scripts */
+    levels: () => ({
+      tunnels: LV.tunnels.map(t => ({ id: t.id, name: t.name, L: +t.L.toFixed(1), coverS: +t.coverS.toFixed(1), ow: t.ow || '', p: t.p, depth: [...Array(Math.ceil(t.L / 5) + 1).keys()].map(i => +tunnelDepth(t, Math.min(t.L, i * 5)).toFixed(2)) })),
+      bridges: LV.bridges.map(b => { prepareBridge(b); const pts = []; for (let s = b.e0; s <= b.e1; s += 1) { const q = b.at(s), top = bridgeTopAt(b, s); if (top !== null) pts.push([+q[0].toFixed(1), +q[1].toFixed(1), +top.toFixed(2), +s.toFixed(1)]); } return { id: b.id, name: b.name, L: +b.L.toFixed(1), sIn: +b.sIn.toFixed(1), sOut: +b.sOut.toFixed(1), top: +b.top.toFixed(2), piers: b.piers.map(s => { const q = b.at(s); return [+q[0].toFixed(1), +q[1].toFixed(1)]; }), pts, at: b.p[0].map(Math.round) }; }),
+      skipped: LV.skipped, stats: levelStats }),
     bounds: () => ({ x0: ROAD.X0, x1: ROAD.X1, y0: ROAD.Y0, y1: ROAD.Y1 }),
     size: () => ({ length: SIZE.length, width: SIZE.width }),
     raceLoop: () => ({ pts: SETTINGS.race.loop, lane: SETTINGS.race.lane, gate: { x: race.gate.x, y: race.gate.y, a: race.gate.a }, len: race.len }),
     solid: (x, y) => hitsBuilding(x, y),
     overlaps: (x, y, a) => bodyHits(x, y, a),
     /** what the player can see: position, speed, heading, on a road, ground height, tilt */
-    read: () => ({ x: st.x, y: st.y, a: st.a, v: st.v, onRoad: surfaceAt(st.x, st.y) === 2, surface: surfaceAt(st.x, st.y), ground: ground(st.x, st.y), y3: car.position.y, damage: st.damage, t: T }),
+    read: () => ({ x: st.x, y: st.y, a: st.a, v: st.v, onRoad: surfaceAt(st.x, st.y) === 2, surface: surfaceAt(st.x, st.y), ground: ground(st.x, st.y), drive: driveY(st.x, st.y, car.position.y), y3: car.position.y, damage: st.damage, t: T }),
     /** set the steering and gas for the next `n` steps (left/right/up/down/brake...), returns the reading */
     drive: (k, n = 1) => { tick(Object.assign({}, NONE, k), n); return api.read(); },
     setV: v => { st.v = v; return v; },
-    place: (x, y, a) => { st.x = x; st.y = y; st.a = a; st.v = 0; st.damage = 0; car.position.set(x, ground(x, y), -y); anchor = null; path = null; return api.read(); },
+    place: (x, y, a, floor) => { st.x = x; st.y = y; st.a = a; st.v = 0; st.damage = 0; car.position.set(x, floor ? floorY(x, y) : ground(x, y), -y); anchor = null; path = null; return api.read(); },
     take: () => { const e = ev; ev = []; return e; },
     /** follow a polyline [[x,y],...] with pure pursuit, gas held. o: { maxT (sim seconds this call), vmax (m/s), end (stop radius), expectStop } */
     start: (p, o = {}) => { path = p; vlim = p.map((q, i) => { if (o.reckless) return 99; if (i + 6 >= p.length) return 99; const h1 = Math.atan2(p[i + 3][1] - q[1], p[i + 3][0] - q[0]), h2 = Math.atan2(p[i + 6][1] - p[i + 3][1], p[i + 6][0] - p[i + 3][0]); return Math.max(4.5, 16 - 22 * Math.abs(wrap(h2 - h1))); });   // slow for the bends ahead (a rider brakes for corners)

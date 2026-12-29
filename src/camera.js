@@ -3,6 +3,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { st, car } from './car.js';
 import { ground, hitsBuilding } from './world.js';
+import { camCap } from './levels.js';
 import { walker } from './walker.js';
 import { SETTINGS } from './settings.js';
 
@@ -45,6 +46,7 @@ export function updateCamera() {
   }
   pos.lerp(tgt, 1 - Math.exp(-dt * (WK ? WC.follow : C.follow)));
   if (solid(pos)) pos.copy(tgt); // a corner swept the smoothed position into a wall: snap out
+  { const cap = camCap(pos.x, -pos.z); if (cap < pos.y) pos.y = Math.max(cap, cy + 1.2); }   // bridges1: under the underpass ceiling
   camera.position.copy(pos);
   if (st.shake > 0.001) { const s = st.shake * st.shake * SETTINGS.drive.shakeMetres; camera.position.x += (Math.random() - 0.5) * 2 * s; camera.position.y += (Math.random() - 0.5) * 2 * s; camera.position.z += (Math.random() - 0.5) * 2 * s; }
   // lean into the turn: tilt the horizon towards the inside of the bend

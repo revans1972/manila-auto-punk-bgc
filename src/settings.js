@@ -443,4 +443,12 @@ export const SETTINGS = {
     honk: { minGap: 3.5, maxGap: 9, range: 110, ref: 14, gain: 0.5, maxAtOnce: 3 },   // traffic honks: gap between honks (s), audible range (m), full-volume distance (m)
     melody: [392, 440, 523, 440, 392, 330, 392, 0, 392, 440, 523, 587, 523, 440, 392, 0], noteLen: 0.17,   // ice-cream-cart tune (0 = rest)
   },
+  // bridges1: map levels. Numbers in metres.
+  // Tunnel (OSM tunnel=yes, layer -1): cut-and-cover underpass. Floor = painted asphalt (worn, dark grey), walls/ceiling = precast concrete panels with rain streaks
+  // (cool grey), strip lights = warm-white sodium-free LED (always on), portal beam = concrete with an amber lit sign band. Camera judged from 4.5 m up, 9 m back, 55-70 deg lens.
+  levels: {
+    tunnel: { hw: 3.2, depth: 5.9, ramp: 60, clear: 5.0, slab: 0.45, wall: 0.4, cover: 5.35, light: 1.35, lightGap: 6 },
+    // Footbridge (OSM bridge=yes on a footway/pedestrian way that crosses a carriageway): painted steel deck on concrete piers.
+    bridge: { clear: 6.05, thick: 0.32, hw: 1.35, rise: 0.17, run: 0.31, rail: 1.05, pierGap: 15, margin: 1.2, lampGap: 14 },
+  },
 };

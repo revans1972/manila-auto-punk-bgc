@@ -2,7 +2,7 @@
 // The robot's only job is to try to get stuck. Nothing here runs in a normal game (robotMode is false, initRobot is never called).
 // Traffic, pedestrians and ride offers are switched off in robot mode (main.js) so a stuck event always means the map, not a person or a car.
 // The physics run in this page, many steps per call (no rendering between): the same step() the game uses, dt = 1/30 s.
-import { st, car, step, SIZE } from './car.js';
+import { st, car, step, SIZE, resetDrive } from './car.js';
 import { keys } from './controls.js';
 import { ground, hitsBuilding, hardHit, HARD, D } from './world.js';
 import { surfaceAt, ROAD } from './ground.js';
@@ -12,7 +12,7 @@ import { race } from './race.js';
 import { SETTINGS } from './settings.js';
 
 export const robotMode = new URLSearchParams(location.search).has('robot');
-const DT = 1 / 30;
+let DT = 1 / 30;   // drive1: check/drive_feel.py sets it (setDt) to run the same test at 30 and 60 fps
 const NONE = { up: false, down: false, left: false, right: false, gas: false, brake: false, boost: false };
 
 export function initRobot(graph) {
@@ -56,7 +56,7 @@ export function initRobot(graph) {
     try { for (const [nm, dl, dw] of [['ahead', 0.7, 0], ['behind', -0.7, 0], ['side', 0, 0.7], ['side', 0, -0.7]]) { const h = hardHit(st.x + c * dl - s * dw, st.y + s * dl + c * dw, st.a, SIZE.length / 2 - 0.3, SIZE.width / 2 - 0.1, null); if (h) return nm + ':prop:' + h.kind + '#' + h.id; } } finally { HARD.solid = was; }
     return surfaceAt(st.x, st.y) === 0 ? 'off-road drag' : 'none'; };
 
-  let opts = {}; let path = null, vlim = [], idx = 0, acc = 0, rec = null, stuckHere = [];
+  let hold = 0; let opts = {}; let path = null, vlim = [], idx = 0, acc = 0, rec = null, stuckHere = [];
   const api = {
     graph: () => ({ nodes: graph.nodes.map(n => [+n.x.toFixed(1), +n.y.toFixed(1)]), edges: graph.edges.map(e => [e.a, e.b, +e.w.toFixed(1), +e.off.toFixed(1), e.n || '', e.tn ? 1 : 0, e.ramp ? 1 : 0]) }),
     hard: () => HARD.list.map(h => [+h.x.toFixed(1), +h.y.toFixed(1), h.r, h.kind]),
@@ -78,10 +78,13 @@ export function initRobot(graph) {
     /** set the steering and gas for the next `n` steps (left/right/up/down/brake...), returns the reading */
     drive: (k, n = 1) => { tick(Object.assign({}, NONE, k), n); return api.read(); },
     setV: v => { st.v = v; return v; },
-    place: (x, y, a, floor) => { st.x = x; st.y = y; st.a = a; st.v = 0; st.damage = 0; car.position.set(x, floor ? floorY(x, y) : ground(x, y), -y); anchor = null; path = null; return api.read(); },
+    setDt: d => { DT = d; return DT; },
+    /** drive1: how many of the four wheel points (and nose / tail) are off the road surface (kerb, pavement, dirt) */
+    offRoad: () => { const c = Math.cos(st.a), s = Math.sin(st.a), L = SIZE.length / 2, W = SIZE.width / 2; let n = 0; for (const [l, w] of [[L, W], [L, -W], [-L, W], [-L, -W]]) if (surfaceAt(st.x + c * l - s * w, st.y + s * l + c * w) !== 2) n++; return n; },
+    place: (x, y, a, floor) => { resetDrive(); st.x = x; st.y = y; st.a = a; st.v = 0; st.damage = 0; car.position.set(x, floor ? floorY(x, y) : ground(x, y), -y); anchor = null; path = null; return api.read(); },
     take: () => { const e = ev; ev = []; return e; },
     /** follow a polyline [[x,y],...] with pure pursuit, gas held. o: { maxT (sim seconds this call), vmax (m/s), end (stop radius), expectStop } */
-    start: (p, o = {}) => { path = p; vlim = p.map((q, i) => { if (o.reckless) return 99; if (i + 6 >= p.length) return 99; const h1 = Math.atan2(p[i + 3][1] - q[1], p[i + 3][0] - q[0]), h2 = Math.atan2(p[i + 6][1] - p[i + 3][1], p[i + 6][0] - p[i + 3][0]); return Math.max(4.5, 16 - 22 * Math.abs(wrap(h2 - h1))); });   // slow for the bends ahead (a rider brakes for corners)
+    start: (p, o = {}) => { path = p; vlim = p.map((q, i) => { if (o.reckless) return 99; if (i + 6 >= p.length) return 99; const h1 = Math.atan2(p[i + 3][1] - q[1], p[i + 3][0] - q[0]), h2 = Math.atan2(p[i + 6][1] - p[i + 3][1], p[i + 6][0] - p[i + 3][0]); const dh = Math.abs(wrap(h2 - h1)); return Math.max(4.5, Math.min(16, Math.sqrt(5 * 12 / Math.max(dh, 1e-3)))); });   // slow for the bends ahead (a rider brakes for corners). drive1: the turn rate now falls with speed, so the speed limit follows the bend's curvature (5 m/s2 across over a 12 m span)
        idx = 0; acc = 0; rec = null; stuckHere = []; opts = o; anchor = null; seenProp = new Set(); lastEv = {}; return p.length; },
     run: (maxT = 30) => {
       if (!path) return { done: true, idx, n: 0 };
@@ -98,7 +101,10 @@ export function initRobot(graph) {
         const tx = path[j][0], ty = path[j][1], err = wrap(Math.atan2(ty - st.y, tx - st.x) - st.a);
         if (idx >= path.length - 1 && Math.hypot(end[0] - st.x, end[1] - st.y) < (opts.end || 5)) return { done: true, idx, n: path.length, t: T - t0 };
         if (j >= path.length - 1 && Math.hypot(end[0] - st.x, end[1] - st.y) < (opts.end || 5)) return { done: true, idx, n: path.length, t: T - t0 };
-        acc += Math.max(-1, Math.min(1, err / 0.25)); let left = false, right = false; if (acc > 0.5) { left = true; acc -= 1; } else if (acc < -0.5) { right = true; acc += 1; }
+        // drive1: the wheel now takes ~0.5 s to travel and a duty-cycle of key taps no longer averages out (the wheel eases back faster than it ramps up), so the robot holds a key like a thumb:
+        // steer while the nose is more than 0.05 rad from where it will be pointing (err minus the turn already under way), release inside 0.02
+        const ea = err - st.turn * 0.3; let left = false, right = false; if (ea > (hold === 1 ? 0.02 : 0.05)) { left = true; hold = 1; } else if (ea < (hold === -1 ? -0.02 : -0.05)) { right = true; hold = -1; } else hold = 0;
+        
         const turnHard = Math.abs(err) > 0.7, gas = !(turnHard && st.v > 6) && st.v < Math.min(vcap, vlim[idx] || 99);
         tick(Object.assign({}, NONE, { up: gas, left, right, brake: turnHard && st.v > 9 }));
         if (stuckCheck(true)) {

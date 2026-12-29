@@ -11,11 +11,12 @@ const C0 = SETTINGS.drive.cam, CL = { ...C0, ...SETTINGS.drive.camLand };
 let C = C0;
 export const camera = new T.PerspectiveCamera(C.fovBase, innerWidth / innerHeight, 0.5, 3000);
 const pos = new T.Vector3(), tgt = new T.Vector3(), left = new T.Vector3(), look = new T.Vector3();
-let started = false, roll = 0, last = performance.now();
+let started = false, roll = 0, last = performance.now(), camAng = 0, side = 0;   // drive1: camAng = the heading the camera sits behind (it trails the vehicle's heading); side = the sideways look-ahead into the turn (m)
+const wrapA = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 
 export function initCamera() {
   pos.set(st.x - C.dist * Math.cos(st.a), ground(st.x, st.y) + C.high, -st.y + C.dist * Math.sin(st.a));
-  camera.position.copy(pos); started = true;
+  camera.position.copy(pos); started = true; camAng = st.a; side = 0;
 }
 
 // game coords: x east, y north; three.js z = -y
@@ -34,7 +35,10 @@ export function updateCamera() {
   }
   if (!started) initCamera();
   const WK = walker.on, WC = innerWidth > innerHeight * 1.1 ? { ...SETTINGS.walk.cam, ...SETTINGS.walk.camLand } : SETTINGS.walk.cam;
-  const ang = WK ? walker.a : st.a, dist = WK ? WC.dist : C.dist + Math.abs(st.v) * C.pullBack + (st.boostT > 0 ? 1.2 : 0);
+  // drive1: the arm does not swing rigidly with the vehicle: it trails the heading (turnFollow 1/s), so a correction turns the vehicle in the view first and the view follows a moment later;
+  // the look point slides sideways into the turn (lookAhead m per rad/s of yaw, smoothed) so you see where you are going. Both are exp-smoothed with the frame dt: same result at any fps.
+  if (WK) { camAng = walker.a; side = 0; } else { camAng += wrapA(st.a - camAng) * (1 - Math.exp(-dt * C.turnFollow)); side += (Math.max(-C.lookMax, Math.min(C.lookMax, st.turn * C.lookAhead)) * Math.min(1, Math.abs(st.v) / 6) - side) * (1 - Math.exp(-dt * C.lookFollow)); }
+  const ang = camAng, dist = WK ? WC.dist : C.dist + Math.abs(st.v) * C.pullBack + (st.boostT > 0 ? 1.2 : 0);
   const cx = WK ? walker.group.position.x : car.position.x, cz = WK ? walker.group.position.z : car.position.z, cy = WK ? walker.group.position.y : car.position.y;
   const high = WK ? WC.high : C.high, lookH = WK ? WC.look : C.look;
   tgt.set(cx - Math.cos(ang) * dist, cy + high, cz + Math.sin(ang) * dist);
@@ -53,7 +57,7 @@ export function updateCamera() {
   roll += (WK ? 0 : st.turn * C.lean * Math.min(1, Math.abs(st.v) / 15) - roll) * (1 - Math.exp(-dt * 5));
   left.set(-Math.sin(ang), 0, -Math.cos(ang));
   camera.up.set(0, 1, 0).addScaledVector(left, roll).normalize();
-  camera.lookAt(look.set(cx, cy + lookH, cz));
+  camera.lookAt(look.set(cx + left.x * side, cy + lookH, cz + left.z * side));
   const fovT = WK ? WC.fov : C.fovBase + Math.min(C.fovMax, Math.abs(st.v) * C.fovPerMs) + st.fx * C.fovBoost;
   camera.fov += (fovT - camera.fov) * (1 - Math.exp(-dt * 6)); camera.updateProjectionMatrix();
 }

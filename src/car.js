@@ -100,26 +100,66 @@ const $ = id => document.getElementById(id);
 let elSpeed, elBoost, elDmg, elDmgN;
 
 const NOKEYS = { up: false, down: false, left: false, right: false, gas: false, brake: false, boost: false };
+
+// ---- drive1 (Rod 29 Dec: 'touchy, clunky, needs to be 10 times better'). What the numbers said (docs/DRIVE.md):
+// the wheel was a switch (full lock the instant a button went down), the turn rate GREW with speed (1.6 rad/s = 92 deg/s at 90 km/h), the brake
+// was a 0.85^(60 dt) decay (a stop in 0.3 s, 50-100 m/s2) and the physics ran at whatever the frame time was. Now:
+//  * a fixed 1/60 s physics step with the picture interpolated between steps (same result at 30, 60 or 120 fps);
+//  * the wheel (steerPos) ramps to full over ~0.45 s, eases back to centre when the thumb lifts and swings across faster when you reverse it;
+//  * the turn rate has a ceiling that FALLS with speed: min(v / minRadius, latAccel / v), so a tap at 40 km/h is a 2-3 degree nudge and a junction at 15 km/h is a tight turn;
+//  * the yaw rate itself is smoothed (about 0.1 s) so the body never snaps to a new turn rate;
+//  * throttle and brake ramp in over ~0.2 s; brake is a constant deceleration (not a decay); gas tapers off into the top speed instead of hitting a wall;
+//  * hold BRAKE at a standstill for 0.4 s to reverse (it used to throw you backwards the instant the speed fell under 1.8 km/h);
+//  * a glancing scrape along a wall costs a little speed and straightens the nose along the wall instead of stopping dead.
+const H = D.step, S = D.steer;
+let acc = 0, prevX = NaN, prevY = 0, prevA = 0, steerPos = 0, thrLvl = 0, brkLvl = 0, revHold = 0;
+const approach = (x, t, d) => x < t ? Math.min(t, x + d) : Math.max(t, x - d);
+const wrapA = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+/** forget the driving state (a teleport: race restart, tow, robot place) */
+export function resetDrive() { acc = 0; prevX = NaN; steerPos = 0; thrLvl = 0; brkLvl = 0; revHold = 0; st.turn = 0; }
+export const driveDbg = () => ({ steerPos, thrLvl, brkLvl, acc });
+/** one frame: runs the fixed physics steps that fit in `dt`, then places the picture between the last two steps */
 export function step(dt, keys) {
+  acc = Math.min(acc + Math.max(0, dt), H * 6);
+  while (acc >= H - 1e-9) { prevX = st.x; prevY = st.y; prevA = st.a; physics(H, keys); acc -= H; }
+  present(dt);
+}
+
+function physics(dt, keys) {
   if (st.broken) { keys = NOKEYS; st.v *= Math.pow(0.03, dt); if (Math.abs(st.v) < 0.05) st.v = 0; }   // broken down (100 % damage): it just stops, the tow truck is the way out
-  const throttle = keys.up || keys.gas, reverse = keys.down || (keys.brake && st.v < 0.5), brake = keys.brake;
   const steer = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+  const pedalGas = keys.up || keys.gas, pedalBrake = keys.brake || (keys.down && st.v > 0.5);
   // boost: fires on press when charged, runs boostTime, then recharges for boostRecharge
   const limp = st.damage >= 100, dloss = limp ? 0 : Math.max(0, Math.min(1, (st.damage - 50) / 50)) * DM.topSpeedLoss;
   if (keys.boost && st.boostT <= 0 && st.boostCd <= 0 && !limp) { st.boostT = D.boostTime; }
   const boosting = st.boostT > 0;
   if (boosting) { st.boostT -= dt; if (st.boostT <= 0) { st.boostT = 0; st.boostCd = D.boostRecharge; } } else if (st.boostCd > 0) st.boostCd = Math.max(0, st.boostCd - dt);
   st.hitCd = Math.max(0, st.hitCd - dt); st.shake = Math.max(0, st.shake - D.shakeDecay * dt);
-  st.turn = steer * Math.min(1.6, Math.max(Math.abs(st.v) / 10, VEH.drive.turn > 1 ? Math.min(0.9, Math.abs(st.v) / 3.5) : 0)) * FX.turn * VEH.drive.turn * (st.v < -0.5 ? -1 : 1);   // a tricycle turns tight even when slow
+  // the wheel: ramps toward the thumb (or toward keys.steer, -1..1, if a touch pad ever supplies one), eases back to centre, swings across fast
+  const want = typeof keys.steer === 'number' ? Math.max(-1, Math.min(1, keys.steer)) : steer;
+  steerPos = approach(steerPos, want, (want === 0 ? S.back : steerPos * want < 0 ? S.cross : S.up) * dt);
+  // the turn-rate ceiling falls with speed: tight at a crawl (v / radius), then a lateral-acceleration limit (latAccel / v); the tricycle has the smaller radius
+  const av = Math.abs(st.v), radius = D.minRadius / VEH.drive.turn, latAcc = D.latAccel * Math.sqrt(VEH.drive.turn);
+  const yawMax = Math.min(av / radius, latAcc / Math.max(av, 1)) * FX.turn;
+  const yawWant = steerPos * yawMax * (st.v < -0.5 ? -1 : 1);
+  st.turn += (yawWant - st.turn) * (1 - Math.exp(-S.filter * dt));
   const a0 = st.a;
-  st.a += st.turn * dt * (1 - 0.3 * Math.min(1, Math.abs(st.v) / D.boostVmax));
+  st.a += st.turn * dt;
   if (st.damage >= 75) st.a -= dmgInfo.side * DM.pull * (st.auto ? 0 : 1) * Math.min(1, Math.abs(st.v) / 3) * dt * (st.v < 0 ? -1 : 1);   // bent steering: drifts to the damaged side
   if (st.a !== a0 && overlaps(st.x, st.y, st.a) && !overlaps(st.x, st.y, a0)) st.a = a0;   // robot1: turning must not swing the body into a wall (it used to, and then nothing could move it); if it was already inside, let it turn
   const accel = SLOW ? 6 : (D.accel * FX.accel * VEH.drive.accel + (boosting ? D.boostAccel * VEH.drive.accel : 0)) * (limp ? DM.limpAccel / D.accel : 1), rev = SLOW ? 4 : D.reverseAccel;
   const vmax = SLOW ? 5 : limp ? DM.limpSpeed : (boosting ? D.boostVmax * (0.6 + 0.4 * VEH.drive.vmax) : D.vmax * FX.vmax * VEH.drive.vmax) * (1 - dloss) * (1 - Math.min(0.4, st.load * SETTINGS.rides.cram.slowPerHead)), vmin = SLOW ? -2 : D.vmin;
-  if (throttle || boosting) st.v += accel * dt; else if (reverse) st.v -= rev * dt; else st.v *= Math.pow(0.74, dt);
-  if (brake && st.v > 0.5) st.v *= Math.pow(0.85, dt * 60 * FX.brake);
-  if (st.v > vmax) st.v = boosting || throttle && st.v - 20 * dt < vmax ? vmax : Math.max(vmax, st.v - 20 * dt); // hard cap while boosting, otherwise ease down from boost speed
+  // reverse: the DOWN key, or BRAKE held at a standstill for revDelay s
+  if (keys.brake && av < 0.3 && !pedalGas) revHold += dt; else if (!keys.brake) revHold = 0;
+  const reverse = (keys.down && st.v <= 0.5) || (keys.brake && revHold >= D.revDelay && st.v < 0.5);
+  const gas = (pedalGas || boosting) && !pedalBrake;
+  thrLvl = approach(thrLvl, gas || reverse ? 1 : 0, (gas || reverse ? D.thrUp : D.thrDown) * dt);
+  brkLvl = approach(brkLvl, pedalBrake && st.v > 0.05 ? 1 : 0, (pedalBrake ? D.brakeUp : D.brakeDown) * dt);
+  if (gas) st.v += accel * thrLvl * (st.v > 0 ? Math.max(0, Math.min(1, (1 - st.v / vmax) / D.taper)) : 1) * dt;   // full push until the last 25 % of the top speed, then it eases in
+  else if (reverse) st.v -= rev * thrLvl * dt;
+  else st.v *= Math.pow(0.74, dt);                                    // coasting: engine drag
+  if (brkLvl > 0 && st.v > 0) st.v = Math.max(0, st.v - D.brakeDecel * FX.brake * brkLvl * dt);   // brake: a constant deceleration, ramped in (not a decay)
+  if (st.v > vmax) st.v = boosting || gas && st.v - 20 * dt < vmax ? vmax : Math.max(vmax, st.v - 20 * dt); // hard cap while boosting, otherwise ease down from boost speed
   st.v = Math.max(vmin, st.v);
   if (surfaceAt(st.x, st.y) === 0) { st.v *= Math.pow(0.3, dt / FX.grip); st.v = Math.max(-5, Math.min(13, st.v)); } // off road and pavement: dirt plot, slow down
   const nx = st.x + Math.cos(st.a) * st.v * dt, ny = st.y + Math.sin(st.a) * st.v * dt;
@@ -139,15 +179,30 @@ export function step(dt, keys) {
       // robot1: slide along the wall instead of stopping dead (a nose pressed into a corner could not turn away: the stuck spots the robot rider found)
       const c = Math.cos(st.a), s = Math.sin(st.a), nxw = c * sp[0] - s * sp[1], nyw = s * sp[0] + c * sp[1], dx = nx - st.x, dy = ny - st.y, dn = dx * nxw + dy * nyw;
       let moved = false;
-      if (dn > 0) { const sx = dx - dn * nxw, sy = dy - dn * nyw; if (Math.hypot(sx, sy) > 1e-4 && !blocked(st.x + sx, st.y + sy)) { st.x += sx; st.y += sy; moved = true; st.v *= Math.pow(0.35, dt); } }
+      if (dn > 0) {
+        const sx = dx - dn * nxw, sy = dy - dn * nyw;
+        if (Math.hypot(sx, sy) > 1e-4 && !blocked(st.x + sx, st.y + sy)) {
+          st.x += sx; st.y += sy; moved = true; st.v *= Math.pow(D.scrapeDrag, dt);
+          // drive1: a shallow scrape turns the nose along the wall (like a hand on the wheel) instead of grinding with the nose in it
+          const sg = Math.sign(c * -nyw + s * nxw) || 1, tw = Math.atan2(nxw * sg, -nyw * sg), da = wrapA(tw - st.a);
+          if (Math.abs(da) < 1.0) { const a1 = st.a; st.a += Math.sign(da) * Math.min(Math.abs(da), D.scrapeAlign * dt); if (overlaps(st.x, st.y, st.a)) st.a = a1; }
+        }
+      }
       if (!moved) {
         st.v = 0;
         if (steer) { const a1 = st.a; st.a += steer * 0.9 * dt; if (overlaps(st.x, st.y, st.a)) st.a = a1; }   // pinned head-on: the bars still turn on the spot, so it can swing clear
       }
     }
   } else { st.x = nx; st.y = ny; }
+}
+
+/** everything that is drawn or shown: runs once per frame with the frame's own dt; the vehicle is placed between the last two physics steps */
+function present(dt) {
+  const boosting = st.boostT > 0;
   hud(boosting);
-  car.position.set(st.x, driveY(st.x, st.y, car.position.y), -st.y); car.rotation.y = yaw();
+  let x = st.x, y = st.y, a = st.a;
+  if (isFinite(prevX) && Math.hypot(st.x - prevX, st.y - prevY) < 3) { const al = Math.min(1, acc / H); x = prevX + (st.x - prevX) * al; y = prevY + (st.y - prevY) * al; a = prevA + wrapA(st.a - prevA) * al; }
+  car.position.set(x, driveY(x, y, car.position.y), -y); car.rotation.y = a - Math.PI / 2;
   for (const c of car.children) if (c.userData.crewUpdate) c.userData.crewUpdate(dt, st.v, st.turn);   // m38: rider + passenger lean and bob
   // m48: the springs give: an overloaded tricycle's BODY sits lower (squash) and bobs; the people ride on the car group, so they are not squashed
   const bd = car.children.find(c => c.userData && c.userData.kind === 'tricycle');

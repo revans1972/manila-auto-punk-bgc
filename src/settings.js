@@ -292,18 +292,25 @@ export const SETTINGS = {
   // that leaves 0.98 m spare each side with two jeepneys passing. People, buildings and the street kit are untouched.
   vehicleScale: 0.85,
   drive: {
-    accel: 10, vmax: 25,            // 25 m/s = 90 km/h: fast on a city street, 3 s of gas moves about 43 m
+    // drive1 (Rod 29 Dec: 'touchy, clunky'): fixed physics step, wheel ramp, speed-sensitive turn rate, progressive throttle and brake (see car.js and docs/DRIVE.md)
+    step: 1 / 60,                   // fixed physics step (s); the picture is interpolated between steps, so 30, 60 and 120 fps give the same drive
+    steer: { up: 2.2, back: 4.5, cross: 7, filter: 9 },   // wheel travel per second: toward the thumb (full lock in 0.45 s), back to centre when it lifts, across when reversed; yaw-rate smoothing (1/s)
+    minRadius: 6, latAccel: 6.5,    // tightest turn at a crawl (m, jeepney; tricycle = this / 1.35) and the lateral-acceleration ceiling (m/s2): turn rate <= min(v / radius, latAccel / v)
+    thrUp: 5, thrDown: 12, taper: 0.25,   // throttle level per second (full in 0.2 s), lifts in 0.08 s; the last 25 % of the top speed eases in
+    brakeDecel: 7, brakeUp: 5, brakeDown: 12, revDelay: 0.4,   // brake: m/s2 at full pedal (ramps in over 0.2 s); seconds of BRAKE held at a standstill before it reverses
+    scrapeDrag: 0.6, scrapeAlign: 1.2,    // sliding along a wall: speed kept per second, and how fast (rad/s) the nose is turned along it
+    accel: 8.5, vmax: 25,            // 25 m/s = 90 km/h: fast on a city street, 3 s of gas moves about 43 m
     boostAccel: 14, boostVmax: 36,  // boost adds this much acceleration and lifts the cap to 130 km/h
     boostTime: 3, boostRecharge: 8, // seconds of boost, then seconds before it can fire again
-    reverseAccel: 14, vmin: -8,
+    reverseAccel: 6, vmin: -8,
     // vehicles come from data/vehicles.js (drive multipliers); the jeepney is 1, the tricycle lower top speed and tighter turning
-    bounce: 0.4, bounceMin: 3,      // fraction of impact speed given back as a bounce, and the smallest bounce (m/s)
+    bounce: 0.3, bounceMin: 1.6,      // fraction of impact speed given back as a bounce, and the smallest bounce (m/s)
     // play1 (Rod 29 Dec: 'three or four things and I'm 100 %'): damage = armour x dmgSlope x (impact m/s - dmgFree), nothing below hitMin (15 km/h).
     // town speed 8 m/s = 3 %, 12 m/s = 5 %, flat-out 25 m/s = 12.5 %  ->  about 30 ordinary knocks to 100 %. A touch stays one hit for hitCooldown s (sliding along a wall is one light hit).
     hitMin: 4.2, hitCooldown: 1.0, dmgFree: 2.6, dmgSlope: 0.56, armor: { jeepney: 1, tricycle: 1.35, default: 1 },
     damagePerMs: 0.56,              // kept for old readers; the live curve is dmgFree/dmgSlope above
     shakeMax: 0.9, shakeDecay: 2.6, shakeMetres: 0.55, // camera shake: strength 0-1, decay per second, offset at strength 1
-    cam: { dist: 11.5, high: 4.6, look: 1.7, follow: 7, pullBack: 0.07, fovBase: 58, fovPerMs: 0.45, fovMax: 20, fovBoost: 9, lean: 0.045 },
+    cam: { dist: 11.5, high: 4.6, look: 1.7, follow: 7, pullBack: 0.07, fovBase: 58, fovPerMs: 0.45, fovMax: 20, fovBoost: 9, lean: 0.06, turnFollow: 4.5, lookAhead: 2.2, lookMax: 1.8, lookFollow: 3 },
     camLand: { dist: 10.2, high: 3.6, look: 1.3, fovBase: 42 },   // phone held sideways (wide view): closer, lower, narrower lens = more street, less sky and roof
   },
   // ---- traffic (card m08): moving vehicles on the OSM road graph; everything tunable here ----

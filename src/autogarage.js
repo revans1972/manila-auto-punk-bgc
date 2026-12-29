@@ -160,7 +160,8 @@ export function autoKeys(dt, real) {
   const look = Math.max(3.5, Math.min(13, 2.5 + 0.55 * Math.abs(st.v)));
   let j = idx; while (j < pts.length - 1 && Math.hypot(pts[j][0] - st.x, pts[j][1] - st.y) < look) j++;
   const err = wrap(Math.atan2(pts[j][1] - st.y, pts[j][0] - st.x) - st.a);
-  acc += Math.max(-1, Math.min(1, err / 0.25)); let left = false, right = false; if (acc > 0.5) { left = true; acc -= 1; } else if (acc < -0.5) { right = true; acc += 1; }
+  // drive1: the wheel now ramps (car.js), so the auto-drive hands it a proportional steer (-1..1, the analogue input car.js accepts) instead of a duty-cycle of key taps, and steers by where the nose WILL point (err minus the turn already under way)
+  const steerA = Math.max(-1, Math.min(1, (err - st.turn * 0.25) / 0.25)), left = steerA > 0.15, right = steerA < -0.15;
   const turnHard = Math.abs(err) > 0.7;
   // what is in the way: stop BUF m behind it (braking at ~3.5 m/s2); a person, a vehicle, a prop
   const reach = Math.min(36, 6 + Math.max(0, st.v) * 1.2 + st.v * st.v / 7), ck = dEnd < 9 ? { free: 99, why: null } : clearAhead(pts, idx, reach, idx <= detourEnd ? 0.8 : BUF);   // (while swinging round something the 4 m nose buffer is not applied)
@@ -174,7 +175,7 @@ export function autoKeys(dt, real) {
   if (!stuck) stuck = { x: st.x, y: st.y, t: 0 };
   stuck.t += dt; if (Math.hypot(st.x - stuck.x, st.y - stuck.y) > 1.5) stuck = { x: st.x, y: st.y, t: 0 };
   else if (stuck.t > (ck.why ? 9 : 4)) { if (!startRecovery(g, ck.why ? 'blocked' : 'stuck')) return NONE; }
-  return Object.assign({}, NONE, { up: gas, left, right, brake: (turnHard && st.v > 9) || (st.v > cap + (capObs < 99 ? 0.4 : 1.5)) || (hold && st.v > 0.5), down: hold && st.v > 0.12 && st.v <= 0.5 && !somethingBehind() });   // (holding: brake, then a touch of reverse so it does not creep into whatever it waits for)
+  return Object.assign({}, NONE, { up: gas, left, right, steer: steerA, brake: (turnHard && st.v > 9) || (st.v > cap + (capObs < 99 ? 0.4 : 1.5)) || (hold && st.v > 0.5), down: hold && st.v > 0.12 && st.v <= 0.5 && !somethingBehind() });   // (holding: brake, then a touch of reverse so it does not creep into whatever it waits for)
 }
 
 // ---------------------------------------------------------------- the button + banner

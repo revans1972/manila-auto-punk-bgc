@@ -59,19 +59,39 @@ export function addRoofDetail(poly, roofY, seed) {
   // clutter at random spots on the roof, kept clear of the edge
   let minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
   for (const q of poly) { minx = Math.min(minx, q[0]); maxx = Math.max(maxx, q[0]); miny = Math.min(miny, q[1]); maxy = Math.max(maxy, q[1]); }
-  const n = R.itemsMin + Math.floor(rng() * (R.itemsMax - R.itemsMin + 1));
+  // m35: every roof is furnished. Item count scales with the roof area; the first items are fixed kinds (tank, stair head, AC row)
+  // so no roof is a bare slab from a high camera. Materials: painted concrete (warm grey, rain streaks), galvanised steel (cool light grey).
+  let area = 0; for (let i = 0; i < poly.length; i++) { const A = poly[i], B = poly[(i + 1) % poly.length]; area += A[0] * B[1] - B[0] * A[1]; } area = Math.abs(area) / 2;
+  const n = Math.max(R.itemsMin, Math.min(R.itemsMax, Math.round(area / R.areaPerItem)));
   const base = roofY + 0.05;
+  const spot = (clear) => { for (let t = 0; t < 16; t++) { const x = minx + rng() * (maxx - minx), y = miny + rng() * (maxy - miny); if (inPoly(x, y, poly) && edgeDist(x, y, poly) > clear) return [x, -y]; } return null; };
+  const streaks = (wx, wz, w, d, h, ry) => {   // rain streaks: thin dark strips down the faces of a concrete block
+    const c = Math.cos(ry), s = Math.sin(ry);
+    for (let k = 0; k < 3; k++) {
+      const u = (rng() - 0.5) * w * 0.8, sh = h * (0.4 + rng() * 0.5), face = rng() < 0.5 ? 1 : -1;
+      box(0.07 + rng() * 0.08, sh, 0.03, DS.streak, wx + u * c + face * (d / 2 + 0.01) * s, base + h - sh, wz - u * s + face * (d / 2 + 0.01) * c, ry);
+    }
+  };
+  // galvanised tin sheet patches laid on the roof membrane (corrugation = thin ribs), plus paler repair patches
+  const tins = R.tinMin + Math.floor(rng() * (R.tinMax - R.tinMin + 1));
+  for (let k = 0; k < tins; k++) {
+    const p = spot(1.2); if (!p) continue; const w = 2.2 + rng() * 2.4, d = 1.4 + rng() * 1.6, ry = rng() * 3.1, c = Math.cos(ry), s = Math.sin(ry);
+    box(w, 0.04, d, DS.tin, p[0], base, p[1], ry);
+    for (let r = 0; r < 6; r++) { const u = (r - 2.5) * (w / 6); box(w / 14, 0.035, d, DS.tinRib, p[0] + u * c, base + 0.04, p[1] - u * s, ry); }
+  }
+  for (let k = 0; k < R.patches; k++) { const p = spot(1.0); if (p) box(1.5 + rng() * 3, 0.02, 1.2 + rng() * 2.5, DS.patch[Math.floor(rng() * DS.patch.length)], p[0], base, p[1], rng() * 3.1); }
   for (let k = 0; k < n; k++) {
-    let x = 0, y = 0, ok = false;
-    for (let t = 0; t < 14 && !ok; t++) { x = minx + rng() * (maxx - minx); y = miny + rng() * (maxy - miny); ok = inPoly(x, y, poly) && edgeDist(x, y, poly) > 1.8; }
-    if (!ok) continue;
-    const wx = x, wz = -y, r = rng();
-    if (r < R.tank) {                          // water tank on a steel frame
+    const p = spot(1.8); if (!p) continue;
+    const wx = p[0], wz = p[1], r = k === 0 ? 0 : k === 1 ? R.plant - 0.01 : k === 2 ? 0.99 : rng();
+    if (r < R.tank) {                          // water tank on a steel stand (galvanised ring bands, domed lid, ladder)
       const rad = 0.8 + rng() * 0.5, h = 1.4 + rng() * 0.7, col = DS.tanks[Math.floor(rng() * DS.tanks.length)];
       for (const [lx, lz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) box(0.1, 1.0, 0.1, DS.steel, wx + lx * rad * 0.62, base, wz + lz * rad * 0.62);
       box(rad * 1.9, 0.1, rad * 1.9, DS.steel, wx, base + 0.95, wz);
-      cyl(rad, rad, h, 12, col, wx, base + 1.05, wz); cyl(rad * 0.85, rad, 0.18, 12, col, wx, base + 1.05 + h, wz);
+      for (const [lx, lz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) box(Math.abs(lz) ? 0.05 : 0.04, 0.05, Math.abs(lz) ? 0.04 : 0.05, DS.steel, wx + lx * rad * 0.6, base + 0.5, wz + lz * rad * 0.6);
+      cyl(rad, rad, h, 14, col, wx, base + 1.05, wz); cyl(rad * 0.85, rad, 0.18, 14, col, wx, base + 1.05 + h, wz);
+      for (const f of [0.3, 0.7]) cyl(rad * 1.02, rad * 1.02, 0.07, 14, DS.tinRib, wx, base + 1.05 + h * f, wz);
       box(0.08, 0.5, 0.08, DS.steel, wx + rad * 0.5, base + 1.05 + h + 0.18, wz);
+      box(0.06, h + 1.0, 0.04, DS.steel, wx + rad + 0.04, base, wz);   // ladder rail
     } else if (r < R.antenna) {                // mast with cross arms and guy-less tip
       const h = 4 + rng() * 6;
       cyl(0.04, 0.05, h, 5, DS.steel, wx, base, wz);
@@ -81,16 +101,20 @@ export function addRoofDetail(poly, roofY, seed) {
       const rad = 0.35 + rng() * 0.3, yaw = rng() * 6.28;
       cyl(0.04, 0.04, 0.9, 5, DS.steel, wx, base, wz);
       roofParts.push(part(new T.SphereGeometry(rad, 10, 4, 0, 6.2832, 0, 0.9), DS.dish[Math.floor(rng() * DS.dish.length)], place(wx, base + 0.95, wz, yaw, 0.8)));
-    } else if (r < R.plant) {                  // roof condenser units in a row
-      const m = 1 + Math.floor(rng() * 3), ry = rng() * 3.1;
+    } else if (r < R.plant) {                  // roof condenser units in a row, fan grille on top, pipe run along the back
+      const m = 2 + Math.floor(rng() * 3), ry = rng() * 3.1, c = Math.cos(ry), s = Math.sin(ry);
+      box(m * 1.5 + 0.2, 0.06, 0.12, DS.steel, wx - 0.3 * s, base + 0.08, wz - 0.3 * c, ry);
       for (let a = 0; a < m; a++) {
-        const w = 0.8 + rng() * 0.5, ox = (a - (m - 1) / 2) * 1.5, c = Math.cos(ry), s = Math.sin(ry);
-        box(w, 0.7 + rng() * 0.4, 0.8, DS.ac[Math.floor(rng() * DS.ac.length)], wx + ox * c, base, wz - ox * s, ry);
-        cyl(0.28, 0.28, 0.05, 10, DS.acFan, wx + ox * c, base + 0.78, wz - ox * s);
+        const w = 0.8 + rng() * 0.5, ox = (a - (m - 1) / 2) * 1.5, hh = 0.7 + rng() * 0.4;
+        box(w, hh, 0.8, DS.ac[Math.floor(rng() * DS.ac.length)], wx + ox * c, base, wz - ox * s, ry);
+        cyl(0.28, 0.28, 0.05, 10, DS.acFan, wx + ox * c, base + hh + 0.01, wz - ox * s);
       }
-    } else {                                   // stair head with a door
-      const w = 2 + rng() * 1.8, d = 1.8 + rng() * 1.2, h = 2.3 + rng() * 0.6, ry = rng() * 3.1;
-      box(w, h, d, concrete, wx, base, wz, ry); box(w + 0.3, 0.12, d + 0.3, DS.coping, wx, base + h, wz, ry);
+    } else {                                   // stair head: concrete box with door, lip (cornice) and rain streaks
+      const w = 2.2 + rng() * 1.8, d = 1.8 + rng() * 1.2, h = 2.3 + rng() * 0.6, ry = rng() * 3.1, c = Math.cos(ry), s = Math.sin(ry);
+      box(w, h, d, concrete, wx, base, wz, ry); box(w + 0.4, 0.14, d + 0.4, DS.coping, wx, base + h, wz, ry);
+      box(0.9, 1.9, 0.06, DS.door, wx + (d / 2 + 0.02) * s, base, wz + (d / 2 + 0.02) * c, ry);
+      box(w + 0.5, 0.06, d + 0.5, DS.coping, wx, base + h + 0.14, wz, ry);
+      streaks(wx, wz, w, d, h, ry);
     }
   }
 }

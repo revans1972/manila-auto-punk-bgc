@@ -154,9 +154,9 @@ export const SETTINGS = {
   },
   // ---- building detail (card m13): roof edge, rooftop clutter, window sills, cross-street cables, horizon towers ----
   detail: {
-    concrete: [0xb9b3a6, 0xa8a49c, 0xc9c0ae, 0x9c9a96, 0xbfae98], coping: 0xd2cdc2, steel: 0x4a4e56, acFan: 0x1c1d20,
+    concrete: [0xb9b3a6, 0xa8a49c, 0xc9c0ae, 0x9c9a96, 0xbfae98], coping: 0xd2cdc2, steel: 0x4a4e56, acFan: 0x1c1d20, tin: 0xb4bcc0, tinRib: 0x8e979c, patch: [0x9a948a, 0x7d7a74, 0xb0a898], streak: 0x6f6a62, door: 0x4a5a6a,
     tanks: [0x2f5f9a, 0x8b8f94, 0x2a7a64, 0xb06a2c], dish: [0xe6e6e6, 0xc8d4e0, 0xd9cdb8], ac: [0xb8bdc2, 0xd6d2c4, 0x9aa1a8, 0xc4c7b8],
-    roof: { corniceH: 0.32, corniceOut: 0.5, parapetH: 0.85, itemsMin: 2, itemsMax: 5, tank: 0.22, antenna: 0.42, dish: 0.6, plant: 0.8 },   // item mix: cumulative shares (rest are stair heads)
+    roof: { corniceH: 0.32, corniceOut: 0.5, parapetH: 0.85, itemsMin: 4, itemsMax: 12, areaPerItem: 45, tinMin: 1, tinMax: 3, patches: 3, tank: 0.2, antenna: 0.32, dish: 0.42, plant: 0.72 },   // m35: items scale with roof area; tin sheets + repair patches   // item mix: cumulative shares (rest are stair heads)
     sill: { share: 0.8, width: 1.25, depth: 0.16, thick: 0.09, drop: 0.78 },   // window sills under the photo windows: share of windows, size, metres below the window centre
     pipes: { share: 0.35, radius: 0.045 },                                        // vertical drain pipes at the bay edge
     acVariants: { split: 0.3, stacked: 0.15 },                                    // of the air-cons: large split units with slats / two stacked units

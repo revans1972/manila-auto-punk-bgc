@@ -30,6 +30,50 @@ const FILES = { awning: 'kit_shop_awning', canopy: 'kit_shop_canopy', balcony: '
 const SOLID = 0, WALL = 1, WALL2 = 2, AWN = 3, WIN = 4, GLASS = 5, SIGN = 6, GLOW = 7, SHUT = 8, AWN2 = 9, PUP = 10, PSHOP = 11;   // PUP: upper wall = photo facade, PSHOP: shop front = shop photo (card t_0ad6b800)   // SHUT: closed shop shutter (baked from shop glass), AWN2: cloth that keeps its own colour (white stripe)
 const kindOf = n => n === 'wall' ? WALL : n === 'wall2' ? WALL2 : n === 'awn_a' ? AWN : n === 'window' ? WIN : n === 'shopglass' ? GLASS : n === 'sign' ? SIGN : n.startsWith('glow_') ? GLOW : n === 'awn_b' ? AWN2 : SOLID;
 
+// m36: awning cloth rebuilt in code (the GLB cloth was a folded-paper look up close). MATERIAL: sun-faded canvas, 10 bands of 0.55 m. LIGHT: warm low morning sun from the east, so the
+// folds are baked as soft light/dark across each band (vertex shade, centre lit, ribs dark) on top of the real sag geometry. CAMERA: chase cam, 3-8 m from the awning, 844x390 and 390x844.
+// Shape: sloped panel from the wall, rounded corner, then a hanging valance with a smooth scalloped lower edge (one scallop per band, AW.seg segments per band = >= 8 per metre of edge),
+// each band sags between its ribs. Front and back faces (the underside is seen from the street). parity 0 = the coloured bands (awn_a), 1 = the plain ones (awn_b).
+function awningCloth(parity) {
+  const AW = KS.awning, NS = 10, SW = 0.55, X0 = -NS * SW / 2, SEG = AW.seg, A = [3.13, -0.118], F = [2.52, -1.82], R = 7;
+  const pos = [], nor = [], uv = [], shade = [], idx = [];
+  const rowsAt = (x, k) => {   // [y, z, shade] for each of the R rows at local x, band k
+    const u = Math.min(1, Math.max(0, (x - X0 - k * SW) / SW)), s = Math.sin(Math.PI * u), sag = AW.sag * s, lb = (Math.sqrt(s * s + 0.02) - 0.1414) / (Math.sqrt(1.02) - 0.1414), h = AW.hangMin + AW.hangDepth * Math.pow(lb, AW.scallopPow);   // round lobe from a sine, notch softened (no needle point)
+    const C = [F[0] - sag, F[1] - 0.02 * s], dx = A[0] - C[0], dz = A[1] - C[1], dl = Math.hypot(dx, dz), P0 = [C[0] + dx / dl * 0.14, C[1] + dz / dl * 0.14];
+    const out = [];
+    const cl = 0.5 + 0.5 * Math.cos(Math.PI * 2 * u), fold = AW.foldLo + (1 - AW.foldLo) * Math.pow(1 - cl, 0.85);   // 1 mid-band, foldLo at the ribs
+    for (const t of [0, 0.5]) { const y = A[0] + (C[0] - A[0]) * t - AW.belly * s * Math.sin(Math.PI * t), z = A[1] + (C[1] - A[1]) * t; out.push([y, z, fold * (0.9 + 0.1 * t)]); }
+    out.push([P0[0] - AW.belly * s * 0.3, P0[1], fold]);
+    out.push([C[0] * 0.25 + P0[0] * 0.25 + (C[0] - 0.02) * 0.5, C[1] * 0.25 + P0[1] * 0.25 + (C[1] - 0.01) * 0.5, fold * 0.97]);   // rounded corner
+    out.push([C[0] - 0.06, C[1] - 0.015, fold * 0.93]);
+    for (const f of [0.5, 1]) { const d = 0.06 + (h - 0.06) * f; out.push([C[0] - d, C[1] - 0.015 - 0.12 * d - AW.flare * s * f, fold * (0.93 - 0.14 * f)]); }
+    return out;
+  };
+  for (let k = parity; k < NS; k += 2) {
+    const tone = 0.94 + 0.12 * hash01(k * 7 + 3, parity + 1);
+    for (const face of [1, -1]) {
+      const b0 = pos.length / 3;
+      for (let i = 0; i <= SEG; i++) {
+        const x = X0 + k * SW + SW * i / SEG, r0 = rowsAt(x - 0.004, k), r1 = rowsAt(x + 0.004, k), r = rowsAt(x, k);
+        for (let j = 0; j < R; j++) {
+          const jm = Math.max(0, j - 1), jp = Math.min(R - 1, j + 1);
+          const ax = 0.008, ay = r1[j][0] - r0[j][0], az = r1[j][1] - r0[j][1], by = r[jp][0] - r[jm][0], bz = r[jp][1] - r[jm][1];   // dP/dx x dP/drow
+          const nx = ay * bz - az * by, ny = -ax * bz, nz = ax * by, nl = Math.hypot(nx, ny, nz) || 1;
+          pos.push(x, r[j][0], r[j][1]); nor.push(face * nx / nl, face * ny / nl, face * nz / nl); uv.push(i / SEG, j / (R - 1));
+          shade.push(face > 0 ? r[j][2] * tone : r[j][2] * tone * AW.back);
+        }
+      }
+      for (let i = 0; i < SEG; i++) for (let j = 0; j < R - 1; j++) {
+        const a = b0 + i * R + j, b = b0 + (i + 1) * R + j, c = b + 1, d = a + 1;
+        if (face > 0) idx.push(a, b, c, a, c, d); else idx.push(a, c, b, a, d, c);
+      }
+    }
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+  g.setAttribute('shade', new T.Float32BufferAttribute(shade, 1)); g.setIndex(idx); g.computeBoundingBox(); return g;
+}
+
 const PIECE = {};   // name -> { hi, lo }   arrays: pos nor uv kind col comp idx (typed), n verts, t tris
 const stats = { planned: 0, bays: 0, edges: 0, tall: 0, hiChunks: 0, loChunks: 0, hiTris: 0, loTris: 0, bakes: 0 };
 
@@ -93,6 +137,7 @@ function preparePiece(gltf, pname) {
     const mat = m.material, name = mat.name;
     parts.push({ name, kind: kindOf(name), geo: g, col: (kindOf(name) === GLOW && mat.emissive.getHex() ? mat.emissive : mat.color).toArray() });
   });
+  if (pname === 'awning') for (const p of parts) if (p.name === 'awn_a' || p.name === 'awn_b') p.geo = awningCloth(p.name === 'awn_a' ? 0 : 1);
   // m30: awnings smaller and higher. MATERIAL: striped canvas on a light frame. CAMERA: free cam 2.2 m high, 20 m away, 60 deg; chase cam. Depth squashed toward the wall to <= awnMaxDepth,
   // whole cloth lifted so its lowest edge is >= awnMinY (clear of heads, and out of the frame's top third at street camera).
   { const cl = pname === 'awning' ? parts.filter(p => p.name === 'awn_a' || p.name === 'awn_b') : [];
@@ -119,13 +164,14 @@ function preparePiece(gltf, pname) {
         const b = bboxOf([p.geo]), a = accs.ph; a.quadXY(b[0], b[2], b[1], b[3], 0, WALL, [1, 1, 1], 0); continue;
       }
       const acc = accs[tier], base = acc.n;
-      if (tier !== 'hi' && KS.midSimplify && (p.name === 'awn_a' || p.name === 'awn_b')) {   // awning cloth: the scalloped edge is not seen from 15 m, so merge vertices closer than midSimplify metres
+      if (tier !== 'hi' && KS.midSimplify && !p.geo.attributes.shade && (p.name === 'awn_a' || p.name === 'awn_b')) {   // awning cloth: the scalloped edge is not seen from 15 m, so merge vertices closer than midSimplify metres
         const S = simplify(p.geo, KS.midSimplify), sp = S.pos, sn = S.nor, su = S.uv;
         for (let i = 0; i < S.n; i++) acc.vert([sp[i * 3], sp[i * 3 + 1], sp[i * 3 + 2]], [sn[i * 3], sn[i * 3 + 1], sn[i * 3 + 2]], [su[i * 2], su[i * 2 + 1]], p.kind, p.col, 0);
         for (const j of S.idx) acc.idx.push(j + base);
         continue;
       }
-      for (let i = 0; i < pos.count; i++) acc.vert([pos.getX(i), pos.getY(i), pos.getZ(i)], [nor.getX(i), nor.getY(i), nor.getZ(i)], uv ? [uv.getX(i), uv.getY(i)] : [0, 0], p.kind, p.col, cid[i]);
+      const shd = p.geo.attributes.shade;   // m36: baked fold shading multiplies the part colour
+      for (let i = 0; i < pos.count; i++) acc.vert([pos.getX(i), pos.getY(i), pos.getZ(i)], [nor.getX(i), nor.getY(i), nor.getZ(i)], uv ? [uv.getX(i), uv.getY(i)] : [0, 0], p.kind, shd ? [p.col[0] * shd.getX(i), p.col[1] * shd.getX(i), p.col[2] * shd.getX(i)] : p.col, cid[i]);
       for (let i = 0; i < idx.length; i++) acc.idx.push(idx[i] + base);
     }
     if (p.kind === WIN) winComps.push({ geo: p.geo, comp, ids: compId });
@@ -496,7 +542,7 @@ function bake(ch, mode) {
       if (k === SOLID && it.tint && it.piece.charCodeAt(0) !== 100) { const lm = r * 0.3 + g * 0.5 + b * 0.2; if (lm > 0.12) { const tl = it.tint[0] * 0.3 + it.tint[1] * 0.5 + it.tint[2] * 0.2 || 1, q = lm / tl * 0.6; r = r * 0.4 + it.tint[0] * q; g = g * 0.4 + it.tint[1] * q; b = b * 0.4 + it.tint[2] * q; } }   // trim takes the photo's colour
       if (k === WALL) { r = g = b = 1; kc = it.floor === -1 ? PSHOP + (it.shop ? it.pal : 9) / 10 : PUP; }   // m29: PSHOP + palette/10 (9 = unlit)   // photo facade: the picture carries the colour
       else if (k === WALL2) { r = it.wall[0] * 0.6; g = it.wall[1] * 0.6; b = it.wall[2] * 0.6; }
-      else if (k === AWN) { r = it.awn[0]; g = it.awn[1]; b = it.awn[2]; }
+      else if (k === AWN) { const sh = sc[0], fl = it.awn[0] * 0.3 + it.awn[1] * 0.5 + it.awn[2] * 0.2, fd = KS.awning.fade; r = (it.awn[0] + (fl - it.awn[0]) * fd) * sh; g = (it.awn[1] + (fl - it.awn[1]) * fd) * sh; b = (it.awn[2] + (fl - it.awn[2]) * fd) * sh; }   // m36: sun-faded canvas, fold shade in sc
       else if (k === WIN) {
         if (hash01(it.seed, P.comp[i] + 11) < KS.litWindows) { r = LIT_W[0] * 0.4; g = LIT_W[1] * 0.4; b = LIT_W[2] * 0.4; er = LIT_W[0] * KS.windowNight; eg = LIT_W[1] * KS.windowNight; eb = LIT_W[2] * KS.windowNight; }
         else { r *= KS.darkWindow; g *= KS.darkWindow; b *= KS.darkWindow; }

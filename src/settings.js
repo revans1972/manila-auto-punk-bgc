@@ -182,6 +182,7 @@ export const SETTINGS = {
     photoTint: 0.5, photoDay: 1.0, photoRef: 0.6,   // photo walls: how much of the time-of-day colour tints them, overall brightness
     decoShare: 0.5, trimTint: 0.85,   // share of photo windows that get a balcony / air-con / hood; trim colour = photo average x this
     balconyShare: 0.22,          // share of upper bays that are balcony pieces (rest are plain window bays)
+    awning: { seg: 8, sag: 0.05, belly: 0.03, hangMin: 0.07, hangDepth: 0.2, scallopPow: 0.7, flare: 0.03, foldLo: 0.84, back: 0.9, fade: 0.14 },   // m36: canvas awning cloth: segments per 0.55 m band (6 = 11 per metre), sag between ribs (m), valance depth range, fold shade at the ribs, underside shade, sun fade 0..1
     awnMaxDepth: 1.4, awnMinY: 2.4,   // m30: awning / canopy cloth: deepest it may stand out from the wall, lowest edge height above the shop floor
     canopyShare: 0.4,            // share of shop bays with the canopy design (rest have the striped awning)
     litWindows: 0.5,             // share of windows lit at night (stable per window)

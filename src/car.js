@@ -13,7 +13,7 @@ import { playerHit, dmgInfo } from './damage.js';
 import { effects } from './wallet.js';
 
 // st: x,y metres from centre (y north), a heading radians, v speed m/s
-export const st = { x: 0, y: 0, a: 0, v: 0, damage: 0, boostT: 0, boostCd: 0, shake: 0, turn: 0, hitCd: 0, crashes: 0, fx: 0, load: 0, crowd: 0, roll: 0, squash: 0 };
+export const st = { x: 0, y: 0, a: 0, v: 0, damage: 0, boostT: 0, boostCd: 0, shake: 0, turn: 0, hitCd: 0, crashes: 0, fx: 0, load: 0, crowd: 0, roll: 0, squash: 0, touch: 0, broken: false };   // touch = count of contacts with a wall / prop / vehicle (the auto-drive reads it); broken = broken down at 100 % damage (tow.js)
 const D = SETTINGS.drive, VS = SETTINGS.vehicleScale, DM = SETTINGS.damage;
 /** what the player drives now (data/vehicles.js): drive multipliers + the crowd on board (rides.js sets st.load = extra heads over the seats, st.crowd = people aboard) */
 let VEH = currentVehicle(); onVehicle(v => { VEH = v; });
@@ -71,6 +71,7 @@ export function createCar(scene, spawn) {
 export function impactDmg(v) { if (st.auto) return 0;   // the auto-drive to the garage never makes it worse
   const A = D.armor, k = (VEH && A[VEH.cls]) || A.default; return Math.max(0, (v - D.dmgFree) * D.dmgSlope * k); }
 export function hitByVehicle(nx, ny, closing, pen) {
+  st.touch++;
   if (st.hitCd > 0 && st.hitCd < 0.3) st.hitCd = 0.3;   // still touching: the same contact never counts twice
   const x2 = st.x + nx * pen * 0.6, y2 = st.y + ny * pen * 0.6; if (!blocked(x2, y2)) { st.x = x2; st.y = y2; }
   if (closing < 0.5) return;
@@ -97,7 +98,9 @@ function makeStreaks(grp, length) {
 const $ = id => document.getElementById(id);
 let elSpeed, elBoost, elDmg, elDmgN;
 
+const NOKEYS = { up: false, down: false, left: false, right: false, gas: false, brake: false, boost: false };
 export function step(dt, keys) {
+  if (st.broken) { keys = NOKEYS; st.v *= Math.pow(0.03, dt); if (Math.abs(st.v) < 0.05) st.v = 0; }   // broken down (100 % damage): it just stops, the tow truck is the way out
   const throttle = keys.up || keys.gas, reverse = keys.down || (keys.brake && st.v < 0.5), brake = keys.brake;
   const steer = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
   // boost: fires on press when charged, runs boostTime, then recharges for boostRecharge
@@ -122,6 +125,7 @@ export function step(dt, keys) {
   let soft = false; for (const f of softBlockers) if (f(nx, ny, st.a)) soft = true;
   if (soft) { st.v *= Math.pow(0.0005, dt); if (Math.abs(st.v) < 0.25) st.v = 0; }   // people: a soft wall, the jeepney just stops
   else if (blocked(nx, ny)) {
+    st.touch++;
     if (st.hitCd > 0 && st.hitCd < 0.3) st.hitCd = 0.3;   // still pressed on the wall: one contact, one hit
     const sp = blockSpot(nx, ny) || [Math.sign(st.v) || 1, 0], hit = Math.abs(st.v) * Math.min(1, Math.abs(sp[0]) * 1.2);   // robot1: the crash is the speed INTO the wall; a glancing scrape along it is not a crash
     if (hit > D.hitMin && st.hitCd <= 0) { // a real crash: lose speed, bounce back, shake, take damage

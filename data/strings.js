@@ -31,6 +31,9 @@ export const STRINGS = {
     menu_copy: 'COPY',
     copied: 'COPIED',
     copy_failed: 'COPY FAILED',
+    tow_broke: 'BROKEN DOWN!', tow_call: 'CALL A TOW TRUCK - {n} cr', tow_sub_ok: 'Tow {fee} + repair {rep}. You come back fully repaired.', tow_sub_owed: 'You pay {pay} cr now - {owed} cr owed to the garage (half of each fare until paid)',
+    tow_coming: 'TOW TRUCK ON THE WAY', tow_name: 'Hatak Express', tow_why: 'Tow + repair', tow_done: 'Fully repaired - drive out!', tow_warn: 'GET TO A GARAGE - damage is high', tow_owed: 'Owed to garage: {n} cr', tow_cut: 'garage took its half',
+    auto_noroad: 'No road from here - taking you to the garage',
     auto_go: 'GO TO GARAGE', auto_cancel: 'CANCEL', auto_driving: 'Driving to garage...', auto_tap: 'tap to cancel', auto_limp: 'Limping to the garage...', auto_none: 'No garage found',
     menu_map: 'MAP',
     start_sub: 'BGC, all 24 hours. Tap to play.',
@@ -155,6 +158,9 @@ export const STRINGS = {
     menu_copy: 'KOPYAHIN',   // jen?
     copied: 'NAKOPYA',   // jen?
     copy_failed: 'HINDI NAKOPYA',   // jen?
+    tow_broke: 'SIRA ANG SASAKYAN!', tow_call: 'TUMAWAG NG TOW TRUCK - {n} cr', tow_sub_ok: 'Hila {fee} + ayos {rep}. Babalik kang ayos na ayos.', tow_sub_owed: 'Magbabayad ka ng {pay} cr ngayon - {owed} cr ang utang sa garahe (kalahati ng bawat pamasahe)',   // jen?
+    tow_coming: 'PAPUNTA NA ANG TOW TRUCK', tow_name: 'Hatak Express', tow_why: 'Hila + ayos', tow_done: 'Ayos na ayos na - umalis ka na!', tow_warn: 'PUMUNTA SA GARAHE - mataas ang pinsala', tow_owed: 'Utang sa garahe: {n} cr', tow_cut: 'kinuha ng garahe ang kalahati',   // jen?
+    auto_noroad: 'Walang daan mula rito - dadalhin ka sa garahe',   // jen?
     auto_go: 'TODO-JEN', auto_cancel: 'TODO-JEN', auto_driving: 'TODO-JEN', auto_tap: 'TODO-JEN', auto_limp: 'TODO-JEN', auto_none: 'TODO-JEN',
     menu_map: 'MAPA',   // jen?
     start_sub: 'BGC, buong 24 oras. Pindutin para maglaro.',   // jen?

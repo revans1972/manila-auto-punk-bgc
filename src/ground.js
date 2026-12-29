@@ -469,7 +469,7 @@ function addKerbs(scene, field) {
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = clamp( roughnessFactor + ( kd - 0.5 ) * 0.35 - 0.25 * uWetK, 0.1, 1.0 );`);
   };
-  { const pm = new T.Mesh(g, mat); pm.userData.groundLike = true; tileCull(pm, 50); scene.add(pm); }   // pavements + kerbs: receive shadows, never cast
+  { const pm = new T.Mesh(g, mat); pm.userData.groundLike = true; tileCull(pm, 30); scene.add(pm); }   // pavements + kerbs: receive shadows, never cast
   console.log(`[ground] kerbs: ${loops.length} loops, ${segs} pieces, ${pos.length / 9} tris, ${Math.round(performance.now() - t0)} ms`);
 }
 
@@ -602,7 +602,7 @@ function addPaint(scene) {
         }`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n        totalEmissiveRadiance *= wearK;');
   };
-  const paint = new T.Mesh(g, mat); paint.userData.noReflect = true; tileCull(paint, 50); ROAD.meshes.push(paint); scene.add(paint);
+  const paint = new T.Mesh(g, mat); paint.userData.noReflect = true; tileCull(paint, 30); ROAD.meshes.push(paint); scene.add(paint);
   console.log(`[ground] paint: ${J.length} junctions, ${pos.length / 9} tris, ${Math.round(performance.now() - t0)} ms`);
 }
 

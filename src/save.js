@@ -4,7 +4,7 @@
 import { SETTINGS } from './settings.js';
 
 const KEY = SETTINGS.credits.saveKey, VERSION = 1;
-const fresh = () => ({ v: VERSION, credits: SETTINGS.credits.start, owned: {}, damage: 0, best: null, times: [], garage: null, known: [], lang: 'en', vol: { master: 1, fx: 1, voice: 1 }, voice: false, veh: { owned: ['tricycle'], cur: 'tricycle' }, stats: { races: 0, fares: 0, earned: 0, spent: 0, repairs: 0, metres: 0, groupFares: 0, groupEarned: 0, bestGroup: 0 } });
+const fresh = () => ({ v: VERSION, owed: 0, credits: SETTINGS.credits.start, owned: {}, damage: 0, best: null, times: [], garage: null, known: [], lang: 'en', vol: { master: 1, fx: 1, voice: 1 }, voice: false, veh: { owned: ['tricycle'], cur: 'tricycle' }, stats: { races: 0, fares: 0, earned: 0, spent: 0, repairs: 0, metres: 0, groupFares: 0, groupEarned: 0, bestGroup: 0 } });
 let data = fresh(), timer = 0;
 
 function read() {

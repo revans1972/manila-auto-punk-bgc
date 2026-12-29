@@ -163,9 +163,9 @@ export function nearestGarage() { let best = null, bd = 1e9; for (const g of gar
 export function updateGarages(dt, now) {
   updateWorkshop(dt);
   if (!garages.length) return;
-  const n = nearestGarage(), wrecked = st.damage >= 100;
-  for (const g of garages) { g.marker.near = g === n.g; g.marker.hot = wrecked && g === n.g; }
-  if (auto.on) { /* autogarage.js owns the banner */ } else if (wrecked && !workshop.open) setBanner('GO TO THE GARAGE<small>' + n.g.name + '  -  ' + Math.round(n.d) + ' m</small>'); else setBanner(null);
+  const n = nearestGarage(), wrecked = st.damage >= 100, hurt = st.damage >= 75;   // nav2: from 75 % the banner says where the nearest garage is; at 100 % the vehicle is broken down and tow.js owns the screen
+  for (const g of garages) { g.marker.near = g === n.g; g.marker.hot = hurt && g === n.g; }
+  if (auto.on || st.broken) { /* autogarage.js / tow.js own the banner */ } else if (hurt && !workshop.open) setBanner('GET TO A GARAGE<small>' + n.g.name + '  -  ' + Math.round(n.d) + ' m</small>'); else setBanner(null);
   if (wrecked && !was100) { setDestination(n.g.x, n.g.y, 'garage'); }   // the map route points the way the moment the jeepney gives up
   was100 = wrecked;
   if (workshop.open || workshop.busy) { st.v *= Math.pow(0.002, dt); return; }

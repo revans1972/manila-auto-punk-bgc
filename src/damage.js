@@ -296,7 +296,7 @@ export function updateDamage(dt, now) {
     const black = st.damage >= DD.blackSmoke, rate = SM.rate[black ? 1 : 0] * (0.7 + 0.5 * Math.min(1, Math.abs(st.v) / 8));
     smokeAcc += rate * dt; car.updateMatrixWorld(); const lit = 1 - 0.7 * day.lights;   // smoke is lit by the sky: darker at night
     while (smokeAcc >= 1) {
-      smokeAcc -= 1; V.set(SM.vent[0] + (Math.random() - 0.5) * 0.7, SM.vent[1], SM.vent[2] + (Math.random() - 0.5) * 0.5); car.localToWorld(V);
+      smokeAcc -= 1; V.set(SM.vent[0] + (Math.random() - 0.5) * 0.7, SIZE.length > 5.2 ? SM.vent[1] : SM.vent[1] - 0.4, -(SIZE.length / SETTINGS.vehicleScale / 2) * 0.62 + (Math.random() - 0.5) * 0.5); car.localToWorld(V);   // nav2: the vent sits on THIS vehicle's bonnet (it was fixed at the jeepney's, so a tricycle smoked in mid-air)
       const c = black ? SM.black : SM.grey, vx = Math.cos(st.a) * st.v * 0.35, vz = -Math.sin(st.a) * st.v * 0.35;
       smoke.add({ x: V.x, y: V.y, z: V.z, vx: vx + (Math.random() - 0.5) * 0.5, vy: SM.rise * (0.7 + Math.random() * 0.6), vz: vz + (Math.random() - 0.5) * 0.5, age: 0, life: SM.life * (0.7 + Math.random() * 0.6), s0: SM.size[0] * 0.5, s1: SM.size[1] * (black ? 1.25 : 1) * (0.8 + Math.random() * 0.4), size: SM.size[0], a: 0, k: black ? 1.25 : 0.9, r: c[0] * lit, g: c[1] * lit, b: c[2] * lit });
     }

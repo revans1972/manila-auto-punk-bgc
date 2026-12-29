@@ -336,6 +336,7 @@ export const SETTINGS = {
     storeKey: 'manila-race-best-v1',
   },
   // ---- GO TO GARAGE auto-drive (card play1) ----
+  tow: { fee: 40, speed: 15, hookT: 1.4, fadeT: 0.55, owedShare: 0.5, warnEvery: 14 },   // nav2: breakdown at 100 %: tow fee (credits, on top of the repair), truck speed m/s, winch time s, fade s, share of each fare taken while owed, seconds between 'Get to a garage' warnings from 75 %
   autoGarage: { from: 50, speed: 11, laneOff: 1.8, bendMin: 4.5, gap: 5, patience: 4, stuckSecs: 5 },   // button from 50 % damage; cruise m/s (40 km/h); metres right of the road centre; stop this far behind traffic; seconds of waiting before easing past; stuck seconds before the fade-and-place
   // ---- damage you can see (card t_0b025d97). MATERIALS: jeepney = enamel paint over sheet steel (dents = vertex push, paint scuffed to dark
   // primer by multiplying the vertex colour), chrome bumper, glass. LIGHT: smoke is lit by the sky so it stays grey by day; sparks are

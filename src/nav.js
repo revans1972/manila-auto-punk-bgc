@@ -24,7 +24,7 @@ export const navPrefs = { line: true, voice: !!data.voice };
 try { const v = localStorage.getItem('manila-arrows'); if (v != null) navPrefs.line = v === '1'; } catch (e) { /* ignore */ }
 
 const SHOW = 130, SAY_FAR = 85, SAY_NOW = 20, LINE_LEN = 150, STEP = 2.5, MAXV = 2 * (Math.ceil(LINE_LEN / STEP) + 2);
-let cur = { nr: null, i: 0 }, lineMesh = null, lineU = null, beacon = null, beaconU = null, el = {}, lastSig = '';
+let frozenT = null, cur = { nr: null, i: 0 }, lineMesh = null, lineU = null, beacon = null, beaconU = null, el = {}, lastSig = '';
 const spoken = new Set(); let arrivedFor = '', destKey = '';
 
 // ------------------------------------------------------------------------------------------------ route progress
@@ -118,7 +118,7 @@ function updateWorld(now) {
       const q = L[k], p0 = L[Math.max(0, k - 1)], p1 = L[Math.min(L.length - 1, k + 1)], dx = p1[0] - p0[0], dy = p1[1] - p0[1], l = Math.hypot(dx, dy) || 1, nx = dy / l, ny = -dx / l;
       for (const sd of [-1, 1]) { const x = q[0] + nx * W * sd, y = q[1] + ny * W * sd; pa.setXYZ(n, x, ground(x, y) + 0.2, -y); ua.setXY(n, sd, q[2]); n++; }
     }
-    pa.needsUpdate = true; ua.needsUpdate = true; lineMesh.geometry.setDrawRange(0, (n / 2 - 1) * 6); lineU.uS0.value = navState.s; lineU.uTime.value = now / 1000; lineU.uNight.value = time.lights; lineMesh.visible = true;
+    pa.needsUpdate = true; ua.needsUpdate = true; lineMesh.geometry.setDrawRange(0, (n / 2 - 1) * 6); lineU.uS0.value = navState.s; lineU.uTime.value = frozenT != null ? frozenT : now / 1000; lineU.uNight.value = time.lights; lineMesh.visible = true;
   } else lineMesh.visible = false;
   const d = mapInfo.route.dest, dist = Math.hypot(st.x - d.x, st.y - d.y);
   beacon.position.set(d.x, ground(d.x, d.y) - 0.5, -d.y); beaconU.uCol.value.setHex(KIND_COL[d.kind] || KIND_COL.other); beaconU.uTime.value = now / 1000; beaconU.uNight.value = time.lights;
@@ -205,3 +205,7 @@ export function updateNav(dt, now) {
   navTick(); renderHud(); updateWorld(now); if (now - tickT > 200) { tickT = now; speakTick(); }
 }
 export const navDbg = () => lineMesh ? { vis: lineMesh.visible, range: lineMesh.geometry.drawRange.count, p0: Array.from(lineMesh.geometry.attributes.position.array.slice(0, 6)), uv0: Array.from(lineMesh.geometry.attributes.aUv.array.slice(0, 4)), s0: lineU.uS0.value, beacon: beacon.visible, bpos: beacon.position.toArray() } : null;
+
+/** check hooks (nav2 chevron test): the ribbon's vertices + uvs, the fragment shader source, and a frozen clock so two renders differ only by the time given */
+navDbg.mesh = () => { const g = lineMesh.geometry, c = g.drawRange.count / 6 * 2 + 2; return { rows: c / 2, pos: Array.from(g.attributes.position.array.slice(0, c * 3)), uv: Array.from(g.attributes.aUv.array.slice(0, c * 2)), s0: lineU.uS0.value, frag: lineMesh.material.fragmentShader, visible: lineMesh.visible }; };
+navDbg.freeze = t => { frozenT = t; };

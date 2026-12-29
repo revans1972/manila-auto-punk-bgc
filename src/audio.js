@@ -96,6 +96,7 @@ function hornOn() {
   setLit(true);
   clearTimeout(longTimer); longTimer = setTimeout(() => { if (!audio.hornDown) return; longDone = true; if (mine) mine.stop(0.03); setHorn(nextHorn()); if (audio.ctx.state === 'running') mine = voice(audio.horn, 1); }, A.longPressMs);
 }
+export function stuckHorn(sec = 1) { hornOn(); setTimeout(hornOff, sec * 1000); }   // nav2: a broken-down vehicle's horn sticks for a second
 function hornOff() { if (!audio.hornDown) return; audio.hornDown = false; clearTimeout(longTimer); if (mine) { mine.stop(); mine = null; } setLit(false); }
 function setLit(b) { lit = b; if (btn) { btn.classList.toggle('on', b); } }
 export function setHorn(i) {

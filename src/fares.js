@@ -6,7 +6,7 @@ import { st } from './car.js';
 import { ground, D, roadDist } from './world.js';
 import { markers, addMarker } from './markers.js';
 import { setDestination, clearDestination } from './map.js';
-import { earn } from './wallet.js';
+import { earn, earnFare } from './wallet.js';
 import { data, commit } from './save.js';
 import { setFare, say } from './ui.js';
 import { SETTINGS } from './settings.js';
@@ -68,7 +68,7 @@ export function updateFares(dt, now) {
     if (hit && slow) { fare.dwell += dt; if (fare.dwell >= F.dwell) { const to = pickDest(hit); fare.dwell = 0; if (to) { fare.phase = 'carry'; fare.from = hit; fare.to = to; fare.hits = st.crashes; const dist = Math.hypot(to.x - hit.x, to.y - hit.y) * 1.25; fare.pay = Math.round(F.base + dist * F.perMetre); hit.cool = F.cooldown; setDestination(to.x, to.y); say(tr('passenger_aboard'), tr('to_place', { place: to.name || to.label })); } } } else fare.dwell = 0;
   } else {
     const hurt = st.crashes - fare.hits; const pay = Math.max(Math.round(fare.pay * 0.4), Math.round(fare.pay * Math.pow(0.88, hurt)));
-    if (near(fare.to, F.stopRadius) && slow) { fare.dwell += dt; if (fare.dwell >= F.dwell) { earn(pay, tr('why_fare')); data.stats.fares++; commit(); fare.to.cool = F.cooldown; fare.phase = 'idle'; fare.dwell = 0; clearDestination(); fare.to = null; } } else fare.dwell = 0;
+    if (near(fare.to, F.stopRadius) && slow) { fare.dwell += dt; if (fare.dwell >= F.dwell) { earnFare(pay, tr('why_fare')); data.stats.fares++; commit(); fare.to.cool = F.cooldown; fare.phase = 'idle'; fare.dwell = 0; clearDestination(); fare.to = null; } } else fare.dwell = 0;
     if (fare.phase === 'carry') { const d = Math.round(Math.hypot(fare.to.x - st.x, fare.to.y - st.y)); setFare(tr('fare') + ' ' + pay + ' ' + tr('credits') + ' > ' + (fare.to.name || fare.to.label) + ' ' + d + ' ' + tr('m')); }
   }
   if (fare.phase === 'idle') setFare(null);

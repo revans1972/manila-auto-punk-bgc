@@ -10,7 +10,7 @@ import { D, ground, roadDist, hitsBuilding, roadWidth } from './world.js';
 import { surfaceAt } from './ground.js';
 import { planRoute, snapToGraph, setDestination, clearDestination, mapInfo } from './map.js';
 import { navState, navPrefs } from './nav.js';
-import { earn } from './wallet.js';
+import { earn, earnFare } from './wallet.js';
 import { data, commit } from './save.js';
 import { markers, addMarker } from './markers.js';
 import { SETTINGS } from './settings.js';
@@ -244,7 +244,7 @@ function pay() {
   const grp = o.party >= 3 && veh.id === 'jeepney';   // m49 career step 3: a jeepney group fare (3-8 riders), counted in the save
   if (grp) { lines.unshift(t('group_fare', { n: o.party })); const S = data.stats; S.groupFares = (S.groupFares || 0) + 1; S.groupEarned = (S.groupEarned || 0) + f.pay; S.bestGroup = Math.max(S.bestGroup || 0, f.pay); }
   if (f.bonus > 0) lines.push(t('tip_fast') + ' +' + f.bonus); if (f.cut > 0) lines.push(t('tip_bumps') + ' -' + f.cut);
-  earn(f.pay, tr('why_fare')); data.stats.fares++; ride.stats.paid++; ride.stats.earned += f.pay; if (!data.known.includes(o.drop.name)) data.known.push(o.drop.name); commit();
+  earnFare(f.pay, tr('why_fare')); data.stats.fares++; ride.stats.paid++; ride.stats.earned += f.pay; if (!data.known.includes(o.drop.name)) data.known.push(o.drop.name); commit();
   kaching(); ride.paid = { pay: f.pay, bonus: f.bonus, cut: f.cut, at: performance.now() }; setPhone({ kind: 'paid', pay: f.pay, lines }); showPayout(f.pay, o.drop.name, lines);
 }
 

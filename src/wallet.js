@@ -2,13 +2,22 @@
 import { data, commit } from './save.js';
 import { SHOP } from '../data/shop.js';
 import { tr } from './i18n.js';
+import { SETTINGS } from './settings.js';
 
 const subs = [];
 export const onWallet = fn => { subs.push(fn); fn({ credits: data.credits, delta: 0, why: '' }); };
-const tell = (delta, why) => { for (const f of subs) f({ credits: data.credits, delta, why }); };
+const tell = (delta, why, cut = 0) => { for (const f of subs) f({ credits: data.credits, delta, why, owed: data.owed || 0, cut }); };
+export const notifyWallet = () => tell(0, '');
 
 export const credits = () => data.credits;
 export function earn(n, why = '') { n = Math.round(n); if (n <= 0) return 0; data.credits += n; data.stats.earned += n; commit(); tell(n, why); return n; }
+/** a fare: while the garage is owed (a tow + repair the player could not pay in full, tow.js) HALF of every fare goes to the garage until it is paid */
+export function earnFare(n, why = '') {
+  n = Math.round(n); const owed = data.owed || 0, cut = owed > 0 ? Math.min(owed, Math.ceil(n * SETTINGS.tow.owedShare)) : 0;
+  if (cut > 0) { data.owed = owed - cut; commit(); }
+  const got = earn(n - cut, why); fareCut = cut; if (cut > 0) tell(0, '', cut); return got;
+}
+export let fareCut = 0;
 /** returns true and takes the credits, or false (nothing changes) */
 export function spend(n, why = '') { n = Math.round(n); if (n < 0 || data.credits < n) return false; data.credits -= n; data.stats.spent += n; commit(); tell(-n, why); return true; }
 export const owns = id => !!data.owned[id];

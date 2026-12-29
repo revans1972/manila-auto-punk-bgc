@@ -96,6 +96,7 @@ function respawnNear(c, front) {
 /** Rod 28 Dec: tricycles are the street's small traffic - keep at least TS.nearTrikes within TS.nearTrikeDist of the player, always */
 let keepT = 0;
 function keepTricycles(dt, first) {
+  if (hold.noNear) return;   // check hook: no new tricycles popping in near the player
   keepT -= dt; if (!first && keepT > 0) return; keepT = 0.7;
   const trikes = rivals.filter(c => c.kind === 'tricycle' && c.e); if (!trikes.length) return;
   let near = trikes.filter(c => Math.hypot(c.x - st.x, c.y - st.y) < TS.nearTrikeDist).length;
@@ -219,4 +220,7 @@ function putRival(kind, x, y, speed) {
   for (const o of rivals) if (o !== c && o.e) { let fe = null, fd = 0; for (const e of G.edges) { const d = Math.hypot(e.x0 - x, e.y0 - y); if (d > fd && d > 300 && Math.random() < 0.02) { fd = d; fe = e; } } if (fe) { place(o, fe, fe.len / 2, o.cruise); o.x = fe.x0 + fe.dx * fe.len / 2; o.y = fe.y0 + fe.dy * fe.len / 2; } }   // the rest of the traffic goes well away from the test
   place(c, best[0], best[1], speed); c.cruise = speed; c.x = best[0].x0 + best[0].dx * best[1] + c.ox; c.y = best[0].y0 + best[0].dy * best[1] + c.oy; c.ghost = 0; return { x: c.x, y: c.y, h: Math.atan2(c.hy, c.hx), w: c.W, off: best[0].off, road: best[0].w };
 }
-export const trafficDbg = { putRival, rivals, visibleTraffic, graph: () => G && G.stats };
+/** check hook: put every traffic vehicle on a random road piece 18-170 m from the player (as at the start), so a test drive meets real traffic at once */
+function scatter() { for (const c of rivals) if (c.e) respawn(c, true, false); for (const c of rivals) if (c.e) syncModel(c, 0); }
+const hold = { noNear: false };
+export const trafficDbg = { hold, scatter, edges: () => G.edges.map(e => [e.id, +e.x0.toFixed(1), +e.y0.toFixed(1), +e.dx.toFixed(4), +e.dy.toFixed(4), +e.len.toFixed(1), +e.off.toFixed(2), +e.w.toFixed(1)]), putRival, rivals, visibleTraffic, graph: () => G && G.stats };

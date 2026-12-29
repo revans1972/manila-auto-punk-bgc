@@ -1,5 +1,6 @@
 // Credits chip, "Go to the garage" banner and earn / spend pop-ups (card t_0b025d97). Sits in the top-left, clear of the driving controls.
 import { onWallet } from './wallet.js';
+import { tr } from './i18n.js';
 
 const d = document;
 const CSS = `
@@ -22,12 +23,13 @@ let elW, elCr, elFare, elBan, elEarn, flashT = 0, earnT = 0, queue = [];
 
 export function initEconomyUi() {
   const s = d.createElement('style'); s.textContent = CSS; d.head.appendChild(s);
-  elW = d.createElement('div'); elW.id = 'wallet'; elW.innerHTML = '<i></i><b id="wcr">0</b> cr<small id="wfare"></small>'; d.body.appendChild(elW);
+  elW = d.createElement('div'); elW.id = 'wallet'; elW.innerHTML = '<i></i><b id="wcr">0</b> cr<small id="wowed" style="display:none;color:#ffb27a"></small><small id="wfare"></small>'; d.body.appendChild(elW);
   elBan = d.createElement('div'); elBan.id = 'gobanner'; d.body.appendChild(elBan);
   elEarn = d.createElement('div'); elEarn.id = 'earn'; d.body.appendChild(elEarn);
   elCr = d.getElementById('wcr'); elFare = d.getElementById('wfare'); elFare.style.display = 'none';
   onWallet(e => {
-    elCr.textContent = e.credits;
+    elCr.textContent = e.credits; const ow = d.getElementById('wowed'); if (ow) { ow.style.display = e.owed > 0 ? 'block' : 'none'; ow.textContent = e.owed > 0 ? tr('tow_owed', { n: e.owed }) : ''; }
+    if (e.cut) pop('-' + e.cut + ' cr', tr('tow_cut'), true);
     if (e.delta) { elW.classList.remove('flash'); void elW.offsetWidth; elW.classList.add('flash'); pop((e.delta > 0 ? '+' : '') + e.delta + ' cr', e.why, e.delta < 0); }
   });
 }

@@ -1,0 +1,26 @@
+// Credits: the only place the number of credits changes (earn / spend / buy). Saved through save.js.
+import { data, commit } from './save.js';
+import { SHOP } from '../data/shop.js';
+
+const subs = [];
+export const onWallet = fn => { subs.push(fn); fn({ credits: data.credits, delta: 0, why: '' }); };
+const tell = (delta, why) => { for (const f of subs) f({ credits: data.credits, delta, why }); };
+
+export const credits = () => data.credits;
+export function earn(n, why = '') { n = Math.round(n); if (n <= 0) return 0; data.credits += n; data.stats.earned += n; commit(); tell(n, why); return n; }
+/** returns true and takes the credits, or false (nothing changes) */
+export function spend(n, why = '') { n = Math.round(n); if (n < 0 || data.credits < n) return false; data.credits -= n; data.stats.spent += n; commit(); tell(-n, why); return true; }
+export const owns = id => !!data.owned[id];
+export function buy(id) {
+  const it = SHOP.find(s => s.id === id); if (!it) return { ok: false, msg: 'No such item' };
+  if (owns(id)) return { ok: false, msg: 'Already fitted' };
+  if (!spend(it.price, it.name)) return { ok: false, msg: 'Not enough credits' };
+  data.owned[id] = 1; commit(); for (const f of fxSubs) f(effects()); return { ok: true, msg: it.name + ' fitted' };
+}
+const fxSubs = []; export const onEffects = fn => { fxSubs.push(fn); fn(effects()); };
+/** every fitted upgrade folded into one object of multipliers / flags (1 = no change) */
+export function effects() {
+  const e = { accel: 1, vmax: 1, brake: 1, turn: 1, grip: 1, volume: 1, horns: false, glow: false };
+  for (const it of SHOP) if (owns(it.id)) for (const k in it.effect) { if (typeof it.effect[k] === 'boolean') e[k] = e[k] || it.effect[k]; else e[k] *= it.effect[k]; }
+  return e;
+}

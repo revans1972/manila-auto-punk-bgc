@@ -10,6 +10,7 @@ import { st, hitByVehicle, SIZE } from './car.js';
 import { camera } from './camera.js';
 import { SETTINGS } from './settings.js';
 import { buildRoadGraph } from './roadgraph.js';
+import { trafficHit, trafficReset } from './damage.js';
 
 export const rivals = [];                       // every traffic vehicle (kept name: other files import it)
 const TS = SETTINGS.traffic, MAX_VEHICLES = 20; // draw budget: <= 6 calls each; never more than this alive at once
@@ -52,6 +53,7 @@ function pickNext(c) {
   c.next = cand[i]; c.cornerAng = Math.acos(Math.max(-1, Math.min(1, c.next.dx * e.dx + c.next.dy * e.dy)));
 }
 function place(c, e, s, v) {
+  if (c.wreck) trafficReset(c);   // a recycled vehicle comes back undamaged
   c.e = e; c.s = s; c.v = v; c.hx = e.dx; c.hy = e.dy; c.ox = e.dy * e.off; c.oy = -e.dx * e.off;
   c.bx = c.by = c.bvx = c.bvy = 0; c.wob = c.hop = 0; c.wait = c.ghost = c.stall = c.hitCd = c.stuck = 0; pickNext(c);
 }
@@ -150,6 +152,7 @@ function collide(c) {
     const kick = 1 + Math.max(0, closing) * TS.bump;
     c.bvx = -best.nx * kick; c.bvy = -best.ny * kick; c.v *= 0.2; c.stall = 0.9; c.hitCd = TS.hitCool; c.damage += closing * 2.2;
     c.wob = (R() < 0.5 ? -1 : 1) * Math.min(0.35, 0.05 + closing * 0.02); c.hop = Math.min(0.5, 0.1 + closing * 0.03);
+    if (closing > 1.2) trafficHit(c, best.nx, best.ny, closing);   // dent + darkening + hazard lamps (damage.js)
   }
 }
 

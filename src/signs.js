@@ -211,3 +211,12 @@ export function addSigns(scene, sites) {
   console.log(`[signs] boards ${nBoards}, blades ${nBlades}`);
   return api;
 }
+
+/** one neon board mesh for a named sign from data/signs.js (garage fronts): returns a THREE.Mesh, w x h metres, facing +z */
+export function makeSignBoard(text, colName, w, h) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * h / w); const g = c.getContext('2d'), col = NEON[colName] || NEON.cyan;
+  g.scale(4, 4 * (c.height / 1024) / (h / w)); // draw in a 256 x (256*h/w) design space
+  const dw = 256, dh = 256 * h / w; neonRect(g, 0, 0, dw, dh, col); glowText(g, text, dw / 2, dh / 2 + 2, Math.min(40, dh * 0.5), col, dw - 28);
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
+  const m = new T.Mesh(new T.PlaneGeometry(w, h), signMaterial(t)); m.name = 'garage-sign'; m.userData.noShadow = true; return m;
+}

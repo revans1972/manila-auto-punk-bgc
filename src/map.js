@@ -7,6 +7,7 @@ import { keys } from './controls.js';
 import { buildRoadGraph } from './roadgraph.js';
 import { SETTINGS } from './settings.js';
 import { raceMap } from './race.js';
+import { markers } from './markers.js';
 
 const M = SETTINGS.map || { baseScale: 1.5, miniSize: 84, miniScale: 1.0, arriveM: 22 };
 const SKIP_WALK = /footway|path|steps|pedestrian|cycleway|corridor|track|bridleway/;
@@ -136,6 +137,26 @@ function drawRaceMap(c, toS, r, now) {
   c.shadowColor = '#ff3df2'; c.shadowBlur = r * 1.5; c.fillStyle = '#fff'; c.fillRect(gx - r * 1.1, gy - r * 0.7, r * 2.2, r * 1.4); c.fillStyle = '#111'; c.fillRect(gx - r * 1.1, gy - r * 0.7, r * 1.1, r * 0.7); c.fillRect(gx, gy, r * 1.1, r * 0.7);
   c.restore();
 }
+// garages (amber badge with G; the nearest one is bigger and named; pulses red when the jeepney is wrecked) and fare stops (blue dot; gold $ = a passenger waits / is on board)
+function drawMarkers(c, toS, r, now, clampR) {
+  c.save(); c.textAlign = 'center'; c.textBaseline = 'middle';
+  for (const m of markers) {
+    if (m.kind === 'stop' && clampR) continue;   // plain stops show on the big map only
+    let [x, y] = toS([m.x, m.y]);
+    if (clampR) { const d = Math.hypot(x, y); if (d > clampR) { x *= clampR / d; y *= clampR / d; } }
+    if (m.kind === 'garage') {
+      const pulse = m.hot ? 0.5 + 0.5 * Math.sin(now * 0.008) : 0, rr = r * (m.near ? 1.35 : 1) * (1 + 0.18 * pulse);
+      c.shadowColor = m.hot ? '#ff3d3d' : '#ffb02e'; c.shadowBlur = rr * (m.near ? 2.2 : 1.2); c.fillStyle = m.hot ? '#ff4d3d' : '#ffb02e';
+      c.beginPath(); c.arc(x, y, rr, 0, 7); c.fill(); c.shadowBlur = 0; c.lineWidth = Math.max(1.2, rr * 0.22); c.strokeStyle = '#1b0f05'; c.stroke();
+      c.font = '800 ' + Math.round(rr * 1.25) + 'px sans-serif'; c.fillStyle = '#1b0f05'; c.fillText('G', x, y + rr * 0.06);
+      if (!clampR && m.near) { c.font = '700 ' + Math.round(r * 1.5) + 'px sans-serif'; c.lineWidth = 3; c.strokeStyle = 'rgba(8,4,20,0.95)'; c.strokeText(m.label, x, y - rr - 7); c.fillStyle = '#ffd98a'; c.fillText(m.label, x, y - rr - 7); }
+    } else {
+      const gold = m.kind === 'fare'; c.shadowColor = gold ? '#ffd34d' : '#3ef0ff'; c.shadowBlur = r * 1.2; c.fillStyle = gold ? '#ffd34d' : '#2aa9c9';
+      c.beginPath(); c.arc(x, y, r * (gold ? 0.95 : 0.6), 0, 7); c.fill(); c.shadowBlur = 0; if (gold) { c.fillStyle = '#2a1a00'; c.font = '800 ' + Math.round(r * 1.2) + 'px sans-serif'; c.fillText('$', x, y + 0.5); }
+    }
+  }
+  c.restore();
+}
 function drawPin(c, x, y, r) {
   c.save(); c.shadowColor = COL.dest; c.shadowBlur = r * 1.5; c.fillStyle = COL.dest; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
   c.shadowBlur = 0; c.fillStyle = '#1a0f33'; c.beginPath(); c.arc(x, y, r * 0.45, 0, 7); c.fill(); c.restore();
@@ -159,7 +180,7 @@ function drawBig(now) {
   c.drawImage(base, X(B.x0), Y(B.y1), (B.x1 - B.x0) * s, (B.y1 - B.y0) * s);
   const toS = q => [X(q[0]), Y(q[1])];
   strokeRoute(c, toS, Math.max(5, 7 * Math.min(1.4, s / 0.6)), now / 1000);
-  drawRaceMap(c, toS, 7, now);
+  drawRaceMap(c, toS, 7, now); drawMarkers(c, toS, 8, now, 0);
   if (route.dest) drawPin(c, X(route.dest.x), Y(route.dest.y), 9);
   drawNames(c, w, h, X, Y);
   drawArrow(c, X(st.x), Y(st.y), -st.a, 12);
@@ -195,7 +216,7 @@ function drawMini(now) {
   c.translate(S / 2, S / 2 + S * 0.12); c.rotate(st.a - Math.PI / 2); // heading up; the jeepney sits a little below the middle so more road shows ahead
   c.imageSmoothingEnabled = true; c.drawImage(base, (B.x0 - st.x) * s, -(B.y1 - st.y) * s, (B.x1 - B.x0) * s, (B.y1 - B.y0) * s);
   strokeRoute(c, q => [(q[0] - st.x) * s, -(q[1] - st.y) * s], 4, now / 1000);
-  drawRaceMap(c, q => [(q[0] - st.x) * s, -(q[1] - st.y) * s], 3, now);
+  drawRaceMap(c, q => [(q[0] - st.x) * s, -(q[1] - st.y) * s], 3, now); drawMarkers(c, q => [(q[0] - st.x) * s, -(q[1] - st.y) * s], 4.6, now, S / 2 - 12);
   if (route.dest) drawPin(c, (route.dest.x - st.x) * s, -(route.dest.y - st.y) * s, 4.5);
   c.restore();
   drawArrow(c, S / 2, S / 2 + S * 0.12, -Math.PI / 2, 7);

@@ -158,7 +158,7 @@ function startOverlay() {
 }
 
 // ---------- self-tests ----------
-const GROUPS = ['swapb', 'dmg', 'racehud', 'speed', 'clock', 'menub', 'fsb', 'minitog', 'minilab', 'left', 'right', 'gasb', 'brkb', 'boostb', 'hornb', 'mini', 'credit', 'hornlab', 'turnhint'];
+const GROUPS = ['swapb', 'dmg', 'racehud', 'speed', 'clock', 'menub', 'fsb', 'minitog', 'minilab', 'left', 'right', 'gasb', 'brkb', 'boostb', 'hornb', 'mini', 'credit', 'hornlab', 'turnhint', 'wallet', 'gobanner'];
 const CONTROLS = ['swapb', 'minitog', 'menub', 'fsb', 'left', 'right', 'gasb', 'brkb', 'boostb', 'hornb'];
 const MENU_ITEMS = ['mapbtn', 'raceb', 'garb', 'sndb', 'exitb', 'fsmenu', 'statcopy', 'hudstat'];
 function visibleRect(id) {

@@ -9,6 +9,10 @@ import { weather } from './weather.js';
 import { rivals } from './traffic.js';
 
 const A = SETTINGS.audio;
+import { owns, effects } from './wallet.js';
+const hornOk = i => i < 2 || owns('horns');   // AIR HORN and ICE-CREAM CART come with the HORN SET (data/shop.js)
+const nextHorn = () => { let i = audio.horn; for (let k = 0; k < A.horns.length; k++) { i = (i + 1) % A.horns.length; if (hornOk(i)) return i; } return 0; };
+export function applyVolume() { if (master) master.gain.value = audio.muted ? 0 : A.volume * effects().volume; }
 export const audio = { ctx: null, state: 'none', muted: false, horn: 0, hornDown: false, nodes: 0, honks: 0, trafficHonks: 0, peak: 0, rms: 0 };
 let master, analyser, fbuf, noiseW, noiseB, eng, tyre, rain, bed, lastCrashes = 0, honkTimer = 3, voices = [];
 try { const o = JSON.parse(localStorage.getItem(A.storeKey)); if (o) { audio.muted = !!o.muted; audio.horn = Math.max(0, Math.min(A.horns.length - 1, o.horn | 0)); } } catch (e) {}
@@ -30,7 +34,7 @@ function loopNoise(buf, type, freq, q, gain) {
 
 function build() {
   const c = audio.ctx;
-  master = node(c.createGain()); master.gain.value = audio.muted ? 0 : A.volume;
+  master = node(c.createGain()); master.gain.value = audio.muted ? 0 : A.volume * effects().volume;
   analyser = node(c.createAnalyser()); analyser.fftSize = 1024; fbuf = new Float32Array(analyser.fftSize);
   master.connect(analyser); analyser.connect(c.destination);
   noiseW = noiseBuf(c, false); noiseB = noiseBuf(c, true);
@@ -86,7 +90,7 @@ function hornOn() {
   audio.hornDown = true; audio.honks++; longDone = false;
   if (audio.ctx.state === 'running') mine = voice(audio.horn, 1);
   setLit(true);
-  clearTimeout(longTimer); longTimer = setTimeout(() => { if (!audio.hornDown) return; longDone = true; if (mine) mine.stop(0.03); setHorn((audio.horn + 1) % A.horns.length); if (audio.ctx.state === 'running') mine = voice(audio.horn, 1); }, A.longPressMs);
+  clearTimeout(longTimer); longTimer = setTimeout(() => { if (!audio.hornDown) return; longDone = true; if (mine) mine.stop(0.03); setHorn(nextHorn()); if (audio.ctx.state === 'running') mine = voice(audio.horn, 1); }, A.longPressMs);
 }
 function hornOff() { if (!audio.hornDown) return; audio.hornDown = false; clearTimeout(longTimer); if (mine) { mine.stop(); mine = null; } setLit(false); }
 function setLit(b) { lit = b; if (btn) { btn.classList.toggle('on', b); } }
@@ -96,7 +100,7 @@ export function setHorn(i) {
   document.querySelectorAll('.ghorn').forEach((e, k) => e.classList.toggle('sel', k === audio.horn));
 }
 /** garage panel: choose a horn and let the player hear it */
-export function previewHorn(i) { setHorn(i); startAudio(); if (audio.ctx && audio.ctx.state === 'running') voice(audio.horn, 1, 0.9); }
+export function previewHorn(i) { if (!hornOk(i)) return false; setHorn(i); startAudio(); if (audio.ctx && audio.ctx.state === 'running') voice(audio.horn, 1, 0.9); }
 export function setMuted(m) {
   audio.muted = !!m; save(); if (master) master.gain.setTargetAtTime(audio.muted ? 0 : A.volume, audio.ctx.currentTime, 0.03);
   const b = document.getElementById('sndb'); if (b) { b.textContent = audio.muted ? 'MUTED' : 'SOUND'; b.classList.toggle('off', audio.muted); }

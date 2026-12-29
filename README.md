@@ -57,3 +57,11 @@ Lane paint respects `oneway=yes` (no centre line) and `lanes` where tagged; othe
 - `src/geom.js` - `mulberry32`, `mergeGeometries`, `Bucket` (raw quads). `facades.js` (code-drawn windows) is gone.
 - `world.js`: `trimBuildings()` shrinks/drops footprints closer than 3 m to a street edge; `roadDist(x,y)`; `findSpawn()` = middle of the widest long straight primary/secondary road, >= 150 m clear ahead.
 - Shots: `check/shots_photo.py` (day/night, drive/high), `check/shots_close.py`, `check/shots_sign.py`; `check.py --query "?t=21.5"` pins the hour.
+
+## Damage, garages and credits (card t_0b025d97)
+- **damage.js** - visible damage. Wreck engine: keeps original vertices + a hit list, dents the sheet metal (vertex push) and paints scuffs/dents per pixel (onBeforeCompile on the cloned paint materials: dark primer, scratches, rust, bent normal). Player stages at 25/50/75/100 %: dents + scuffs, cracked windscreen + one lamp out (the beam too), hanging bumper + grey smoke, black smoke + pull + limp. Sparks on every hit. Traffic you hit gets its own dented copy + flashing hazards (undone when recycled). Numbers: `SETTINGS.damage`.
+- **knock.js** - bins, bollards, cones, plant pots, A-frame signs tip over when touched (instanced, per-cell). `registerKnock` / `addKnockSet`.
+- **garages.js** - finds free plots beside the slice street and builds two open workshop fronts (sign text from `data/signs.js` kind 'garage'); walls are solid (`world.js` `solids`); drive in and stop -> **workshop.js** (REPAIR / UPGRADES / TIMES; free patch-up to 50 % if you cannot pay).
+- **save.js** - the ONLY place that touches localStorage for progress (one versioned JSON blob `manila-save-v1`). **wallet.js** - the only place credits change (earn / spend / buy). Shop rows: `data/shop.js`. UI prefs (control side, mini-map fold, audio mute/horn) still use their own keys.
+- **fares.js** - marked stops (yellow bay + gold beam), pick up and drop passengers for a fare. **economy.js** - clean-driving pay. **race.js** pays for finishing. **ui.js** - credits chip, GO TO THE GARAGE banner, +/- pop-ups. **markers.js** - map markers (garages, stops) drawn by map.js.
+- All prices and rates: `SETTINGS.credits`; garages: `SETTINGS.garages`.

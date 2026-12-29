@@ -288,6 +288,44 @@ export const SETTINGS = {
     colours: { next: [4.0, 0.7, 2.6], after: [0.3, 1.4, 1.8], trim: [0.2, 1.6, 2.2], trimB: [2.6, 0.25, 1.9], chevron: [0.5, 2.4, 3.2] },
     storeKey: 'manila-race-best-v1',
   },
+  // ---- damage you can see (card t_0b025d97). MATERIALS: jeepney = enamel paint over sheet steel (dents = vertex push, paint scuffed to dark
+  // primer by multiplying the vertex colour), chrome bumper, glass. LIGHT: smoke is lit by the sky so it stays grey by day; sparks are
+  // additive HDR orange (they feed the bloom at night). CAMERA: the chase camera shakes on each hit (drive.shake*). ----
+  damage: {
+    stages: [25, 50, 75, 100],        // % damage at which each look arrives: dents+scuffs / cracked screen + one lamp out / hanging bumper + grey smoke / black smoke, pull, limp
+    cracked: 50, lampOut: 50, bumper: 75, greySmoke: 75, blackSmoke: 100,
+    limpSpeed: 4.1,                   // m/s = 14.8 km/h: top speed at 100 %
+    limpAccel: 3.4,                   // m/s2 at 100 %
+    topSpeedLoss: 0.22,               // fraction of top speed lost between 50 % and 99 %
+    pull: 0.2,                        // rad/s of steering drift at 100 % (towards the damaged side), 0.35 of it from 75 %
+    dent: { depth: 0.2, radius: 1.15, radiusGrow: 0.9, max: 0.4, scuff: 2.1, dark: 1.6, grime: 0.0028, maxHits: 16 },   // metres; dark = how much the paint darkens at the centre of a hit
+    bumperDrop: [0.3, 0.46],          // metres the loose end of the bumper hangs at 75 % and 100 %
+    smoke: { max: 48, rate: [14, 26], size: [0.8, 2.1], life: 1.6, rise: 1.0, grey: [0.55, 0.57, 0.6], black: [0.04, 0.04, 0.05], alpha: 1.0, vent: [0, 1.5, -2.4] },
+    sparks: { max: 70, perHit: 22, speed: [2, 7], life: 0.5, size: 0.11, colour: [3.2, 1.5, 0.35] },
+    hazard: { blink: 1.5, colour: 0xff9a1f, size: 0.2 },   // traffic vehicles you hit flash their four corner lamps (Hz)
+    wreckMax: 10,                     // most traffic vehicles with their own dented copy at once
+  },
+  // ---- credits (the only money in the game; no real money, no ads, no purchases). Prices and rates are ALL here. ----
+  credits: {
+    start: 800,                       // enough for one full repair
+    repairPerPct: 8,                  // credits per 1 % of damage repaired (full repair = 800)
+    repairTime: 3,                    // seconds the mechanic takes (paid)
+    patchTo: 50, patchTime: 22,       // free patch-up: damage goes down to this %, takes this many seconds
+    race: { base: 150, perSecUnderPar: 8, max: 600, parSpeed: 11, newBest: 100 },   // finishing the loop: par time = loop length / parSpeed
+    clean: { metres: 250, pay: 15 },  // clean driving: paid per this many metres since the last damaging hit
+    fare: { base: 30, perMetre: 0.22, stopRadius: 9, stopSpeed: 1.6, dwell: 1.0, minTrip: 110, maxTrip: 650, cooldown: 25 },   // passenger at a marked stop
+    saveKey: 'manila-save-v1',
+  },
+  // ---- the two garages: open workshop fronts in the slice. Placed by search (garages.js) on free pavement-side plots ----
+  garages: {
+    count: 2, w: 12, d: 9.5, apron: 3.4, wallH: 4.3, minApart: 90,
+    aim: [60, 170],                   // wanted distance of each garage from the spawn (m)
+    colours: { wall: 0xd9d3c4, trim: 0x1f6f66, roof: 0x9aa3a8, floor: 0x5b5d63, drum: [0xd05a34, 0x2a5fb5, 0x3f8a58], rubber: 0x16161a, hazard: 0xf2b705 },
+    names: ['KAPITAN AUTO', 'BAYANI GARAGE'],       // sign text comes from data/signs.js (kind 'garage')
+    stop: { halfU: 4.2, v0: 2.6, v1: 7.6, speed: 1.3, dwell: 0.6 },     // repair spot in the bay: half width, depth range, speed limit, seconds
+  },
+  // ---- things you can knock over: bins, bollards, cones, plant pots, A-frame signs ----
+  knock: { time: 1.1, slide: 0.32, spacing: 26 },   // seconds to fall, metres slid per m/s of speed, metres between pots / signs / cone groups along the slice street
   // ---- garage (card m16): jeepney paint and decoration; everything tunable here ----
   garage: {
     storeKey: 'manila-garage-v1',

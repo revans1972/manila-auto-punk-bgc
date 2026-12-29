@@ -1,6 +1,7 @@
 // Street life (card m06): instanced street lamps with soft road decals, trees in parks and along
 // wide avenues, bus/jeepney stop shelters, bollards, bins, and tangled overhead wires.
 // Everything stays on the pavement; nothing blocks the driving line.
+import { registerKnock, addKnockProps } from './knock.js';
 import * as T from '../vendor/three.module.min.js';
 import { ground, D, roadWidth, roadDist, findSpawn } from './world.js';
 import { registerLight, registerTint, onTick } from './daycycle.js';
@@ -58,6 +59,8 @@ function sampleRoadSeg(a, b) {
   const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy);
   return { L, dx, dy, ux: dx / L || 0, uy: dy / L || 0, nx: dy / L || 0, ny: -dx / L || 0 };
 }
+/** the bus / jeepney shelters: { x, y, rot } in map metres (filled by addStreetProps) */
+export const STOPS = [];
 export function addStreetProps(scene) {
   const t0 = performance.now();
   const rng = mulberry32(0x9E3779B1);
@@ -389,8 +392,9 @@ export function addStreetProps(scene) {
   for (const m of trees) { if (sliceSet.has(m)) continue; const e = m.elements, h = Math.abs(Math.sin(e[12] * 12.9898 + e[14] * 78.233) * 43758.5453) % 1; items.push({ m, kind: pickKind(SETTINGS.trees.mix.avenue, h) }); }
   plantTrees(scene, items.slice(0, 1200));
   fill(stopMesh, stops, 120); fill(glassMesh, stops, 120); fill(posterMesh, stops, 120);
-  fill(bollMesh, bollards, 600);
-  fill(binMesh, bins, 200);
+  registerKnock(scene, 'bollard', bollGeoBase, bollMat, bollards.slice(0, 600), 0.14, 0.1);   // knock.js: they tip over when the jeepney hits them
+  registerKnock(scene, 'bin', binGeoBase, binMat, bins.slice(0, 200), 0.26, 0.22);
+  STOPS.length = 0; for (const m of stops.slice(0, 120)) STOPS.push({ x: m.elements[12], y: -m.elements[14], rot: Math.atan2(m.elements[8], m.elements[0]) });   // fares.js: marked stops
 
   // adjust lantern matrices: translate to lantern position (arm end)
   for (let i = 0; i < lanternMesh.count; i++) {
@@ -407,11 +411,12 @@ export function addStreetProps(scene) {
     addGlow(p.x, p.y - (S.street.lampHeight - 0.1), p.z, S.street.lampHeight - 0.1, 1.7, [1.0, 0.78, 0.4], 1.4); // wet-road streak
   }
   lanternMesh.instanceMatrix.needsUpdate = true;
-  for (const im of [lampMesh, lanternMesh, poolMesh, stopMesh, glassMesh, posterMesh, bollMesh, binMesh]) splitInstanced(scene, im, S.tiles.propCell); // frustum culling per cell (settings.tiles.propCell: wider cells = fewer draw calls)
+  for (const im of [lampMesh, lanternMesh, poolMesh, stopMesh, glassMesh, posterMesh]) splitInstanced(scene, im, S.tiles.propCell); // frustum culling per cell (settings.tiles.propCell: wider cells = fewer draw calls)
 
   const pos3 = l => l.map(m => [m.elements[12], m.elements[13], m.elements[14]]);
   window.__propsDbg = { lamps: pos3(lamps), rain: pos3(items.filter(i => i.kind === 'broad').map(i => i.m)), palm: pos3(items.filter(i => i.kind === 'palm').map(i => i.m)), slim: pos3(items.filter(i => i.kind === 'slim').map(i => i.m)), planter: pos3(items.filter(i => i.kind === 'planter').map(i => i.m)), stops: pos3(stops), bollards: pos3(bollards), bins: pos3(bins) };   // check scripts aim cameras with these
   addSliceProps(scene, { lamps, trees, bollards, bins, stops });
+  addKnockProps(scene, { lamps, trees, stops });
 
   if (cableGeos.length) {
     const cabMat = new T.MeshStandardMaterial({ color: S.colours.cable, roughness: 0.9 });

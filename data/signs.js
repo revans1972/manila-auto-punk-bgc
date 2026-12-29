@@ -69,4 +69,8 @@ export const SIGNS = [
   { kind: 'blade', text: 'REPAIR',    color: 'cyan',    sponsor: null },
   { kind: 'blade', text: 'KAPE',      color: 'amber',   sponsor: null },
   { kind: 'blade', text: 'SUKI',      color: 'magenta', sponsor: null },
+
+  // ---- the two garages (card t_0b025d97): sign boards on the open workshop fronts; read by garages.js, ignored by the street sign planner ----
+  { kind: 'garage', text: 'KAPITAN AUTO',   color: 'amber', sponsor: null },
+  { kind: 'garage', text: 'BAYANI GARAGE',  color: 'cyan',  sponsor: null },
 ];

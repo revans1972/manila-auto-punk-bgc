@@ -6,6 +6,8 @@ import { st } from './car.js';
 import { ground } from './world.js';
 import { walker, doorPos, enterCar } from './walker.js';
 import { SETTINGS } from './settings.js';
+import { data, commit } from './save.js';
+import { earn } from './wallet.js';
 
 const R = SETTINGS.race, P = R.loop, CO = R.colours;
 const cum = [0]; for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
@@ -36,8 +38,8 @@ const cps = cpS.map(s => at(s)), gate = at(gateS);
 export const raceMap = { pts: P, cps, gate, next: 0, on: false };
 
 export const race = { phase: 'idle', frozen: false, next: 0, splits: [], best: null, t: 0, cd0: 0, t0: 0, cps, gate, len: LOOP_LEN, cpS, gateS };
-function loadBest() { try { const b = JSON.parse(localStorage.getItem(R.storeKey)); if (b && b.t > 0) return b; } catch (e) {} return null; }
-function saveBest(b) { try { localStorage.setItem(R.storeKey, JSON.stringify(b)); } catch (e) {} }
+function loadBest() { const b = data.best; return b && b.t > 0 ? b : null; }
+function saveBest(b) { data.best = b; commit(); }
 race.best = loadBest();
 
 const fmt = ms => { ms = Math.max(0, Math.round(ms)); const m = Math.floor(ms / 60000), s = Math.floor(ms / 1000) % 60, c = Math.floor((ms % 1000) / 10); return m + ':' + String(s).padStart(2, '0') + '.' + String(c).padStart(2, '0'); };
@@ -133,8 +135,10 @@ function say(txt, cls) { elCd.textContent = txt; elCd.className = 'on ' + (cls |
 function finish(now) {
   race.phase = 'done'; raceMap.on = false; race.t = now - race.t0;
   const nb = !race.best || race.t < race.best.t; if (nb) { race.best = { t: race.t, splits: race.splits.slice() }; saveBest(race.best); }
+  data.times.push({ t: race.t, at: Date.now() }); data.times.sort((a, b) => a.t - b.t); data.times.length = Math.min(data.times.length, 20); data.stats.races++; commit();
+  const CR = SETTINGS.credits.race, par = LOOP_LEN / CR.parSpeed, pay = Math.round(Math.min(CR.max, CR.base + CR.perSecUnderPar * Math.max(0, par - race.t / 1000)) + (nb ? CR.newBest : 0)); race.lastPay = earn(pay, nb ? 'NEW BEST LAP' : 'RACE FINISHED');
   elTime.textContent = fmt(race.t); elTime.className = 'fin'; showBest(); elBtn.textContent = 'RACE';
-  say(nb ? 'NEW BEST ' + fmt(race.t) : 'FINISH ' + fmt(race.t), nb ? 'best' : 'fin'); cdHideAt = now + 4200; race.lastNewBest = nb;
+  say((nb ? 'NEW BEST ' + fmt(race.t) : 'FINISH ' + fmt(race.t)) + '  +' + pay + ' cr', nb ? 'best' : 'fin'); cdHideAt = now + 4200; race.lastNewBest = nb;
   for (const m of rings) m.visible = false; chev.visible = false;
 }
 

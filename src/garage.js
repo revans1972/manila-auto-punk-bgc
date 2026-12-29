@@ -8,6 +8,9 @@ import { car, SIZE } from './car.js';
 import { onTick } from './daycycle.js';
 import { audio, previewHorn } from './audio.js';
 import { SETTINGS } from './settings.js';
+import { data, commit } from './save.js';
+import { bindBody } from './damage.js';
+import { owns, effects, onEffects } from './wallet.js';
 
 const S = SETTINGS.garage;
 export const garage = { open: false, livery: 0, colour: 0, roof: 0, lights: false, flags: false, glow: 0, applied: 0 };
@@ -15,11 +18,11 @@ const hex = n => '#' + n.toString(16).padStart(6, '0');
 const clampI = (v, n) => Math.max(0, Math.min(n - 1, v | 0));
 
 function load() {
-  try { const o = JSON.parse(localStorage.getItem(S.storeKey)); if (!o) return;
+  try { const o = data.garage; if (!o) return;
     garage.livery = clampI(o.livery, JEEPNEYS.length); garage.colour = clampI(o.colour, S.colours.length); garage.roof = clampI(o.roof, S.roofNames.length);
     garage.glow = clampI(o.glow, S.glows.length); garage.lights = !!o.lights; garage.flags = !!o.flags; } catch (e) {}
 }
-function save() { try { const { livery, colour, roof, lights, flags, glow } = garage; localStorage.setItem(S.storeKey, JSON.stringify({ livery, colour, roof, lights, flags, glow })); } catch (e) {} }
+function save() { const { livery, colour, roof, lights, flags, glow } = garage; data.garage = { livery, colour, roof, lights, flags, glow }; commit(); }
 
 // ---- decoration geometry (built once; one mesh each, so +3 draw calls at most) ----
 const colGeo = (g, c) => { if (g.attributes.uv) g.deleteAttribute('uv'); const k = new T.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = k.r; a[i * 3 + 1] = k.g; a[i * 3 + 2] = k.b; } g.setAttribute('color', new T.BufferAttribute(a, 3)); return g; };
@@ -59,9 +62,9 @@ export function applyGarage() {
   const nb = makeJeepney(liveryRow());
   nb.userData.noCast = true; nb.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = o.name !== 'shadow' && o.name !== 'glow'; } });
   if (body) { car.remove(body); }
-  car.add(nb); body = nb; SIZE.length = nb.userData.length; SIZE.width = nb.userData.width;
+  car.add(nb); body = nb; bindBody(nb); SIZE.length = nb.userData.length; SIZE.width = nb.userData.width;
   bulbs.visible = garage.lights; flags.visible = garage.flags;
-  const gc = S.glows[garage.glow]; glowM.visible = gc != null; if (gc != null) glowMat.color.setHex(gc);
+  const gc = effects().glow ? S.glows[garage.glow] : null; glowM.visible = gc != null; if (gc != null) glowMat.color.setHex(gc);
   garage.applied++; save(); refresh();
 }
 
@@ -97,7 +100,7 @@ function build() {
   const g3 = section('Roof sign'); els.roof = S.roofNames.map((n, i) => $c('div', 'gn', n ?? 'ORIGINAL', g3, () => { garage.roof = i; applyGarage(); }));
   const g4 = section('Decoration'); els.lights = $c('div', 'gt', 'STRING LIGHTS', g4, () => { garage.lights = !garage.lights; applyGarage(); }); els.flags = $c('div', 'gt', 'TASSELS + FLAGS', g4, () => { garage.flags = !garage.flags; applyGarage(); });
   const g6 = section('Horn (tap to hear)'); els.horn = SETTINGS.audio.horns.map((n, i) => { const e = $c('div', 'gt ghorn', n, g6, () => previewHorn(i)); if (i === audio.horn) e.classList.add('sel'); return e; });
-  const g5 = section('Underglow'); els.glow = S.glows.map((c, i) => { const e = $c('div', 'gs', c == null ? 'off' : '', g5, () => { garage.glow = i; applyGarage(); }); e.style.background = c == null ? '#ffffff22' : hex(c); return e; });
+  const g5 = section('Underglow'); els.glow = S.glows.map((c, i) => { const e = $c('div', 'gs', c == null ? 'off' : '', g5, () => { if (i && !owns('underglow')) { e.textContent = 'buy'; setTimeout(() => { e.textContent = ''; }, 900); return; } garage.glow = i; applyGarage(); }); e.style.background = c == null ? '#ffffff22' : hex(c); return e; });
 }
 function refresh() {
   if (!panel) return; const set = (list, i) => list.forEach((e, k) => e.classList.toggle('sel', k === i));
@@ -114,6 +117,7 @@ export function initGarage() {
   glowM = new T.Mesh(new T.PlaneGeometry(S.glowSize[0], S.glowSize[1]).rotateX(-Math.PI / 2), glowMat); glowM.position.set(0, S.glowY, 0.0); glowM.renderOrder = 4; glowM.frustumCulled = false; glowM.name = 'underglow';
   for (const m of [bm, fm]) { m.userData.noShadow = true; m.castShadow = false; }
   bulbs = bm; flags = fm; car.add(bm, fm, glowM);
+  onEffects(e => { const gc = e.glow ? S.glows[garage.glow] : null; glowM.visible = gc != null; if (gc != null) glowMat.color.setHex(gc); });
   onTick(d => { glowMat.opacity = S.glowStrength * (0.55 + 0.45 * Math.min(1, d.lights * 1.5)); });
   body = car.children.find(c => c.userData && c.userData.kind === 'jeepney') || null;
   build(); applyGarage();

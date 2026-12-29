@@ -107,6 +107,9 @@ export const VM = {
   tail: new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),               // car tail lamps (night glow)
   tailBrake: new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),          // car tail lamps while braking
 };
+/** damage.js clones paint materials per damaged vehicle; this keeps the clones in the day-cycle lists (env strength, lit boards) */
+export function trackMat(m, livery) { (livery ? LIVERY : PAINTED).push(m); m.envMap = ENV.tex; m.envMapIntensity = envK; return m; }
+export function untrackMat(m) { for (const l of [PAINTED, LIVERY]) { const i = l.indexOf(m); if (i >= 0) l.splice(i, 1); } m.dispose(); }
 const PAINTED = [];   // every per-livery paint material (for the environment strength)
 const LIVERY = [];    // every livery / sign material (lit boards at night)
 export const ENV = { tex: null };

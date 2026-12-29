@@ -73,13 +73,14 @@ export function addRoofDetail(poly, roofY, seed) {
     }
   };
   // galvanised tin sheet patches laid on the roof membrane (corrugation = thin ribs), plus paler repair patches
-  const tins = R.tinMin + Math.floor(rng() * (R.tinMax - R.tinMin + 1));
+  const tins = R.tinMin + Math.floor(rng() * (R.tinMax - R.tinMin + 1)) + Math.min(6, Math.floor(area / 400));
   for (let k = 0; k < tins; k++) {
     const p = spot(1.2); if (!p) continue; const w = 2.2 + rng() * 2.4, d = 1.4 + rng() * 1.6, ry = rng() * 3.1, c = Math.cos(ry), s = Math.sin(ry);
     box(w, 0.04, d, DS.tin, p[0], base, p[1], ry);
     for (let r = 0; r < 6; r++) { const u = (r - 2.5) * (w / 6); box(w / 14, 0.035, d, DS.tinRib, p[0] + u * c, base + 0.04, p[1] - u * s, ry); }
   }
-  for (let k = 0; k < R.patches; k++) { const p = spot(1.0); if (p) box(1.5 + rng() * 3, 0.02, 1.2 + rng() * 2.5, DS.patch[Math.floor(rng() * DS.patch.length)], p[0], base, p[1], rng() * 3.1); }
+  for (let k = 0, np = Math.max(R.patches, Math.min(24, Math.round(area / R.patchPerArea))); k < np; k++) {   // m45: tar repair patches scale with the roof area
+     const p = spot(1.0); if (p) box(1.5 + rng() * 3, 0.02, 1.2 + rng() * 2.5, DS.patch[Math.floor(rng() * DS.patch.length)], p[0], base, p[1], rng() * 3.1); }
   for (let k = 0; k < n; k++) {
     const p = spot(1.8); if (!p) continue;
     const wx = p[0], wz = p[1], r = k === 0 ? 0 : k === 1 ? R.plant - 0.01 : k === 2 ? 0.99 : rng();

@@ -37,6 +37,35 @@ export function addFarSkyline(scene, descs, spawn, typeOf) {
     for (const [p, t] of [[a, uvs[0]], [b, uvs[1]], [c, uvs[2]], [d, uvs[3]]]) { pos.push(p[0], p[1], p[2]); nor.push(nrm[0], nrm[1], nrm[2]); uv.push(t[0], t[1]); col.push(tint[0], tint[1], tint[2]); glow.push(gl); }
     idx.push(n, n + 1, n + 2, n, n + 2, n + 3); n += 4;
   };
+  // m45: roof dressing for the far/low-rise roofs, seen from a high free cam. Materials: painted concrete parapet lip (warm grey), tar patches (matt near-black),
+  // galvanised AC condensers (cool grey), steel antenna, white/blue plastic water tanks, concrete stair bulkheads. Light: the scene sun via facadeColor, noon warm white.
+  // Camera it is judged from: 40 m up, fov 60, looking down at roofs 30-150 m away. Everything is flat-coloured boxes in the same single mesh (no extra draw call).
+  const rbox = (x, y, z, w, h, d, ry, c) => {
+    const co = Math.cos(ry), si = Math.sin(ry), hw = w / 2, hd = d / 2, P = (u, v, yy) => [x + u * co - v * si, yy, z + u * si + v * co], U = [[0.5, 0.5], [0.5, 0.5], [0.5, 0.5], [0.5, 0.5]];
+    const c4 = [P(-hw, -hd, y), P(hw, -hd, y), P(hw, hd, y), P(-hw, hd, y)], t4 = c4.map(q => [q[0], y + h, q[2]]);
+    quad(t4[0], t4[3], t4[2], t4[1], U, [0, 1, 0], c, 0);
+    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4, ex = c4[j][0] - c4[i][0], ez = c4[j][2] - c4[i][2], L = Math.hypot(ex, ez) || 1, sh = [c[0] * (0.78 + 0.22 * Math.abs(ez / L)), c[1] * (0.78 + 0.22 * Math.abs(ez / L)), c[2] * (0.78 + 0.22 * Math.abs(ez / L))]; quad(c4[i], c4[j], t4[j], t4[i], U, [ez / L, 0, -ex / L], sh, 0); }
+  };
+  const CON = [0.78, 0.75, 0.7], TAR = [0.07, 0.07, 0.08], ACG = [0.7, 0.73, 0.76], TANKS = [[0.9, 0.9, 0.88], [0.25, 0.4, 0.7], [0.3, 0.55, 0.4]];
+  const roofDress = (poly, y1, seed) => {
+    let ar = 0, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < poly.length; i++) { const A = poly[i], B = poly[(i + 1) % poly.length]; ar += A[0] * B[1] - B[0] * A[1]; x0 = Math.min(x0, A[0]); x1 = Math.max(x1, A[0]); z0 = Math.min(z0, A[1]); z1 = Math.max(z1, A[1]); }
+    ar = Math.abs(ar) / 2; if (ar < 40 || poly.length > 8) return;
+    const r = mulberry32(Math.imul(seed | 0 || 5, 0x9E3779B1) ^ 0x4F5), inside = (x, y) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const A = poly[i], B = poly[j]; if ((A[1] > y) !== (B[1] > y) && x < (B[0] - A[0]) * (y - A[1]) / (B[1] - A[1]) + A[0]) c = !c; } return c; };
+    for (let i = 0; i < poly.length; i++) {   // parapet lip along every edge
+      const A = poly[i], B = poly[(i + 1) % poly.length], L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < 2) continue;
+      rbox((A[0] + B[0]) / 2, y1, -(A[1] + B[1]) / 2, L, 0.7, 0.3, Math.atan2(B[1] - A[1], B[0] - A[0]), CON);
+    }
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, spot = () => { for (let t = 0; t < 10; t++) { const x = x0 + r() * (x1 - x0), y = z0 + r() * (z1 - z0); if (inside(x, y) && inside(x + 2, y) && inside(x - 2, y) && inside(x, y + 2) && inside(x, y - 2)) return [x, y]; } return null; };
+    const nIt = Math.min(2, 1 + Math.floor(ar / 200));
+    for (let k = 0; k < nIt; k++) {
+      const p = spot(); if (!p) continue; const q = r(), ry = r() * 3.1;
+      if (q < 0.28) rbox(p[0], y1 + 0.02, -p[1], 2 + r() * 3.2, 0.04, 1.6 + r() * 2.4, ry, TAR);                       // tar patch
+      else if (q < 0.55) { const m = 2 + Math.floor(r() * 3); for (let a = 0; a < m; a++) { const o = (a - (m - 1) / 2) * 1.2; rbox(p[0] + o * Math.cos(ry), y1, -(p[1] + o * Math.sin(ry)), 0.95, 0.85, 0.8, -ry, ACG); } }   // AC condenser row
+      else if (q < 0.72) { rbox(p[0], y1, -p[1], 0.08, 5 + r() * 4, 0.08, 0, [0.3, 0.32, 0.35]); rbox(p[0], y1 + 4, -p[1], 1.1, 0.05, 0.05, ry, [0.3, 0.32, 0.35]); }   // antenna mast + cross arm
+      else if (q < 0.88) { const tc = TANKS[Math.floor(r() * 3)]; rbox(p[0], y1 + 0.8, -p[1], 1.8, 1.7, 1.8, ry, tc); rbox(p[0], y1, -p[1], 1.5, 0.8, 1.5, ry, [0.35, 0.37, 0.4]); }   // tank on a stand
+      else { rbox(p[0], y1, -p[1], 2.6, 2.4, 2.2, ry, CON); rbox(p[0], y1 + 2.4, -p[1], 2.9, 0.12, 2.5, ry, [0.9, 0.88, 0.84]); }   // stair bulkhead
+    }
+  };
   // a prism: footprint poly (CCW, map metres), from y0 to y1 (world); u offset gives each tower its own window pattern
   const prism = (poly, y0, y1, tint, uo, cap, crownH, capCol) => {
     const m = poly.length, kU = 1 / (SK.winW * 8), kV = 1 / (SK.winH * 64);
@@ -48,6 +77,7 @@ export function addFarSkyline(scene, descs, spawn, typeOf) {
       quad([A[0], y0, -A[1]], [B[0], y0, -B[1]], [B[0], ye, -B[1]], [A[0], ye, -A[1]], [[u0, y0 * kV], [u1, y0 * kV], [u1, ye * kV], [u0, ye * kV]], [nx, 0, nz], t2, 0);
       if (crownH > 0) quad([A[0], ye, -A[1]], [B[0], ye, -B[1]], [B[0], y1, -B[1]], [A[0], y1, -A[1]], [[u0, 0.5], [u1, 0.5], [u1, 0.5], [u0, 0.5]], [nx, 0, nz], [0.8, 0.8, 0.82], 1);   // glowing crown band
     }
+    if (cap && !crownH) roofDress(poly, y1, Math.round(poly[0][0] * 7 + poly[0][1] * 13));
     if (cap) {   // flat top
       const tri = T.ShapeUtils.triangulateShape(poly.map(q => new T.Vector2(q[0], q[1])), []);
       for (const [i, j, k] of tri) { for (const q of [poly[i], poly[j], poly[k]]) { pos.push(q[0], y1, -q[1]); nor.push(0, 1, 0); uv.push(0.5, 0.5); const cc = capCol || [0.45, 0.46, 0.5]; col.push(cc[0], cc[1], cc[2]); glow.push(0); } idx.push(n, n + 1, n + 2); n += 3; }

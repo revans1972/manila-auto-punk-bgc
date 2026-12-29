@@ -520,7 +520,29 @@ function roofClutter(F, type, S, poly, cx, cy, roofY, rr, wallC, h, avoid) {
     stair(); if (rr() < S.billboard && fr.L > 10) billboard(F, fr, roofY, Math.min(fr.L * 0.45, 9), 3.6, 2.0, 1.4);
   }
   else if (type === 'house') { if (rr() < 0.3) dish(); }
+  // m45: roof dressing scaled to roof area so big roofs are never blank from a 40 m camera. Materials: tar-and-gravel membrane (dark),
+  // tar repair patches (near black, matt), galvanised AC condensers (cool grey, dark fan grille), steel antenna masts, painted concrete
+  // stair/plant boxes with rain-streak strips. Sun is warm white at noon (3 kWh-ish key light from above), so tops read light, patches dark.
+  if (type !== 'house' && type !== 'carpark') {
+    const ar = polyArea(poly), extra = Math.min(M45.max, Math.floor(ar / M45.perItem));
+    for (let k = 0; k < extra; k++) {
+      const r = rr(), p = spot(1.6); if (!p) continue;
+      if (r < 0.34) {                      // tar patch
+        abox(F, p[0], roofY + 0.02, p[1], 1.6 + rr() * 3.2, 0.03, 1.2 + rr() * 2.6, rr() * 3.1, M45.tar);
+      } else if (r < 0.62) {               // AC condenser row: 2-4 units, fan grille on top
+        const m = 2 + Math.floor(rr() * 3), ry = rr() * 3.1, c = Math.cos(ry), sn = Math.sin(ry);
+        for (let a = 0; a < m; a++) { const o = (a - (m - 1) / 2) * 1.3, hh = 0.75 + rr() * 0.35; abox(F, p[0] + o * c, roofY, p[1] + o * sn, 0.95, hh, 0.8, ry, M45.ac); abox(F, p[0] + o * c, roofY + hh, p[1] + o * sn, 0.6, 0.05, 0.5, ry, DARKG); }
+      } else if (r < 0.78) {               // antenna mast
+        abox(F, p[0], roofY, p[1], 0.07, 4 + rr() * 5, 0.07, 0, DARKG); abox(F, p[0], roofY + 3 + rr() * 2, p[1], 1.0, 0.04, 0.04, rr() * 3, DARKG);
+      } else if (r < 0.9) { tank_(); }
+      else {                               // stair/plant bulkhead with a rain-streak strip
+        const w = 2.2 + rr() * 1.4, d = 1.8 + rr(), h = 2.3 + rr() * 0.4, ry = rr() * 3.1;
+        abox(F, p[0], roofY, p[1], w, h, d, ry, wallC, 'parapet'); abox(F, p[0], roofY + h, p[1], w + 0.3, 0.12, d + 0.3, ry, GREY);
+      }
+    }
+  }
 }
+const M45 = { max: 1, perItem: 160, tar: [0.1, 0.1, 0.11], ac: [0.62, 0.65, 0.68] };
 
 // ------------------------------------------------------------------ one building
 const hashI = (a, b) => { let h = Math.imul(a ^ 0x9E3779B9, 2654435761) ^ Math.imul(b + 0x7F4A7C15, 1597334677); h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return (h >>> 0) / 4294967296; };

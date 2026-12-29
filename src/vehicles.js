@@ -67,7 +67,45 @@ function vertexColour(geo, hexColour) { const c = new T.Color(hexColour), n = ge
 // cars: paint_a = body colour (shared metallic paints), chrome+alloy+lens share one vertex-coloured metal mesh, tyre/trimdark/number plate one matte mesh,
 // head + amber lamps one glow mesh, tail lamps their own (so brake lights can brighten one car)
 const CAR_CAT = { paint_a: 'paint_a', glass: 'glass', chrome: 'metal', alloy: 'metal', lens: 'metal', tyre: 'matte', trimdark: 'matte', roof: 'matte', glow_white: 'glow', glow_amber: 'glow', glow_red: 'tail' };
+
+// ---- m38: the baked tricycle people (skin / cloth / denim) are cut into connected pieces and handed out to rider and passenger by where they sit ----
+
+const CREW_LAYOUT = { riderPivot: new T.Vector3(-0.62, 0.85, 0.1), passPivot: new T.Vector3(0.47, 0.95, 0.3), passYaw: -0.4 };
+/** passenger torso + sleeves + hands: teal cotton blouse over the baked jeans and head (m38) */
+function crewTorso() {
+  const out = [], teal = 0x1fa39a, skin = 0xc68a5e;
+  const part = (geo, hex, m) => { geo.applyMatrix4(m); geo.deleteAttribute('uv'); geo.setAttribute('uv', new T.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2)); vertexColour(geo, hex); out.push(geo.index ? geo.toNonIndexed() : geo); };
+  const M = (x, y, z, rx, ry, rz, sx = 1, sy = 1, sz = 1) => new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz)), new T.Vector3(sx, sy, sz));
+  part(new T.CapsuleGeometry(0.15, 0.26, 3, 10), teal, M(0.47, 1.27, 0.42, -0.22, 0, 0, 1.15, 1, 0.8));            // chest and belly leaning on the backrest
+  for (const sx of [-1, 1]) {
+    part(new T.CapsuleGeometry(0.05, 0.22, 3, 8), teal, M(0.47 + sx * 0.2, 1.22, 0.3, -1.1, 0, sx * 0.12));         // upper arm to the lap
+    part(new T.SphereGeometry(0.045, 8, 6), skin, M(0.47 + sx * 0.17, 1.08, 0.1, 0, 0, 0));                         // hands on the knees
+  }
+  return out;
+}
+
+const CREW = new Set(['denim', 'cloth', 'skin']);
+function splitCrew(list) {
+  const out = [];
+  for (const [mat, g0] of list) {
+    const g = g0.index ? g0.toNonIndexed() : g0, P = g.attributes.position, N = g.attributes.normal, nt = P.count / 3, par = new Map();
+    const key = (i) => Math.round(P.getX(i) * 1000) + ',' + Math.round(P.getY(i) * 1000) + ',' + Math.round(P.getZ(i) * 1000);
+    const find = (k) => { let r = k; while (par.get(r) !== r) r = par.get(r); while (par.get(k) !== r) { const n = par.get(k); par.set(k, r); k = n; } return r; };
+    const keys = []; for (let i = 0; i < P.count; i++) { const k = key(i); keys.push(k); if (!par.has(k)) par.set(k, k); }
+    for (let t = 0; t < nt; t++) { const a = find(keys[t * 3]), b = find(keys[t * 3 + 1]), c = find(keys[t * 3 + 2]); par.set(b, a); par.set(find(c), a); }
+    const groups = new Map(); for (let t = 0; t < nt; t++) { const r = find(keys[t * 3]); (groups.get(r) || groups.set(r, []).get(r)).push(t); }
+    for (const tris of groups.values()) {
+      const pos = new Float32Array(tris.length * 9), nor = new Float32Array(tris.length * 9), col = new Float32Array(tris.length * 9), C = g.attributes.color; const bb = new T.Box3();
+      tris.forEach((t, j) => { for (let v = 0; v < 3; v++) { const i = t * 3 + v; pos[j * 9 + v * 3] = P.getX(i); pos[j * 9 + v * 3 + 1] = P.getY(i); pos[j * 9 + v * 3 + 2] = P.getZ(i); nor[j * 9 + v * 3] = N.getX(i); nor[j * 9 + v * 3 + 1] = N.getY(i); nor[j * 9 + v * 3 + 2] = N.getZ(i); col[j * 9 + v * 3] = C.getX(i); col[j * 9 + v * 3 + 1] = C.getY(i); col[j * 9 + v * 3 + 2] = C.getZ(i); bb.expandByPoint(new T.Vector3(P.getX(i), P.getY(i), P.getZ(i))); } });
+      const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('normal', new T.BufferAttribute(nor, 3)); geo.setAttribute('uv', new T.BufferAttribute(new Float32Array(tris.length * 6), 2)); geo.setAttribute('color', new T.BufferAttribute(col, 3));
+      out.push({ mat, geo, box: bb, c: bb.getCenter(new T.Vector3()).toArray().map(x => +x.toFixed(2)), s: bb.getSize(new T.Vector3()).toArray().map(x => +x.toFixed(2)) });
+    }
+  }
+  return out;
+}
+window.__crewDbg = () => Object.entries(MODELS).map(([k, m]) => [k, m.size, m.crew && m.crew.map(p => [p.mat, p.c, p.s])]);
 function prepare(gltf, isCar) {
+  let crewGeos = null;
   gltf.scene.updateMatrixWorld(true);
   const lists = {};
   gltf.scene.traverse(m => {
@@ -76,13 +114,29 @@ function prepare(gltf, isCar) {
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
     if (!g.attributes.uv) g.setAttribute('uv', new T.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
     if (cat === 'glow' || cat === 'tail') vertexColour(g, src.emissive.getHex() ? src.emissive : src.color); else if (cat === 'matte' || cat === 'metal') vertexColour(g, src.color);
+    if (!isCar && CREW.has(src.name)) { vertexColour(g, src.color); (crewGeos ||= []).push([src.name, g]); return; }   // m38: people are split off the body so they can lean and bob on their own
     (lists[cat] ||= []).push(g);
   });
   const parts = {};
   for (const k in lists) parts[k] = mergeGeometries(lists[k], false);
+  let crew = null;
+  if (crewGeos) {
+    // m38: rider (left of the bike axis, x < 0) and passenger (x > 0) become two separate rigid meshes, each pivoting at its own hips.
+    // The baked passenger had legs and a head but NO body between them (the 'merges into the rider' look): a torso with sleeves is added in a
+    // contrasting teal cotton blouse, and the whole passenger is turned about 30 degrees outboard (side-saddle: knees to the kerb side).
+    const pieces = splitCrew(crewGeos), R = CREW_LAYOUT;
+    const riderG = [], passG = [];
+    for (const q of pieces) (q.c[0] < 0 ? riderG : passG).push(q.geo);
+    for (const g of crewTorso()) passG.push(g);
+    const mk = (list, pv, yaw) => { const g = mergeGeometries(list, false); if (yaw) { g.translate(-pv.x, -pv.y, -pv.z); g.rotateY(yaw); g.translate(pv.x, pv.y, pv.z); } g.translate(-pv.x, -pv.y, -pv.z); return g; };
+    crew = { rider: mk(riderG, R.riderPivot, 0), pass: mk(passG, R.passPivot, R.passYaw) };
+    // lo (traffic) copy: the merged crew sits in the matte mesh at the SAME pose as the animated one at rest
+    const sitG = passG.map(g => g.clone().translate(-R.passPivot.x, -R.passPivot.y, -R.passPivot.z).rotateY(R.passYaw).translate(R.passPivot.x, R.passPivot.y, R.passPivot.z));
+    crew.merged = mergeGeometries([parts.matte.index ? parts.matte.toNonIndexed() : parts.matte, ...riderG, ...sitG], false);
+  }
   const box = new T.Box3(); for (const k in parts) { parts[k].computeBoundingBox(); box.union(parts[k].boundingBox); }
   const s = box.getSize(new T.Vector3());
-  return { parts, size: { length: s.z, width: s.x, height: s.y }, box };
+  return { parts, size: { length: s.z, width: s.x, height: s.y }, box, crew };
 }
 
 /** Load all four models once. await this before the first makeJeepney / makeTricycle call. */
@@ -192,13 +246,37 @@ function build(kind, o, lo) {
   }
   const grp = new T.Group();
   for (const k in M.parts) {
-    const m = new T.Mesh(M.parts[k], mats[k] || VM[k] || VM.matte); m.name = k; if (k === 'glass') m.renderOrder = 2; grp.add(m);
+    const m = new T.Mesh(k === 'matte' && M.crew && lo ? M.crew.merged : M.parts[k], mats[k] || VM[k] || VM.matte); m.name = k; if (k === 'glass') m.renderOrder = 2; grp.add(m);
   }
+  if (M.crew && !lo) grp.userData.crewUpdate = addCrew(grp, M.crew);   // m38: rider and passenger as their own meshes (the player's tricycle, garage)
+  const crewUpdate = grp.userData.crewUpdate;
   // soft contact shadow: a dark blob decal under the vehicle
   const { size, box } = M, sh = new T.Mesh(shadowGeo(M, M), SHADOW);
   sh.renderOrder = 1; sh.name = 'shadow'; grp.add(sh);
-  grp.userData = { kind, length: size.length, width: size.width, height: size.height, name: o.name };
+  grp.userData = { kind, length: size.length, width: size.width, height: size.height, name: o.name, crewUpdate };
   return grp;
+}
+
+/** m38: the rider (hands on the bars, hips on the saddle) and the side-saddle passenger move on their own: a small lean into the bend, a bob over bumps.
+ *  Cotton clothes, matte vertex-coloured, lit like the rest of the body. Returns update(dt, v, turn): v = m/s, turn = yaw rate (rad/s, + = left). */
+function addCrew(grp, C) {
+  const R = CREW_LAYOUT, mk = (geo, pv, name) => { const m = new T.Mesh(geo, VM.matte); m.name = name; m.position.copy(pv); m.userData.noWreck = true; grp.add(m); return m; };
+  const rider = mk(C.rider, R.riderPivot, 'crew_rider'), pass = mk(C.pass, R.passPivot, 'crew_pass');
+  let t = Math.random() * 20, lr = 0, lp = 0, kr = 0, kp = 0, vr = 0, vp = 0, v0 = 0;
+  return (dt, v, turn) => {
+    t += dt; const sp = Math.min(1, Math.abs(v) / 9), acc = (v - v0) / Math.max(dt, 1e-3); v0 = v;
+    const want = Math.max(-1, Math.min(1, turn * Math.abs(v) / 14)) * 0.14;                   // lean angle (rad): about v * yaw rate / g, capped near 8 degrees
+    lr += (want - lr) * Math.min(1, dt * 6); lp += (want * 0.7 - lp) * Math.min(1, dt * 3.2);  // the passenger lags behind the rider and leans less
+    // bumps: random kicks (more at speed), each rings out as a damped spring
+    if (Math.random() < dt * (0.5 + 4 * sp)) vr += (Math.random() - 0.3) * 0.5 * sp;
+    if (Math.random() < dt * (0.5 + 4 * sp)) vp += (Math.random() - 0.3) * 0.4 * sp;
+    vr += (-kr * 170 - vr * 9) * dt; kr += vr * dt; vp += (-kp * 110 - vp * 7) * dt; kp += vp * dt;
+    const idle = 0.004 * Math.sin(t * 5.1), idleP = 0.004 * Math.sin(t * 4.3 + 1.3);              // breathing / engine shiver
+    rider.position.y = R.riderPivot.y + kr * 0.05 + idle; pass.position.y = R.passPivot.y + kp * 0.05 + idleP;
+    const pitch = Math.max(-0.06, Math.min(0.06, -acc * 0.006));                                   // thrown back when it pulls away, forward when it brakes
+    rider.rotation.z = lr + Math.sin(t * 1.7) * 0.01 * sp; rider.rotation.x = pitch + kr * 0.15;
+    pass.rotation.z = lp + Math.sin(t * 1.3 + 2) * 0.012 * sp; pass.rotation.x = pitch * 1.3 + kp * 0.2;
+  };
 }
 // ---------------------------------------------------------------- cars (saloon / SUV / sports): shared metallic paints, one merged mesh per material
 export const CAR_PAINTS = [   // deep red, black, pearl white, navy, gold, silver, dark green

@@ -18,6 +18,7 @@ import { registerTint, onTick } from './daycycle.js';
 import { shout } from './audio.js';
 import { SETTINGS } from './settings.js';
 import { mulberry32 } from './geom.js';
+import { weather } from './weather.js';
 
 const S = SETTINGS.people;
 const WALK = /footway|path|steps|pedestrian|cycleway|service|track|corridor|bridleway/;
@@ -146,7 +147,39 @@ export function initPeople(scene) {
   blobMesh = new T.InstancedMesh(geo, mat, S.count + 4); blobMesh.count = 0; blobMesh.frustumCulled = false; blobMesh.renderOrder = 2; blobMesh.userData.noReflect = true; blobMesh.userData.noShadow = true; scene.add(blobMesh);
   softBlockers.push(softWall);
   people.blob = blobMesh;
+  makeProps();
 }
+
+
+// ------------------------------------------------------------------------------------------------ umbrellas and bags (m38)
+// Nylon umbrella: a 10-rib dome (dark navy / black / red / teal / yellow nylon, satin) on a steel shaft, held up over the head only while it is wet.
+// Cotton tote / shoulder bag: a rounded box on the hip. One InstancedMesh each, so the whole crowd costs 2 draw calls. Light: scene lights + the day-cycle tint.
+// Camera: judged from the chase cam (4 m behind the tricycle) and from 3 m on the pavement.
+const UMB_COL = [0x1b2540, 0x15151a, 0xb3202e, 0x16807a, 0xe0b52a, 0x5b3b8c], BAG_COL = [0x8a5a3a, 0x2c3e55, 0xc9b27a, 0x6b2a3a, 0x3a3a3a];
+let umbMesh = null, bagMesh = null;
+const UP = { y: 1.45, fwd: 0.1, side: 0.22, r: 0.52, tilt: 0.12 };   // handle height above the feet, offset to the carrying hand, canopy radius, lean
+function makeProps() {
+  const col = (g, hex) => { const c = new T.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new T.BufferAttribute(a, 3)); return g.index ? g.toNonIndexed() : g; };
+  const dome = new T.SphereGeometry(UP.r, 14, 6, 0, Math.PI * 2, 0, Math.PI * 0.36); dome.scale(1, 0.62, 1); dome.translate(0, 0.62, 0);   // shallow dome: radius .52 m, 0.2 m rise
+  const shaft = new T.CylinderGeometry(0.012, 0.012, 0.95, 6); shaft.translate(0, 0.17, 0);
+  const tip = new T.ConeGeometry(0.02, 0.08, 6); tip.translate(0, 0.84, 0);
+  const grip = new T.TorusGeometry(0.05, 0.012, 5, 8, Math.PI); grip.rotateZ(Math.PI); grip.translate(0.05, -0.31, 0);
+  const ug = mergeG([col(dome, 0xffffff), col(shaft, 0x555a60), col(tip, 0x555a60), col(grip, 0x2a2a2a)]);
+  const um = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.0, side: T.DoubleSide, envMapIntensity: 0.4 });   // satin nylon
+  umbMesh = new T.InstancedMesh(ug, um, S.count + 4); umbMesh.count = 0; umbMesh.frustumCulled = false; umbMesh.userData.noReflect = true; umbMesh.userData.noShadow = true; registerTint(um, 0xffffff); scene0.add(umbMesh);
+  const bag = new T.BoxGeometry(0.3, 0.26, 0.11, 2, 2, 1); for (const a of ['position']) { const P = bag.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = 1 - 0.08 * (Math.abs(x) / 0.15) * (Math.abs(y) / 0.13); P.setXYZ(i, x * k, y * k, z); } }
+  const strap = new T.BoxGeometry(0.025, 0.5, 0.02); strap.translate(0.1, 0.3, 0);
+  const bg = mergeG([col(bag.toNonIndexed(), 0xffffff), col(strap.toNonIndexed(), 0x2a2420)]);
+  const bm = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, envMapIntensity: 0.3 });   // cotton canvas
+  bagMesh = new T.InstancedMesh(bg, bm, S.count + 4); bagMesh.count = 0; bagMesh.frustumCulled = false; bagMesh.userData.noReflect = true; bagMesh.userData.noShadow = true; registerTint(bm, 0xffffff); scene0.add(bagMesh);
+  people.umbrellas = umbMesh; people.bags = bagMesh;
+}
+function mergeG(list) { // plain concatenation of non-indexed geometries with position / normal / uv / color
+  const n = list.reduce((a, g) => a + g.attributes.position.count, 0), out = {};
+  for (const k of ['position', 'normal', 'color']) { const arr = new Float32Array(n * 3); let o = 0; for (const g of list) { arr.set(g.attributes[k].array, o); o += g.attributes[k].array.length; } out[k] = arr; }
+  const g = new T.BufferGeometry(); for (const k in out) g.setAttribute(k, new T.BufferAttribute(out[k], 3)); return g;
+}
+const _c = new T.Color(), _q = new T.Quaternion(), _e = new T.Euler(), _p = new T.Vector3(), _s = new T.Vector3();
 
 function mkWalker(i, run, rng, standing) {
   const model = i % S.models, near = makeInstance(model, 'near'), far = makeInstance(model, 'far');
@@ -155,6 +188,7 @@ function mkWalker(i, run, rng, standing) {
   const w = { id: i, model, female: MODELS[model].female, near, far, run, dir, speed: standing ? 0 : speed, s: standing ? run.len * (0.2 + 0.6 * rng()) : run.len * rng(), standing, fixed: false, kind: standing ? 'shop' : 'walk',
     state: standing ? 'idle' : 'walk', wait: standing ? 1e9 : 0, lat: 0, latTarget: 0, face: null, yaw: 0, x: 0, y: 0, d: 999, lod: 'none', anim: 0, cool: 0, offs: rng() * 3, hd: 0 };
   w.nextStop = 4 + rng() * 14;
+  w.umb = rng() < 0.55 ? 1 + Math.floor(rng() * UMB_COL.length) : 0; w.bag = rng() < 0.4 ? 1 + Math.floor(rng() * BAG_COL.length) : 0; w.bagSide = rng() < 0.5 ? -1 : 1; w.strideK = 0.88 + rng() * 0.26; w.umbOpen = 0; w.hurry = 0.85 + rng() * 0.45;   // m38: who carries what, own stride length, own hurry in the rain
   if (standing) { const q = sampleRun(run, w.s); w.face = Math.atan2(q.ny, q.nx); w.lat = 0; }   // shop stander: face the buildings (away from the road)
   w.yaw = standing ? w.face : Math.atan2(sampleRun(run, w.s).hy * dir, sampleRun(run, w.s).hx * dir);
   people.walkers.push(w);
@@ -191,7 +225,7 @@ export function updatePeople(dt) {
     // ---- logic (all walkers, cheap) ----
     w.cool -= dt;
     if (w.state === 'walk' && !w.fixed) {
-      w.s += w.dir * w.speed * dt;
+      w.s += w.dir * w.speed * (1 + (w.hurry - 1) * Math.min(1, weather.wet * 2)) * dt;   // m38: in the rain some hurry, some dawdle
       if (w.s <= 0 || w.s >= w.run.len) { w.s = Math.max(0, Math.min(w.run.len, w.s)); w.state = 'idle'; w.wait = S.pauseEnd[0] + Math.random() * (S.pauseEnd[1] - S.pauseEnd[0]); w.dir = -w.dir; w.atEnd = true; }   // stops at the kerb, then turns round
       else if (Math.random() < S.pauseMid[0] * dt) { w.state = 'idle'; w.wait = S.pauseMid[1] + Math.random() * (S.pauseMid[2] - S.pauseMid[1]); w.atEnd = false; }
     } else if (w.state === 'idle' && !w.standing) { w.wait -= dt; if (w.wait <= 0) w.state = 'walk'; }
@@ -235,7 +269,7 @@ export function updatePeople(dt) {
     inst.root.position.set(w.x, ground(w.x, w.y), -w.y); inst.root.rotation.y = th;
     const clip = w.state === 'walk' ? 'walk' : 'idle';
     if (inst.clip !== clip || w.sync) { setClip(inst, clip, lod === 'near' ? 0.25 : 0); w.sync = false; inst.acts[clip].time = (w.offs * 0.37 % 1) * inst.acts[clip].getClip().duration; }
-    const ts = clip === 'walk' ? w.speed * (SETTINGS.people.walkClip) / S.stride : 1;
+    const ts = clip === 'walk' ? w.speed * (1 + (w.hurry - 1) * Math.min(1, weather.wet * 2)) * (SETTINGS.people.walkClip) / (S.stride * w.strideK) : 0.85 + 0.3 * ((w.offs * 7) % 1);
     inst.acts[clip].setEffectiveTimeScale(ts);
     if (lod === 'near') inst.mixer.update(dt);
     else { inst.lastDt += dt; if ((frame + w.id) % S.farFrame === 0) { inst.mixer.update(inst.lastDt); inst.lastDt = 0; } }
@@ -243,6 +277,20 @@ export function updatePeople(dt) {
     V3.set(w.x, ground(w.x, w.y) + 0.09, -w.y); SC.set(S.blob.r * 2.6, 1, S.blob.r * 2.6); Q4.identity(); M4.compose(V3, Q4, SC); blobMesh.setMatrixAt(nb++, M4);
   }
   blobMesh.count = nb; blobMesh.instanceMatrix.needsUpdate = true;
+  // m38: umbrellas up while it rains, bags on the hip
+  let nu = 0, nbag = 0; const wetK = Math.max(0, Math.min(1, (weather.wet - 0.2) / 0.3));
+  for (const w of order) {
+    if (w.lod === 'none') continue;
+    const inst = w.lod === 'near' ? w.near : w.far, th = inst.root.rotation.y, ct = Math.cos(th), sn = Math.sin(th), y0 = inst.root.position.y;
+    const to = (lx, ly, lz) => _p.set(w.x + lx * ct + lz * sn, y0 + ly, -w.y - lx * sn + lz * ct);
+    if (w.umb) {
+      w.umbOpen += ((wetK > 0 ? 1 : 0) - w.umbOpen) * Math.min(1, dt * 4);
+      if (w.umbOpen > 0.03) { const sc = Math.max(0.02, w.umbOpen) ; const bob = w.state === 'walk' ? Math.sin(performance.now() * 0.006 * w.speed + w.offs) * 0.012 : 0;
+        to(UP.side, UP.y + bob, UP.fwd); _e.set(UP.tilt * 0.6, 0, -UP.tilt); _q.setFromEuler(_e); _e.set(0, th, 0); _q.premultiply(Q4.setFromEuler(_e)); _s.set(sc, sc * (0.4 + 0.6 * w.umbOpen), sc); M4.compose(_p, _q, _s); umbMesh.setMatrixAt(nu, M4); _c.setHex(UMB_COL[w.umb - 1]); umbMesh.setColorAt(nu++, _c); }
+    }
+    if (w.bag) { const sw = w.state === 'walk' ? Math.sin(performance.now() * 0.005 * w.speed + w.offs * 2) * 0.12 : 0; to(w.bagSide * 0.26, 0.82, -0.02); _e.set(sw, 0, 0.05 * w.bagSide); _q.setFromEuler(_e); _e.set(0, th, 0); _s.set(1, 1, 1); const q2 = new T.Quaternion().setFromEuler(_e).multiply(_q); M4.compose(_p, q2, _s); bagMesh.setMatrixAt(nbag, M4); _c.setHex(BAG_COL[w.bag - 1]); bagMesh.setColorAt(nbag++, _c); }
+  }
+  umbMesh.count = nu; bagMesh.count = nbag; umbMesh.instanceMatrix.needsUpdate = true; bagMesh.instanceMatrix.needsUpdate = true; if (umbMesh.instanceColor) umbMesh.instanceColor.needsUpdate = true; if (bagMesh.instanceColor) bagMesh.instanceColor.needsUpdate = true;
   people.near = nNear; people.far = nFar;
 }
 

@@ -137,6 +137,7 @@ export function step(dt, keys) {
   } else { st.x = nx; st.y = ny; }
   hud(boosting);
   car.position.set(st.x, ground(st.x, st.y), -st.y); car.rotation.y = yaw();
+  for (const c of car.children) if (c.userData.crewUpdate) c.userData.crewUpdate(dt, st.v, st.turn);   // m38: rider + passenger lean and bob
   car.rotation.z = st.load > 0 ? Math.sin(performance.now() * 0.0042) * SETTINGS.rides.cram.wobble * Math.min(st.load, 3) * Math.min(1, Math.abs(st.v) / 6) : 0;   // overloaded: the body rolls a little
   // streaks follow the boost level smoothly
   st.fx += ((boosting ? 1 : 0) - st.fx) * Math.min(1, dt * (boosting ? 8 : 4));

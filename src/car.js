@@ -4,7 +4,7 @@ import { makeFarJeepney, makeFarTricycle } from './trafficmodels.js';
 import { current as currentVehicle, onVehicle } from './career.js';
 import * as T from '../vendor/three.module.min.js';
 import { makeJeepney, makeTricycle, JEEPNEYS, TRICYCLES, addHeadlightPool } from './vehicles.js';
-import { ground, hitsBuilding } from './world.js';
+import { ground, hitsBuilding, hardHit } from './world.js';
 import { surfaceAt } from './ground.js';
 import { trackVehicle } from './reflect.js';
 import { SETTINGS } from './settings.js';
@@ -29,13 +29,22 @@ const yaw = () => st.a - Math.PI / 2;
 function blocked(x, y) {
   const c = Math.cos(st.a), s = Math.sin(st.a), L = SIZE.length / 2 - 0.3, W = SIZE.width / 2 - 0.1;
   for (const [l, w] of [[L, 0], [-L, 0], [L, W], [L, -W], [-L, W], [-L, -W], [0, W], [0, -W]]) if (hitsBuilding(x + c * l - s * w, y + s * l + c * w)) return true;
+  const h = hardHit(x, y, st.a, L, W, null); if (h && h !== hardHit(st.x, st.y, st.a, L, W, null)) return true;   // lamp posts, trunks, shelters, stalls, gate pylons are solid (a prop already overlapped does not trap you)
   return false;
+}
+
+/** does the body at x,y heading a overlap a building or a hard prop (no exemptions)? used to stop a turn swinging the body into something */
+function overlaps(x, y, a) {
+  const c = Math.cos(a), s = Math.sin(a), L = SIZE.length / 2 - 0.3, W = SIZE.width / 2 - 0.1;
+  for (const [l, w] of [[L, 0], [-L, 0], [L, W], [L, -W], [-L, W], [-L, -W], [0, W], [0, -W]]) if (hitsBuilding(x + c * l - s * w, y + s * l + c * w)) return true;
+  return !!hardHit(x, y, a, L, W, null);
 }
 
 /** where the body is blocked: mean of the blocked probe points as a unit (l forward, w left) direction, or null */
 function blockSpot(x, y) {
   const c = Math.cos(st.a), s = Math.sin(st.a), L = SIZE.length / 2 - 0.3, W = SIZE.width / 2 - 0.1; let l = 0, w = 0, n = 0;
   for (const [pl, pw] of [[L, 0], [-L, 0], [L, W], [L, -W], [-L, W], [-L, -W], [0, W], [0, -W]]) if (hitsBuilding(x + c * pl - s * pw, y + s * pl + c * pw)) { l += pl; w += pw; n++; }
+  const hp = hardHit(x, y, st.a, SIZE.length / 2 - 0.3, SIZE.width / 2 - 0.1, null); if (hp) { const dx = hp.x - x, dy = hp.y - y; l += dx * c + dy * s; w += -dx * s + dy * c; n++; }
   if (!n) return null; const m = Math.hypot(l / n, w / n) || 1; return [l / n / m, w / n / m];
 }
 
@@ -93,8 +102,10 @@ export function step(dt, keys) {
   if (boosting) { st.boostT -= dt; if (st.boostT <= 0) { st.boostT = 0; st.boostCd = D.boostRecharge; } } else if (st.boostCd > 0) st.boostCd = Math.max(0, st.boostCd - dt);
   st.hitCd = Math.max(0, st.hitCd - dt); st.shake = Math.max(0, st.shake - D.shakeDecay * dt);
   st.turn = steer * Math.min(1.6, Math.max(Math.abs(st.v) / 10, VEH.drive.turn > 1 ? Math.min(0.9, Math.abs(st.v) / 3.5) : 0)) * FX.turn * VEH.drive.turn * (st.v < -0.5 ? -1 : 1);   // a tricycle turns tight even when slow
+  const a0 = st.a;
   st.a += st.turn * dt * (1 - 0.3 * Math.min(1, Math.abs(st.v) / D.boostVmax));
   if (st.damage >= 75) st.a -= dmgInfo.side * DM.pull * (limp ? 1 : 0.35) * Math.min(1, Math.abs(st.v) / 3) * dt * (st.v < 0 ? -1 : 1);   // bent steering: drifts to the damaged side
+  if (st.a !== a0 && overlaps(st.x, st.y, st.a) && !overlaps(st.x, st.y, a0)) st.a = a0;   // robot1: turning must not swing the body into a wall (it used to, and then nothing could move it); if it was already inside, let it turn
   const accel = SLOW ? 6 : (D.accel * FX.accel * VEH.drive.accel + (boosting ? D.boostAccel * VEH.drive.accel : 0)) * (limp ? DM.limpAccel / D.accel : 1), rev = SLOW ? 4 : D.reverseAccel;
   const vmax = SLOW ? 5 : limp ? DM.limpSpeed : (boosting ? D.boostVmax * (0.6 + 0.4 * VEH.drive.vmax) : D.vmax * FX.vmax * VEH.drive.vmax) * (1 - dloss) * (1 - Math.min(0.4, st.load * SETTINGS.rides.cram.slowPerHead)), vmin = SLOW ? -2 : D.vmin;
   if (throttle || boosting) st.v += accel * dt; else if (reverse) st.v -= rev * dt; else st.v *= Math.pow(0.74, dt);
@@ -106,12 +117,23 @@ export function step(dt, keys) {
   let soft = false; for (const f of softBlockers) if (f(nx, ny, st.a)) soft = true;
   if (soft) { st.v *= Math.pow(0.0005, dt); if (Math.abs(st.v) < 0.25) st.v = 0; }   // people: a soft wall, the jeepney just stops
   else if (blocked(nx, ny)) {
-    const hit = Math.abs(st.v), sp = blockSpot(nx, ny) || [Math.sign(st.v) || 1, 0];
+    const sp = blockSpot(nx, ny) || [Math.sign(st.v) || 1, 0], hit = Math.abs(st.v) * Math.min(1, Math.abs(sp[0]) * 1.2);   // robot1: the crash is the speed INTO the wall; a glancing scrape along it is not a crash
     if (hit > D.hitMin && st.hitCd <= 0) { // a real crash: lose speed, bounce back, shake, take damage
       const d0 = st.damage; st.damage = Math.min(100, st.damage + hit * D.damagePerMs); playerHit(sp[0], sp[1], st.damage - d0, hit); st.crashes++; st.hitCd = D.hitCooldown;
       st.shake = Math.min(D.shakeMax, 0.25 + hit / 30); st.v = -Math.sign(st.v) * Math.max(D.bounceMin, hit * D.bounce);
+      if (steer) { const a1 = st.a; st.a += steer * 0.3; if (overlaps(st.x, st.y, st.a)) st.a = a1; }   // robot1: the nose kicks round to the side the rider steers, so gas + steer against a wall peels off it instead of bouncing in place forever
       if (st.boostT > 0) { st.boostT = 0; st.boostCd = D.boostRecharge; } // a crash kills the boost
-    } else { if (hit > 1.2 && st.hitCd <= 0) playerHit(sp[0], sp[1], 0, hit); st.v = 0; }
+    } else {
+      if (hit > 1.2 && st.hitCd <= 0) playerHit(sp[0], sp[1], 0, hit);
+      // robot1: slide along the wall instead of stopping dead (a nose pressed into a corner could not turn away: the stuck spots the robot rider found)
+      const c = Math.cos(st.a), s = Math.sin(st.a), nxw = c * sp[0] - s * sp[1], nyw = s * sp[0] + c * sp[1], dx = nx - st.x, dy = ny - st.y, dn = dx * nxw + dy * nyw;
+      let moved = false;
+      if (dn > 0) { const sx = dx - dn * nxw, sy = dy - dn * nyw; if (Math.hypot(sx, sy) > 1e-4 && !blocked(st.x + sx, st.y + sy)) { st.x += sx; st.y += sy; moved = true; st.v *= Math.pow(0.35, dt); } }
+      if (!moved) {
+        st.v = 0;
+        if (steer) { const a1 = st.a; st.a += steer * 0.9 * dt; if (overlaps(st.x, st.y, st.a)) st.a = a1; }   // pinned head-on: the bars still turn on the spot, so it can swing clear
+      }
+    }
   } else { st.x = nx; st.y = ny; }
   hud(boosting);
   car.position.set(st.x, ground(st.x, st.y), -st.y); car.rotation.y = yaw();

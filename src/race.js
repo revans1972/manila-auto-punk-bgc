@@ -3,7 +3,7 @@
 // trail on the road toward the next checkpoint. Traffic keeps running. All numbers: SETTINGS.race.
 import * as T from '../vendor/three.module.min.js';
 import { st } from './car.js';
-import { ground } from './world.js';
+import { ground, addHard } from './world.js';
 import { walker, doorPos, enterCar } from './walker.js';
 import { SETTINGS } from './settings.js';
 import { data, commit } from './save.js';
@@ -102,6 +102,7 @@ function buildChevrons() {
 }
 
 export function initRace(scene) {
+  for (const sx of [-1, 1]) addHard(gate.x + sx * R.gateHalf * Math.sin(gate.a), gate.y - sx * R.gateHalf * Math.cos(gate.a), 0.7, 'gate');   // the two steel pylons stand beside the road
   const g = buildGate(); place(g, gate); grp.add(g); grp.userData.gate = g;
   const rg = new T.TorusGeometry(R.ringRadius, R.ringTube, 10, 44);
   for (let k = 0; k < cps.length; k++) {

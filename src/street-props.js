@@ -3,7 +3,7 @@
 // Everything stays on the pavement; nothing blocks the driving line.
 import { registerKnock, addKnockProps } from './knock.js';
 import * as T from '../vendor/three.module.min.js';
-import { ground, D, roadWidth, roadDist, findSpawn } from './world.js';
+import { ground, D, roadWidth, roadDist, findSpawn, addHard } from './world.js';
 import { registerLight, registerTint, onTick } from './daycycle.js';
 import { addGlow, addLampHead } from './reflect.js';
 import { addAirLamp } from './air.js';
@@ -383,6 +383,8 @@ export function addStreetProps(scene) {
     scene.add(mesh);
   }
   for (let i = trees.length - 1; i >= 0; i--) { const e = trees[i].elements; if (kitFrontDist(e[12], -e[14]) < SETTINGS.kit.treeClear) trees.splice(i, 1); }   // no tree hides a kit shop front
+  for (const m of lamps.slice(0, 2000)) addHard(m.elements[12], -m.elements[14], 0.22, 'lamp');   // lamp post: a thin steel pole
+  for (const m of stops.slice(0, 120)) addHard(m.elements[12], -m.elements[14], 0.9, 'stop');     // shelter: roofed bench, about 2 m wide
   fill(lampMesh, lamps, 2000);
   fill(lanternMesh, lamps, 2000);
   fill(poolMesh, pools, 2000);

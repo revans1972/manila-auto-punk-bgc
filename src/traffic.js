@@ -179,4 +179,5 @@ export function visibleTraffic() {
   for (const c of rivals) { s.center.copy(c.v3.position); s.center.y += 1; s.radius = c.L / 2; if (f.intersectsSphere(s)) out.push({ kind: c.kind, d: Math.round(c.v3.position.distanceTo(camera.position)), v: +c.v.toFixed(1) }); }
   return out;
 }
+export const graphNow = () => G;
 export const trafficDbg = { rivals, visibleTraffic, graph: () => G && G.stats };

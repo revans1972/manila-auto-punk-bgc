@@ -12,6 +12,7 @@ import { SETTINGS } from './settings.js';
 import { mulberry32 } from './geom.js';
 import { registerTint, registerLight, onTick } from './daycycle.js';
 import { weather } from './weather.js';
+import { addHard } from './world.js';
 
 const TS = SETTINGS.trees, TC = SETTINGS.tiles.treeCell;
 const CELL = { leaf: [0, 0], frond: [1, 0], bark: [0, 1], bloom: [1, 1] };   // atlas cells (2 x 2)
@@ -233,7 +234,7 @@ function treeMaterial() {
 export function plantTrees(scene, items) {
   const mat = treeMaterial(), geos = {}, cells = new Map(), P = new T.Vector3(), Q = new T.Quaternion(), Sc = new T.Vector3(), M4 = new T.Matrix4(), col = new T.Color();
   for (const it of items) {
-    it.m.decompose(P, Q, Sc);
+    it.m.decompose(P, Q, Sc); if (it.kind !== 'planter') addHard(P.x, -P.z, it.kind === 'palm' ? 0.3 : 0.4, 'tree');   // trunk is solid, the crown is not
     const h = Math.abs(Math.sin(P.x * 12.9898 + P.z * 78.233) * 43758.5453) % 1, h2 = Math.abs(Math.sin(P.x * 4.1 + P.z * 9.7) * 24634.6345) % 1;
     const sc = TS.scale[it.kind], base = Math.min(1.6, (Sc.x + Sc.z) / 2);
     const s = it.kind === 'planter' ? sc * (0.9 + 0.2 * h) : sc * base * (0.85 + 0.3 * h), sy = s * (0.88 + 0.28 * h2);

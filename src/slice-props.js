@@ -1,7 +1,7 @@
 // Slice street detail (card m12): manhole covers, tactile kerb-ramp slabs and a few market stalls with tarps.
 // Everything sits on the pavement or road of the slice only; counts, sizes and colours are SETTINGS.props.
 import * as T from '../vendor/three.module.min.js';
-import { D, ground, roadWidth, roadDist, hitsBuilding } from './world.js';
+import { D, ground, roadWidth, roadDist, hitsBuilding, addHard } from './world.js';
 import { inSlice } from './streetkit.js';
 import { registerTint } from './daycycle.js';
 import { SETTINGS } from './settings.js';
@@ -94,6 +94,7 @@ export function addSliceProps(scene, ctx) {
   const stallMesh = new T.InstancedMesh(M.stallGeo(), stallMat, Math.max(1, stalls.length));
   const tarpMesh = new T.InstancedMesh(M.tarpGeo(), tarpMat, Math.max(1, stalls.length));
   const col = new T.Color();
+  for (const m of stalls) addHard(m.elements[12], -m.elements[14], 1.1, 'stall');   // market stall: table and tarp posts
   stalls.forEach((m, i) => { stallMesh.setMatrixAt(i, m); tarpMesh.setMatrixAt(i, m); tarpMesh.setColorAt(i, col.set(ST.tarps[i % ST.tarps.length])); });
 
   for (const [mesh, list] of [[holeMesh, holes], [rampMesh, ramps], [stallMesh, stalls], [tarpMesh, stalls]]) {

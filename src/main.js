@@ -2,7 +2,8 @@
 import * as T from '../vendor/three.module.min.js';
 import { buildWorld, findSpawn, ground } from './world.js';
 import { st, createCar, step } from './car.js';
-import { createTraffic, updateTraffic, trafficDbg } from './traffic.js';
+import { createTraffic, updateTraffic, trafficDbg, graphNow } from './traffic.js';
+import { initRobot, robotMode } from './robot.js';
 import { keys, initControls } from './controls.js';
 import { camera, initCamera, updateCamera } from './camera.js';
 import { initVehicleLook, preloadVehicles, ENV } from './vehicles.js';
@@ -75,12 +76,13 @@ Object.defineProperty(window.__game, 'time', { get: () => time.hour, enumerable:
 const NOKEYS = { up: false, down: false, left: false, right: false, gas: false, brake: false, boost: false };
 window.__game.trafficHit = trafficHit; window.__game.setDamage = setDamage; window.__game.hit = playerHit; window.__game.dmg = dmgInfo; window.__game.workshop = workshop; window.__game.garages = garagesInfo; window.__game.nearestGarage = nearestGarage; window.__game.fare = fare; window.__game.knock = knockInfo; window.__game.wallet = walletApi; window.__game.save = saveData;
 window.__game.people = peopleDbg; window.__game.rides = ridesDbg; window.__game.car = car; window.__game.garage = garage; window.__game.applyGarage = applyGarage; window.__game.race = race; window.__game.walker = walker; window.__game.exitCar = exitCar; window.__game.enterCar = enterCar; window.__game.doorDist = doorDist;
+if (robotMode) window.__robot = initRobot(graphNow());   // ?robot=1: check/robot_driver.py steers the vehicle and reads its state (robot.js); traffic, people and rides are off
 const PX = new Uint8Array(4);
 const cityGlow = new T.Color();
 let prev = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
-  step(dt, walker.on || race.frozen || workshop.open || workshop.busy ? NOKEYS : keys); updateWalker(dt, keys); updateKnock(dt); updateDamage(dt, now); updateEconomy(dt); updateGarages(dt, now); updateTraffic(dt); updatePeople(dt); updateRides(dt, now); updateCamera(); updateMap(now); updateRace(dt, now); updateAudio(dt);
+  if (!robotMode) step(dt, walker.on || race.frozen || workshop.open || workshop.busy ? NOKEYS : keys); updateWalker(dt, keys); updateKnock(dt); updateDamage(dt, now); updateEconomy(dt); updateGarages(dt, now); if (!robotMode) { updateTraffic(dt); updatePeople(dt); updateRides(dt, now); } updateCamera(); updateMap(now); updateRace(dt, now); updateAudio(dt);
   updateWeather(dt, camera, time.fogColor, time.lights); updateDayCycle(dt); qualityTick(now, weather.wet);
   ROAD.u.uWet.value = weather.wet; ROAD.u.uTime.value += dt; ROAD.u.uSky.value.copy(time.fogColor).add(cityGlow.setRGB(0.3, 0.14, 0.22).multiplyScalar(time.lights));
   updateReflect(camera, weather.wet, time.lights, ROAD.u, ROAD.u.uTime.value, ground(st.x, st.y));

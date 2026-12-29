@@ -50,6 +50,23 @@ function inside(x, y, poly) { let c = false; for (let i = 0, j = poly.length - 1
 D.B.forEach(b => b.bb = bbox(b.p));
 /** extra solid footprints that are not buildings (garage walls): { bb, p } polygons, added by garages.js */
 export const solids = [];
+/** hard street props (lamp posts, tree trunks, shelters, stalls, gate pylons): circles { x, y, r, kind }. Registered by the prop builders; the vehicle body treats them as solid (car.js) when HARD.solid. */
+export const HARD = { list: [], solid: true, grid: new Map() };
+export function addHard(x, y, r, kind) { const h = { x, y, r, kind, id: HARD.list.length }; HARD.list.push(h); const k = Math.floor(x / 8) * 10007 + Math.floor(y / 8); (HARD.grid.get(k) || HARD.grid.set(k, []).get(k)).push(h); }
+/** the hard prop whose circle (grown by `pad` metres) holds x,y, else null */
+export function hitsHard(x, y, pad = 0) {
+  const cx = Math.floor(x / 8), cy = Math.floor(y / 8);
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = HARD.grid.get((cx + i) * 10007 + cy + j); if (l) for (const h of l) { const r = h.r + pad; if ((x - h.x) * (x - h.x) + (y - h.y) * (y - h.y) < r * r) return h; } }
+  return null;
+}
+/** the hard prop that overlaps a body at x,y heading a (half length hl, half width hw as a rectangle), else null; `skip` = a prop to ignore (one already overlapped: lets the vehicle drive out) */
+export function hardHit(x, y, a, hl, hw, skip) {
+  if (!HARD.solid) return null;
+  const c = Math.cos(a), s = Math.sin(a), cx = Math.floor(x / 8), cy = Math.floor(y / 8);
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = HARD.grid.get((cx + i) * 10007 + cy + j); if (!l) continue;
+    for (const h of l) { if (h === skip) continue; const dx = h.x - x, dy = h.y - y, fl = dx * c + dy * s, fw = -dx * s + dy * c; if (Math.abs(fl) < hl + h.r && Math.abs(fw) < hw + h.r) return h; } }
+  return null;
+}
 export function hitsBuilding(x, y) {
   for (const b of solids) { const bb = b.bb; if (x < bb[0] || x > bb[2] || y < bb[1] || y > bb[3]) continue; if (inside(x, y, b.p)) return true; }
   for (const b of D.B) { const bb = b.bb; if (x < bb[0] || x > bb[2] || y < bb[1] || y > bb[3]) continue; if (inside(x, y, b.p)) return true; }

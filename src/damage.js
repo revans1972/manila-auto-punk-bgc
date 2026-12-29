@@ -232,7 +232,7 @@ function refresh(force) {
   crack.visible = lvl > 0; if (lvl > 0) crack.material = crackMats[lvl - 1];
   pw.rebuild();
   if (pool && poolGeo0) {   // the beam of the dead lamp goes out too
-    if (S.lampOut) { if (!poolGeoOut) { poolGeoOut = poolGeo0.clone(); } const pa = poolGeoOut.attributes.position, ca = poolGeoOut.attributes.color; for (let i = 0; i < pa.count; i++) { const o = pa.getY(i) > 0.1 && pa.getX(i) * S.lampSide > 0.2 ? 0 : 1; ca.setXYZ(i, poolGeo0.attributes.color.getX(i) * o, poolGeo0.attributes.color.getY(i) * o, poolGeo0.attributes.color.getZ(i) * o); } ca.needsUpdate = true; pool.geometry = poolGeoOut; }
+    if (S.lampOut) { if (!poolGeoOut) { poolGeoOut = poolGeo0.clone(); } const pa = poolGeoOut.attributes.position, ca = poolGeoOut.attributes.color; for (let i = 0; i < pa.count; i++) { const sd = poolGeoOut.attributes.side, o = (sd ? sd.getX(i) * S.lampSide > 0 : pa.getY(i) > 0.1 && pa.getX(i) * S.lampSide > 0.2) ? 0 : 1; ca.setXYZ(i, poolGeo0.attributes.color.getX(i) * o, poolGeo0.attributes.color.getY(i) * o, poolGeo0.attributes.color.getZ(i) * o); } ca.needsUpdate = true; pool.geometry = poolGeoOut; }
     else pool.geometry = poolGeo0;
   }
 }

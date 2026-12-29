@@ -144,7 +144,7 @@ export function updateAir(dt, now, lights, wet, fogColor, groundY) {
   // m24 mist: follows the camera on the ground; colour and strength from the hour table (tickHaze)
   mist.visible = mistK > 0.01; if (mist.visible) { mist.position.set(camRef.position.x, (groundY ?? 0) - 0.4, camRef.position.z); mistUni.uK.value = mistK * (1 + 0.5 * wet); mistUni.uCol.value.copy(mistC); mistUni.uT.value = now * 0.001; }
   shafts.visible = false;
-  sprites.visible = on && nSpr > 0; cones.visible = on && (nCone > 0 || cfg.headCones);
+  sprites.visible = on && nSpr > 0; cones.visible = on && nCone > 0;
   if (!on) return;
   const cam = camRef.position;
 
@@ -157,12 +157,7 @@ export function updateAir(dt, now, lights, wet, fogColor, groundY) {
       const lx = s * W * H.spread, ly = H.height, lz = -L / 2;
       tmp.set(lx, ly, lz).applyMatrix4(body.matrixWorld);
       setSprite(nS++, tmp.x, tmp.y, tmp.z, A.headSprite, 1.0 * lights, 0.92 * lights, 0.75 * lights);
-      // beam: apex at the lamp, widening forward and dropping slightly toward the road
-      Pq.setFromAxisAngle(new T.Vector3(1, 0, 0), Math.PI / 2 - H.drop);
-      Ps.set(H.radius, H.length, H.radius);
-      Pp.set(lx, ly - Math.sin(H.drop) * H.length * 0.5, lz - Math.cos(H.drop) * H.length * 0.5);
-      local.compose(Pp, Pq, Ps); M.multiplyMatrices(body.matrixWorld, local);
-      cones.setMatrixAt(nC, M); coneTint.setXYZW(nC, H.colour[0], H.colour[1], H.colour[2], (H.opacity / A.coneOpacity) * lights); nC++;
+      // (m43: no cone volume - the light on the road is the soft pool in vehicles.js)
     }
   } else nS += 0;
   for (const s of [-1, 1]) {

@@ -9,6 +9,7 @@ import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from '../vendor/jsm/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
 import { onTick } from './daycycle.js';
+import { weather } from './weather.js';
 
 // ---------------------------------------------------------------- livery painting helpers (canvas pictures)
 function rng(seed) { let s = seed * 9301 + 49297; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
@@ -177,9 +178,37 @@ export function initVehicleLook(renderer) {
 }
 function setEnv(k) { for (const m of [VM.matte, VM.chrome, VM.glass, VM.metal, ...PAINTED, ...LIVERY]) { m.envMap = ENV.tex; m.envMapIntensity = k * (m === VM.chrome ? 1.3 : 1); } }
 
-const poolTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, 'rgba(255,240,200,0.9)'); gr.addColorStop(0.5, 'rgba(255,225,160,0.35)'); gr.addColorStop(1, 'rgba(255,220,150,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new T.CanvasTexture(c); })();
+// ---- headlight light pool (m43). LIGHT: two halogen/LED lamps, warm white ~3200 K = rgb(255,214,160), additive on the asphalt so it adds light
+// instead of laying a grey decal. SURFACE: worn asphalt (dry = soft diffuse patch) / rain film (wet = a long stretched streak of reflection).
+// CAMERA it is judged from: chase cam ~5 m behind, fov 60. One atlas texture (128x256): lower half = elliptical gaussian-like falloff pool
+// (no straight edge anywhere: alpha reaches 0 well inside the quad), upper half = the narrow wet-road reflection streak.
+// Vertex colour r=0.99 marks the streak quads; their alpha is scaled by uWet (fed from weather.wet each frame). Same mesh + material as before => no extra draw call.
+const poolTex = (() => {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 256; const g = c.getContext('2d'), img = g.createImageData(128, 256);
+  for (let y = 0; y < 256; y++) for (let x = 0; x < 128; x++) {
+    let a, u = (x - 63.5) / 64;
+    if (y >= 128) { const v = (y - 191.5) / 64, r2 = u * u + v * v; a = Math.exp(-r2 * 4.2) * Math.max(0, 1 - r2) * 0.9; }          // pool: bright core, long soft tail, 0 at the rim
+    else { const v = (y - 63.5) / 64; a = Math.exp(-u * u * 9) * Math.pow(Math.max(0, 1 - Math.abs(v)), 1.6) * (v < 0 ? 1 : 0.55 + 0.45 * (1 - v)) * Math.max(0, 1 - u * u * 1.2) * 0.8; }   // streak: thin across, long along
+    const i = (y * 128 + x) * 4; img.data[i] = 255; img.data[i + 1] = 214; img.data[i + 2] = 160; img.data[i + 3] = Math.round(Math.max(0, Math.min(1, a)) * 255);
+  }
+  g.putImageData(img, 0, 0); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
+})();
+const POOL_WET = { value: 0 };
 const POOL = new T.MeshBasicMaterial({ map: poolTex, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, fog: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-const POOL_GEO = new T.PlaneGeometry(6, 11).rotateX(-Math.PI / 2).translate(0, 0.07, -8.5);
+POOL.onBeforeCompile = (sh) => { sh.uniforms.uWet = POOL_WET; sh.fragmentShader = 'uniform float uWet;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.a *= mix(1.0, uWet, step(vColor.r, 0.995));'); };
+POOL.onBeforeRender = () => { POOL_WET.value = weather.wet; };
+const PG = new Map();   // (length,width) -> merged pool geometry: per lamp one dry ellipse + one wet streak
+function poolGeo(length = 6.6, width = 2.2) {
+  const key = length.toFixed(1) + 'x' + width.toFixed(1); let g = PG.get(key); if (g) return g;
+  const parts = [], z0 = -length / 2;
+  for (const sx of [-1, 1]) for (const wetQ of [0, 1]) {
+    const w = wetQ ? 1.5 : 6.4, l = wetQ ? 26 : 13, zc = z0 - (wetQ ? 3 + l / 2 : 0.6 + l / 2), q = new T.PlaneGeometry(w, l).rotateX(-Math.PI / 2).translate(sx * width * 0.3, wetQ ? 0.075 : 0.07, zc);
+    const uv = q.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, wetQ ? 0.5 + uv.getY(i) * 0.5 : uv.getY(i) * 0.5);
+    const n = q.attributes.position.count; q.setAttribute('color', new T.BufferAttribute(new Float32Array(n * 3).fill(1).map((v, i) => (i % 3 === 0 && wetQ ? 0.99 : 1) * (wetQ ? 1 : 0.9)), 3));
+    q.setAttribute('side', new T.BufferAttribute(new Float32Array(n).fill(sx), 1)); parts.push(q);
+  }
+  g = mergeGeometries(parts, false); PG.set(key, g); return g;
+}
 const shadowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 6, 64, 64, 62); gr.addColorStop(0, 'rgba(0,0,0,0.75)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.42)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new T.CanvasTexture(c); })();
 export const SHADOW = new T.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 
@@ -204,30 +233,12 @@ function tickVehicles(d) {
   VM.glow.color.setScalar(0.3 + 0.7 * L);
   VM.tail.color.setScalar(0.28 + 0.8 * L); VM.tailBrake.color.setScalar(1.7 + 0.8 * L);   // tail lamps: dim by day, glowing at night; brake lamps always bright                         // lamps: dull by day, full at night
   for (const m of LIVERY) m.emissiveIntensity = 0.12 + 0.55 * L;  // painted boards: faintly lit by day, glowing at night
-  POOL.opacity = 0.75 * Math.min(1, L * 1.6);                     // headlight pool on the road
+  POOL.opacity = 0.7 * Math.min(1, Math.max(0, L - 0.08) * 1.5);                     // headlight pool on the road
   SHADOW.opacity = (1 - 0.35 * L) * (Q.cfg.shadowMap ? 0.3 : 1);   // real sun shadows on: the soft blob under the car is only a hint of contact
   const k = 0.85 - 0.5 * L; if (Math.abs(k - envK) > 0.02) { envK = k; setEnv(k); }   // reflections fade as the city darkens
 }
-// ---- headlight beams (m25): light = warm tungsten-white (1,.94,.78) from two lamps at bumper height, one lamp each side.
-// Each beam is a thin open cone (lamp 0.1 m -> 2.4 m wide at 15 m, dipped to just above the road) in the SAME mesh and material as the
-// ground pool, so it costs no extra draw call. Vertex colour fades it from 0.22 at the lamp to 0 at the far end; POOL.opacity
-// (day cycle) switches it on at dusk. Seen through haze from behind or from the side it reads as a soft volume of light in the air.
-const BEAM_GEO = new Map();
-function beamGeo(length, width) {
-  const key = length.toFixed(1) + 'x' + width.toFixed(1); let g = BEAM_GEO.get(key); if (g) return g;
-  const parts = [POOL_GEO.clone().setAttribute('color', new T.BufferAttribute(new Float32Array(POOL_GEO.attributes.position.count * 3).fill(1), 3))];
-  const SEG = 8, z0 = -length / 2 + 0.1, z1 = z0 - 15, y0 = 0.82, y1 = 0.25, r0 = 0.1, r1 = 1.2;
-  for (const sx of [-1, 1]) {
-    const pos = [], col = [], uv = [], idx = [], x = sx * width * 0.3;
-    for (let k = 0; k <= 1; k++) for (let i = 0; i < SEG; i++) { const a = i / SEG * Math.PI * 2, r = k ? r1 : r0, f = k ? 0 : 0.22;
-      pos.push(x + Math.cos(a) * r * (k ? 1 : 1), (k ? y1 : y0) + Math.sin(a) * r * (k ? 0.45 : 1), k ? z1 : z0); col.push(f, f, f); uv.push(0.5, 0.5); }
-    for (let i = 0; i < SEG; i++) { const j = (i + 1) % SEG; idx.push(i, j, SEG + i, j, SEG + j, SEG + i); }
-    const c = new T.BufferGeometry(); c.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); c.setAttribute('normal', new T.Float32BufferAttribute(new Array(pos.length).fill(0), 3));
-    c.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); c.setAttribute('color', new T.Float32BufferAttribute(col, 3)); c.setIndex(idx); parts.push(c);
-  }
-  g = mergeGeometries(parts, false); BEAM_GEO.set(key, g); return g;
-}
-export function addHeadlightPool(grp) { const u = grp.userData || {}, m = new T.Mesh(u.length ? beamGeo(u.length, u.width || 2.2) : POOL_GEO, POOL); m.name = 'pool'; m.renderOrder = 5; m.frustumCulled = false; grp.add(m); return m; }
+// (m25 cone beams removed in m43: their silhouette edges read as a hard grey wedge.)
+export function addHeadlightPool(grp) { const u = grp.userData || {}, m = new T.Mesh(poolGeo(u.length || 6.6, u.width || 2.2), POOL); m.name = 'pool'; m.renderOrder = 5; m.frustumCulled = false; grp.add(m); return m; }
 
 // ---------------------------------------------------------------- building one vehicle
 const CACHE = new Map();   // per livery: shared paint materials

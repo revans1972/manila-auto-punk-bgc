@@ -21,9 +21,9 @@ const mv = (g, x, y, z) => { g.translate(x, y, z); return g; };
 export function benchGeo(W) {
   const parts = [];
   for (const s of [-1, 1]) parts.push(paint(mv(rbox(0.12, 0.42, 0.44, 0.02, 0.03), s * 0.72, 0.21, 0), W.bench.slab, y => 0.85 + 0.3 * y));
-  for (let i = 0; i < 4; i++) parts.push(paint(mv(rbox(1.76, 0.045, 0.085, 0.01, 0.015), 0, 0.45, -0.17 + i * 0.115), W.bench.wood, () => 0.9 + 0.2 * ((i * 37) % 5) / 5));
-  for (let i = 0; i < 2; i++) parts.push(paint(mv(rbox(1.76, 0.1, 0.04, 0.01, 0.02), 0, 0.72 + i * 0.14, -0.2), W.bench.wood, () => 0.95));
-  for (const s of [-1, 1]) parts.push(paint(mv(rbox(0.06, 0.4, 0.05, 0.01, 0.015), s * 0.72, 0.65, -0.2), W.bench.slab));
+  for (let i = 0; i < 4; i++) parts.push(paint(mv(new T.BoxGeometry(1.76, 0.045, 0.085), 0, 0.45, -0.17 + i * 0.115), W.bench.wood, () => 0.9 + 0.2 * ((i * 37) % 5) / 5));
+  for (let i = 0; i < 2; i++) parts.push(paint(mv(new T.BoxGeometry(1.76, 0.1, 0.04), 0, 0.72 + i * 0.14, -0.2), W.bench.wood, () => 0.95));
+  for (const s of [-1, 1]) parts.push(paint(mv(new T.BoxGeometry(0.06, 0.4, 0.05), s * 0.72, 0.65, -0.2), W.bench.slab));
   return mergeColoured(parts.map(nrm));
 }
 export function planterGeo(W) {

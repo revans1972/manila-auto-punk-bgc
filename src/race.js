@@ -10,6 +10,8 @@ import { data, commit } from './save.js';
 import { earn } from './wallet.js';
 import { current } from './career.js';
 import { tr } from './i18n.js';
+import { SIGNS } from '../data/signs.js';
+import { registerTint, registerLight } from './daycycle.js';
 
 const R = SETTINGS.race, CO = R.colours;
 // two circuits: the tricycle / small-car class keeps the narrow slice loop; the jeepney and everything bigger races the wide 4-lane streets (R.loopWide)
@@ -64,7 +66,7 @@ const sgn = ms => (ms >= 0 ? '+' : '-') + (Math.abs(ms) / 1000).toFixed(2);
 
 // ---------- geometry ----------
 const grp = new T.Group();
-let elNav, elArrow, elDist, gateMats = [], rings = [], chev = null, elHud, elTime, elBest, elSplit, elCd, elBtn, splitLog = [], cdHideAt = 0, sPrev = 0;
+let elNav, elArrow, elDist, rings = [], chev = null, elHud, elTime, elBest, elSplit, elCd, elBtn, splitLog = [], cdHideAt = 0, sPrev = 0, lampOffAt = 0;
 const M4 = new T.Matrix4(), Q4 = new T.Quaternion(), E4 = new T.Euler(), V3 = new T.Vector3(), S3 = new T.Vector3(), CL = new T.Color(), UP = new T.Vector3(0, 1, 0);
 
 /** bake (geometry, position, euler) parts into ONE geometry; colour optional per part */
@@ -81,31 +83,77 @@ function bake(parts, withColour) {
   if (withColour) g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
   return g;
 }
+// MATERIALS: pylons + truss = hot-dip galvanised steel (light grey-blue, rough 0.5, metal 0.4) with yellow/black hazard bands at the
+// foot; banner = printed vinyl in a thin aluminium frame (lit by sun/sky by day, backlit LED at night); strip = white + black road paint,
+// scuffed; start lights = black powder-coated housing with HDR red/green domes. LIGHT: sun/sky by day, lamp posts (~2200K) at night,
+// banner and lamps glow by themselves. CAMERA: chase view ~3 m up, 14 m behind the gate (the grid slot), 60 deg lens.
+const sponsorEntry = SIGNS.find(s => s.kind === 'race') || { text: 'SPONSOR', sponsor: null };
+const sponsorName = () => (sponsorEntry.sponsor && sponsorEntry.sponsor.name) || sponsorEntry.text;
 function bannerTexture() {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 192; const x = c.getContext('2d');
   const g = x.createLinearGradient(0, 0, 1024, 0); g.addColorStop(0, '#1a0638'); g.addColorStop(0.5, '#3a0a5c'); g.addColorStop(1, '#0b2a5e'); x.fillStyle = g; x.fillRect(0, 0, 1024, 192);
-  for (let i = 0; i < 64; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? '#fff' : '#101018'; x.fillRect(i * 16, j * 14, 16, 14); x.fillRect(i * 16, 192 - 28 + j * 14, 16, 14); }
+  for (let i = 0; i < 64; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? '#fff' : '#101018'; x.fillRect(i * 16, j * 9, 16, 9); x.fillRect(i * 16, 192 - 18 + j * 9, 16, 9); }
   x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
-  x.font = '800 92px sans-serif'; x.shadowColor = '#ff3df2'; x.shadowBlur = 30; x.fillStyle = '#ffffff'; x.fillText(R.sponsor, 512, 78); x.shadowBlur = 12; x.strokeStyle = '#ff3df2'; x.lineWidth = 4; x.strokeText(R.sponsor, 512, 78);
-  x.font = '700 40px sans-serif'; x.shadowColor = '#00f0ff'; x.shadowBlur = 18; x.fillStyle = '#9ffcff'; x.fillText(tr('race_startfinish') + '   -   ' + R.sub, 512, 142);
+  const fit = (txt, px, w) => { let f = px; do { x.font = '800 ' + f + 'px sans-serif'; f -= 2; } while (x.measureText(txt).width > w && f > 12); };
+  fit(tr('race_sponsor_line'), 34, 960); x.shadowColor = '#00f0ff'; x.shadowBlur = 14; x.fillStyle = '#b8fcff'; x.fillText(tr('race_sponsor_line'), 512, 44);
+  const nm = sponsorName(); fit(nm, 96, 940); x.shadowColor = '#ff3df2'; x.shadowBlur = 30; x.fillStyle = '#ffffff'; x.fillText(nm, 512, 104); x.shadowBlur = 12; x.strokeStyle = '#ff3df2'; x.lineWidth = 4; x.strokeText(nm, 512, 104);
+  fit(tr('race_startfinish'), 30, 600); x.shadowColor = '#00f0ff'; x.shadowBlur = 10; x.fillStyle = '#9ffcff'; x.fillText(tr('race_startfinish'), 512, 160);
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
 }
+function stripTexture() {   // white/black road paint, two rows, worn
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d'), n = 16;
+  for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? '#e9e6dc' : '#1b1b20'; x.fillRect(i * 32, j * 64, 32, 64); }
+  for (let k = 0; k < 900; k++) { x.fillStyle = 'rgba(' + (k % 3 ? '60,58,54' : '200,196,186') + ',' + (0.05 + 0.1 * ((k * 7) % 10) / 10) + ')'; x.fillRect((k * 97) % 512, (k * 53) % 128, 2 + k % 5, 1 + k % 3); }
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = T.ClampToEdgeWrapping; return t;
+}
+let lamps = [];   // [{ mat, i }] the three start-light domes, left to right
+/** start lights: mode 'off' | 'red' (n lamps lit red: 3, 2, 1) | 'go' (all green) */
+export function setLamps(mode, n) {
+  const L = R.lamp; lamps.forEach((l, i) => {
+    const on = mode === 'go' || (mode === 'red' && i < n), c = mode === 'go' ? L.green : on ? L.red : L.off; l.color.setRGB(c[0], c[1], c[2]);
+  });
+}
 function buildGate() {
-  const H = R.gateHalf, h = R.gateHeight, g = new T.Group();
-  const metal = [], trim = [];
+  const H = R.gateHalf, h = R.gateHeight, g = new T.Group(), L = R.lamp;
+  const steel = [], hazard = [], trim = [];
   for (const sx of [-1, 1]) {
-    metal.push({ geo: new T.CylinderGeometry(0.3, 0.36, h, 14), pos: [sx * H, h / 2, 0] }, { geo: new T.CylinderGeometry(0.62, 0.7, 0.4, 18), pos: [sx * H, 0.2, 0] }, { geo: new T.SphereGeometry(0.46, 14, 10), pos: [sx * H, h, 0] });
-    for (const z of [-0.33, 0.33]) trim.push({ geo: new T.CylinderGeometry(0.07, 0.07, h - 0.7, 8), pos: [sx * H, h / 2 + 0.2, z], col: sx > 0 ? CO.trim : CO.trimB });
+    steel.push({ geo: new T.CylinderGeometry(0.28, 0.34, h, 10), pos: [sx * H, h / 2, 0] }, { geo: new T.CylinderGeometry(0.58, 0.66, 0.16, 12), pos: [sx * H, 0.08, 0] }, { geo: new T.SphereGeometry(0.4, 10, 7), pos: [sx * H, h, 0] });
+    for (let k = 0; k < 4; k++) hazard.push({ geo: new T.CylinderGeometry(0.352, 0.352, 0.2, 10), pos: [sx * H, 0.3 + k * 0.4, 0], col: k % 2 ? [0.05, 0.05, 0.06] : [0.9, 0.68, 0.05] });
+    for (const z of [-0.33, 0.33]) trim.push({ geo: new T.CylinderGeometry(0.06, 0.06, h - 0.9, 6), pos: [sx * H, h / 2 + 0.2, z], col: sx > 0 ? CO.trim : CO.trimB });
   }
-  metal.push({ geo: new T.CapsuleGeometry(0.34, 2 * H, 6, 14), pos: [0, h, 0], rot: [0, 0, Math.PI / 2] });
-  for (const z of [-0.4, 0.4]) trim.push({ geo: new T.CylinderGeometry(0.08, 0.08, 2 * H, 8), pos: [0, h - 0.52, z], rot: [0, 0, Math.PI / 2], col: CO.trimB }, { geo: new T.CylinderGeometry(0.08, 0.08, 2 * H, 8), pos: [0, h + 0.4, z * 0.7], rot: [0, 0, Math.PI / 2], col: CO.trim });
-  const bw = 2 * H - 0.5, bh = 1.7, by = h - 0.65 - bh / 2 - 0.2;
-  const m1 = new T.Mesh(bake(metal), new T.MeshStandardMaterial({ color: 0x2c2f3c, roughness: 0.4, metalness: 0.5 }));
-  const m2 = new T.Mesh(bake(trim, true), new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false }));
-  const pf = new T.PlaneGeometry(bw, bh), pb = new T.PlaneGeometry(bw, bh);
-  const m3 = new T.Mesh(bake([{ geo: pf, pos: [0, by, 0.05] }, { geo: pb, pos: [0, by, -0.05], rot: [0, Math.PI, 0] }]), new T.MeshBasicMaterial({ map: bannerTexture(), color: new T.Color(1.5, 1.5, 1.5), toneMapped: false }));
-  for (const m of [m1, m2, m3]) { m.frustumCulled = false; g.add(m); } gateMats = [m3.material];
-  g.userData.noShadow = true; return g;
+  // lattice truss beam: two chords + zig-zag diagonals + end gusset blocks
+  for (const dz of [-0.28, 0.28]) { steel.push({ geo: new T.CylinderGeometry(0.1, 0.1, 2 * H, 7), pos: [0, h + 0.3, dz], rot: [0, 0, Math.PI / 2] }, { geo: new T.CylinderGeometry(0.1, 0.1, 2 * H, 7), pos: [0, h - 0.3, dz], rot: [0, 0, Math.PI / 2] }); }
+  const nd = 16, sp = 2 * H / nd, dl = Math.hypot(sp, 0.6);
+  for (let k = 0; k < nd; k++) for (const dz of [-0.28, 0.28]) steel.push({ geo: new T.CylinderGeometry(0.045, 0.045, dl, 4), pos: [-H + sp * (k + 0.5), h, dz], rot: [0, 0, (k % 2 ? 1 : -1) * Math.atan2(sp, 0.6)] });
+  steel.push({ geo: new T.BoxGeometry(0.7, 1.0, 0.9), pos: [-H, h, 0] }, { geo: new T.BoxGeometry(0.7, 1.0, 0.9), pos: [H, h, 0] });
+  for (const z of [-0.3, 0.3]) trim.push({ geo: new T.CylinderGeometry(0.05, 0.05, 2 * H, 6), pos: [0, h + 0.62, z], rot: [0, 0, Math.PI / 2], col: CO.trim }, { geo: new T.CylinderGeometry(0.05, 0.05, 2 * H, 6), pos: [0, h - 0.62, z], rot: [0, 0, Math.PI / 2], col: CO.trimB });
+  // banner hangs under the beam on six hangers, thin aluminium frame
+  const bw = 2 * H - 1.0, bh = 1.6, by = h - 0.62 - 0.35 - bh / 2;
+  for (const sx of [-0.5, -0.3, -0.1, 0.1, 0.3, 0.5]) steel.push({ geo: new T.CylinderGeometry(0.03, 0.03, 0.5, 5), pos: [sx * bw, h - 0.62 - 0.1, 0] });
+  for (const [w, hh, px, py] of [[bw + 0.16, 0.08, 0, by + bh / 2 + 0.04], [bw + 0.16, 0.08, 0, by - bh / 2 - 0.04], [0.08, bh, -bw / 2 - 0.04, by], [0.08, bh, bw / 2 + 0.04, by]]) steel.push({ geo: new T.BoxGeometry(w, hh, 0.14), pos: [px, py, 0] });
+  // start-light head on two posts above the beam: matt black housing, three visored lamps facing the approach (+z)
+  const hy = h + 1.55, hw = 2 * L.gap + 1.3;
+  for (const sx of [-1, 1]) steel.push({ geo: new T.CylinderGeometry(0.07, 0.07, 0.9, 6), pos: [sx * (hw / 2 - 0.2), h + 0.7, 0] });
+  const body = [{ geo: new T.BoxGeometry(hw, 1.0, 0.4), pos: [0, hy, 0] }];
+  for (let i = 0; i < 3; i++) body.push({ geo: new T.CylinderGeometry(L.r + 0.07, L.r + 0.07, 0.34, 14, 1, true), pos: [(i - 1) * L.gap, hy, 0.3], rot: [Math.PI / 2, 0, 0] });
+  const mSteel = new T.Mesh(bake(steel), new T.MeshStandardMaterial({ color: 0xaab3bd, roughness: 0.5, metalness: 0.4 }));
+  const mHaz = new T.Mesh(bake(hazard, true), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.1 }));
+  const mBody = new T.Mesh(bake(body), new T.MeshStandardMaterial({ color: 0x15161b, roughness: 0.55, metalness: 0.3, side: T.DoubleSide }));
+  const mTrim = new T.Mesh(bake(trim, true), new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false }));
+  const bmat = new T.MeshStandardMaterial({ map: bannerTexture(), roughness: 0.8, metalness: 0, emissive: 0xffffff, side: T.FrontSide }); bmat.emissiveMap = bmat.map; registerLight(bmat, 1.15);
+  const mBan = new T.Mesh(bake([{ geo: new T.PlaneGeometry(bw, bh), pos: [0, by, 0.05] }, { geo: new T.PlaneGeometry(bw, bh), pos: [0, by, -0.05], rot: [0, Math.PI, 0] }]), bmat);
+  g.userData.banner = mBan;
+  lamps = [];
+  for (let i = 0; i < 3; i++) {
+    const mat = new T.MeshBasicMaterial({ color: new T.Color(...L.off), toneMapped: false, fog: false }), geo = new T.SphereGeometry(L.r, 12, 8); geo.scale(1, 1, 0.45);
+    const m = new T.Mesh(geo, mat); m.position.set((i - 1) * L.gap, hy, 0.24); m.frustumCulled = false; g.add(m); lamps.push(mat);
+  }
+  for (const m of [mSteel, mHaz, mBody, mTrim, mBan]) { m.frustumCulled = false; g.add(m); }
+  // chequered strip across the carriageway, laid on the asphalt (not part of the arch, so it keeps flat on the road)
+  const sw = R.stripW, sd = R.stripD, sm = new T.MeshStandardMaterial({ map: stripTexture(), roughness: 0.85, metalness: 0, polygonOffset: true, polygonOffsetFactor: -10, polygonOffsetUnits: -10 });
+  registerTint(sm, 0xffffff);
+  const sg = new T.PlaneGeometry(sw, sd); sg.rotateX(-Math.PI / 2); const strip = new T.Mesh(sg, sm); strip.position.set(0, 0.07, 0); strip.userData.noReflect = true; strip.frustumCulled = false; strip.receiveShadow = true; g.add(strip);
+  g.userData.noShadow = true; setLamps('off'); return g;
 }
 function place(o, p, lift) { const y = ground(p.x, p.y) + (lift || 0); o.position.set(p.x, y, -p.y); o.rotation.y = p.a - Math.PI / 2; }
 
@@ -146,7 +194,7 @@ export function startRace() {
   const sg = gateS - R.gridBack, p = at(sg);
   st.x = p.x + p.ty * R.lane; st.y = p.y - p.tx * R.lane; st.a = p.a; st.v = 0; st.boostT = 0; st.turn = 0;
   race.phase = 'cd'; race.frozen = true; race.next = 0; race.splits = []; splitLog = []; race.cd0 = performance.now(); race.t = 0; sPrev = sg;
-  raceMap.on = true; raceMap.next = 0; elBtn.textContent = tr('ui_restart'); elSplit.innerHTML = ''; elTime.textContent = '0:00.00'; elTime.className = ''; showBest(); elHud.style.display = 'block'; chev.visible = true;
+  raceMap.on = true; raceMap.next = 0; elBtn.textContent = tr('ui_restart'); elSplit.innerHTML = ''; elTime.textContent = '0:00.00'; elTime.className = ''; showBest(); elHud.style.display = 'block'; chev.visible = true; setLamps('off');
 }
 
 function say(txt, cls) { elCd.textContent = txt; elCd.className = 'on ' + (cls || ''); elCd.style.animation = 'none'; void elCd.offsetWidth; elCd.style.animation = ''; }
@@ -184,13 +232,13 @@ function trail(now) {
 
 export function updateRace(dt, now) {
   if (!grp.children.length) return;
-  gateMats[0].color.setScalar(1.35 + 0.2 * Math.sin(now * 0.004));
+  if (lampOffAt && now > lampOffAt) { setLamps('off'); lampOffAt = 0; }
   if (race.phase === 'idle') return;
   if (race.phase === 'done') { elNav.classList.remove('on'); if (cdHideAt && now > cdHideAt) { elCd.className = ''; cdHideAt = 0; } return; }
   if (race.phase === 'cd') {
     st.v = 0; const e = (now - race.cd0) / 1000, k = Math.floor(e / R.countStep);
-    if (k < 3) { const n = String(3 - k); if (elCd.textContent !== n || !elCd.className) say(n, 'c'); }
-    else { race.phase = 'run'; race.frozen = false; race.t0 = now; say(tr('ui_go'), 'go'); cdHideAt = now + 900; }
+    if (k < 3) { const n = String(3 - k); if (elCd.textContent !== n || !elCd.className) say(n, 'c'); setLamps('red', 3 - k); }
+    else { race.phase = 'run'; race.frozen = false; race.t0 = now; say(tr('ui_go'), 'go'); setLamps('go'); cdHideAt = now + 900; lampOffAt = now + 1600; }
   }
   if (race.phase === 'run') {
     race.t = now - race.t0; elTime.textContent = fmt(race.t);

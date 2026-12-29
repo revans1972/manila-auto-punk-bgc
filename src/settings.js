@@ -47,11 +47,11 @@ export const SETTINGS = {
   },
   // ---- trees and plants (card m23): four varieties, leaf-card foliage, wind sway; geometry in trees.js ----
   trees: {
-    broad:   { bark: 0x6a5a4c, leaf: 0x7fb060, tiers: [[3.2, 2.5, 12, 2.4], [4.2, 2.0, 9, 2.1], [5.1, 1.2, 5, 1.8]] },   // tiers: [height, radius, clumps, clump size]
+    broad:   { bark: 0x6a5a4c, leaf: 0x7fb060, tiers: [[3.2, 2.5, 10, 2.5], [4.2, 2.0, 7, 2.2], [5.1, 1.2, 4, 1.9]] },   // tiers: [height, radius, clumps, clump size]
     palm:    { bark: 0xa08a70, frond: 0x78b84a, nut: 0x6a8a2a, height: 6.2, lean: 0.7, fronds: 16, frondLength: 3.1, frondWidth: 1.25 },
     slim:    { bark: 0x7a6a58, leaf: 0x9ac05a, height: 6.4, radius: 0.85, clumps: 9, size: 1.3 },
-    planter: { concrete: 0xa09a90, soil: 0x2a2018, leaf: 0x86b860, height: 1.15, spread: 0.42, clumps: 15, size: 0.95 },
-    bush:    { leaf: 0x6fa850, height: 0.95, spread: 0.7, clumps: 13, size: 0.85, flowerShare: 0.4 },   // m37 lawn-edge shrub: leaf clumps + magenta bracts
+    planter: { concrete: 0xa09a90, soil: 0x2a2018, leaf: 0x86b860, height: 1.15, spread: 0.42, clumps: 10, size: 0.95 },
+    bush:    { leaf: 0x6fa850, height: 0.95, spread: 0.7, clumps: 9, size: 0.85, flowerShare: 0.4 },   // m37 lawn-edge shrub: leaf clumps + magenta bracts
     twoTone: { lo: 0.42, hi: 0.72, sun: [1.32, 1.22, 0.86], shade: [0.5, 0.64, 0.88] },               // m37 canopy: sun side warm / shade side cool multiplier (applied by the day-cycle sun direction)
     lean: { broad: 0.1, palm: 0.1, slim: 0.09, planter: 0, bush: 0 },                              // m37 trunk lean, radians (max)
     scale: { broad: 1.0, palm: 1.0, slim: 1.0, planter: 1.0, bush: 1.0 },       // base size per variety (times the placement scale)
@@ -328,7 +328,8 @@ export const SETTINGS = {
     gateS: 30, gridBack: 14, lane: 2.0,        // gate this far along the loop from its start (m); grid slot this far before the gate; lane offset right of centre
     checkpoints: 6, junctionClear: 13, hitRadius: 7, gateRadius: 7,
     gateHalf: 5.6, gateHeight: 6.0, ringRadius: 3.8, ringTube: 0.2,
-    sponsor: 'KIDLAT MOBILE', sub: 'FAST LANE CIRCUIT',
+    stripW: 7.6, stripD: 1.2,                     // chequered strip painted across the road: width, depth (m)
+    lamp: { r: 0.55, gap: 1.6, off: [0.07, 0.01, 0.01], red: [5, 0.25, 0.2], green: [0.3, 4, 0.9] },   // start lights: dome radius, spacing (m); HDR colours so bloom picks them up
     countStep: 0.9,                              // seconds per 3-2-1
     chevrons: 10, chevronGap: 6, chevronSize: 2.0,
     colours: { next: [4.0, 0.7, 2.6], after: [0.3, 1.4, 1.8], trim: [0.2, 1.6, 2.2], trimB: [2.6, 0.25, 1.9], chevron: [0.5, 2.4, 3.2] },

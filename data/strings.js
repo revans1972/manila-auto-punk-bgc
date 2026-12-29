@@ -50,6 +50,7 @@ export const STRINGS = {
     best_none: 'BEST --',
     best_time: 'BEST {t}',
     race_startfinish: 'START / FINISH',
+    race_sponsor_line: "THIS WEEK'S RACES ARE SPONSORED BY",
     race_newbest_lap: 'NEW BEST LAP',
     race_finished: 'RACE FINISHED',
     race_new_best: 'NEW BEST {t}',
@@ -165,6 +166,7 @@ export const STRINGS = {
     best_none: 'PINAKAMABILIS --',   // jen?
     best_time: 'PINAKAMABILIS {t}',   // jen?
     race_startfinish: 'SIMULA / TAPOS',   // jen?
+    race_sponsor_line: 'ANG MGA KARERA NGAYONG LINGGO AY HANDOG NG',   // jen?
     race_newbest_lap: 'BAGONG REKORD',   // jen?
     race_finished: 'TAPOS ANG KARERA',   // jen?
     race_new_best: 'BAGONG REKORD {t}',   // jen?

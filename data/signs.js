@@ -73,4 +73,8 @@ export const SIGNS = [
   // ---- the two garages (card t_0b025d97): sign boards on the open workshop fronts; read by garages.js, ignored by the street sign planner ----
   { kind: 'garage', text: 'KAPITAN AUTO',   color: 'amber', sponsor: null },
   { kind: 'garage', text: 'BAYANI GARAGE',  color: 'cyan',  sponsor: null },
+
+  // ---- the race start/finish gate banner (card m47): the sponsor name printed under "This week's races are sponsored by".
+  // Sell the slot: set `sponsor: { name: 'REAL NAME' }`. Until then the fictional placeholder in `text` shows. ----
+  { kind: 'race', text: 'KIDLAT MOBILE', color: 'magenta', sponsor: null },
 ];

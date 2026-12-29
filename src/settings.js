@@ -353,6 +353,19 @@ export const SETTINGS = {
   // MATERIALS: tinted curtain glass (rough 0.5, metal 0.1) with a dark spandrel row per floor. LIGHT: day sun colour from daycycle (facadeColor); at night windows glow warm tungsten / cool white.
   // CAMERA: seen from 400-1000 m away, driver height up to 60 m high; the fog (160-1000 m) tints it further.
   farSkyline: { minH: 34, inset: 0.9, winW: 3.2, winH: 3.6, hazeFoot: 90, hazeAmount: 0.42, glow: 0.9, tints: [0xc9dcec, 0xb4d6c8, 0xe8d3b6, 0xaebccc, 0xd0e4ea, 0xc3c9d6] },
+  // ---- people (card t_caeb792c): MPFB-made pedestrians, one skinned mesh each (3.4k tris near, 0.9k far), walking the slice pavements ----
+  people: {
+    models: 8, count: 36, standers: 10, focus: 75,         // distinct models, walkers + people standing at shop fronts / the bus shelter
+    nearMax: 8, nearRange: 34, shadowRange: 14, farRange: 80,  // skinned near copies (max, metres); light copy to here; nobody drawn beyond farRange
+    speed: [1.2, 1.5], stride: 1.6, walkClip: 1.2,   // m/s, metres per walk cycle, seconds per walk cycle (timeScale = speed * walkClip / stride)
+    edge: [1.3, 2.5],                          // metres from the carriageway edge a walker keeps (pavement lanes)
+    pauseEnd: [2, 5], pauseMid: [0.06, 2, 4.5], // seconds waiting at a run end (kerb); chance per run per second to stop in the middle, then seconds
+    flee: { range: 9, stepBack: 1.1, speed: 2.6, cool: 6, gap: 1.2 },   // car closer than range (m) and heading at them: step back from the road and shout
+    body: 0.38, carMargin: 0.45,               // person radius for the soft barrier (car stops, nobody is hurt), extra margin round the jeepney
+    farFrame: 3,                               // far copies animate every Nth frame
+    blob: { r: 0.42, alpha: 0.72 },             // soft contact shadow under everybody
+    shoutGain: 0.5,
+  },
   audio: {
     volume: 0.55, storeKey: 'manila-audio-v1',
     horns: ['CLASSIC HONK', 'JEEPNEY TWO-TONE', 'AIR HORN', 'ICE-CREAM CART'],

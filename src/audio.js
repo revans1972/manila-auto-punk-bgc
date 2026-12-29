@@ -165,4 +165,15 @@ function thump() {
   const n = node(c.createBufferSource()); n.buffer = noiseW; const f = node(c.createBiquadFilter()); f.type = 'lowpass'; f.frequency.setValueAtTime(1600, t); f.frequency.exponentialRampToValueAtTime(120, t + 0.3);
   const ng = node(c.createGain()); ng.gain.setValueAtTime(A.crash.gain * 0.7, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.35); n.connect(f); f.connect(ng); ng.connect(master); n.start(t); n.stop(t + 0.4);
 }
+/** A pedestrian's short shout ("hoy!"): sawtooth voice through two vowel filters, pitch falls; louder when closer. Does nothing until audio is unlocked. */
+export function shout(dist, female, seed) {
+  const c = audio.ctx; if (!c || c.state !== 'running' || !master || audio.muted) return;
+  const vol = Math.max(0, 1 - dist / 32) * SETTINGS.people.shoutGain; if (vol < 0.02) return;
+  const t = c.currentTime, f0 = (female ? 300 : 150) * (0.92 + (seed % 7) * 0.025), o = node(c.createOscillator()), g = node(c.createGain());
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(f0 * 1.25, t); o.frequency.exponentialRampToValueAtTime(f0 * 0.8, t + 0.34);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.04); g.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
+  for (const [fq, q, k] of [[560, 5, 1], [1050, 7, 0.55]]) { const f = node(c.createBiquadFilter()); f.type = 'bandpass'; f.frequency.value = fq; f.Q.value = q; const kg = node(c.createGain()); kg.gain.value = k; o.connect(f); f.connect(kg); kg.connect(g); }
+  g.connect(master); o.start(t); o.stop(t + 0.4);
+}
+
 export const audioDbg = { audio, thump: () => { startAudio(); if (audio.ctx) thump(); }, trafficHonk: () => { const r = rivals.find(x => x.e); if (r) trafficHonk(r); }, level: () => ({ peak: audio.peak, rms: audio.rms, max: audio.max || 0 }), hornOn, hornOff, setHorn, setMuted, startAudio };

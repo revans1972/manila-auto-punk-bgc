@@ -16,6 +16,8 @@ const D = SETTINGS.drive, DM = SETTINGS.damage;
 let FX = effects(); export const refreshEffects = () => { FX = effects(); };
 
 export const car = new T.Group();
+/** soft barriers (people.js): fn(x, y, heading) -> true when the car body at x,y would overlap someone; the car stops, nothing is damaged */
+export const softBlockers = [];
 export const SIZE = { length: 6.6, width: 2.2 }; // from the model's userData (set in createCar)
 // model front is -z; heading a (game x/y, y north) -> rotation.y = a - PI/2
 const yaw = () => st.a - Math.PI / 2;
@@ -86,7 +88,9 @@ export function step(dt, keys) {
   st.v = Math.max(vmin, st.v);
   if (surfaceAt(st.x, st.y) === 0) { st.v *= Math.pow(0.3, dt / FX.grip); st.v = Math.max(-5, Math.min(13, st.v)); } // off road and pavement: dirt plot, slow down
   const nx = st.x + Math.cos(st.a) * st.v * dt, ny = st.y + Math.sin(st.a) * st.v * dt;
-  if (blocked(nx, ny)) {
+  let soft = false; for (const f of softBlockers) if (f(nx, ny, st.a)) soft = true;
+  if (soft) { st.v *= Math.pow(0.0005, dt); if (Math.abs(st.v) < 0.25) st.v = 0; }   // people: a soft wall, the jeepney just stops
+  else if (blocked(nx, ny)) {
     const hit = Math.abs(st.v), sp = blockSpot(nx, ny) || [Math.sign(st.v) || 1, 0];
     if (hit > D.hitMin && st.hitCd <= 0) { // a real crash: lose speed, bounce back, shake, take damage
       const d0 = st.damage; st.damage = Math.min(100, st.damage + hit * D.damagePerMs); playerHit(sp[0], sp[1], st.damage - d0, hit); st.crashes++; st.hitCd = D.hitCooldown;

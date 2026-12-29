@@ -27,7 +27,7 @@ const CSS = `
 #phone .who b{font:900 14px sans-serif;color:#ffd34d;margin-left:6px;white-space:nowrap}
 #phone .ln{display:flex;align-items:center;gap:5px;margin-top:3px;font:700 11px/13px sans-serif;color:#cdeee8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #phone .ln u{flex:none;width:8px;height:8px;border-radius:50%;background:#13d6b3;display:inline-block}
-#phone .ln.dr u{border-radius:2px;background:#ff8a3d}
+#phone .ln.dr u,#phone .ln u.d{border-radius:2px;background:#ff8a3d}
 #phone .ln span{overflow:hidden;text-overflow:ellipsis}
 #phone .meta{display:flex;justify-content:space-between;align-items:center;margin-top:4px;color:#9fd;font:700 11px sans-serif}
 #phone .meta b{font:900 15px sans-serif;color:#ffd34d}
@@ -58,10 +58,18 @@ const CSS = `
 #phone.pop{animation:phpop .5s}
 @keyframes phpop{0%{transform:scale(1.14)}100%{transform:scale(1)}}
 #phone.hid{display:none}
-@media (max-height:360px){#phone{width:244px}#phone.big{width:244px}#phone .hd{display:none}#phone .scr{margin-top:3px}#phone .nolow{display:none}#phone .bd.off{display:flex;align-items:center;gap:6px}#phone .bd.off .txt{flex:1;min-width:0}#phone .bd.off .btns{margin:0;flex:none;width:104px}#phone canvas.gps{display:none}#phone.big canvas.gps{display:block}}
+@media (max-height:360px){#phone{width:244px}#phone.big{width:244px}#phone .hd{display:none}#phone .scr{margin-top:3px}#phone .nolow{display:none}#phone canvas.gps{display:none}#phone.big canvas.gps{display:block}}
 body.port #phone{top:calc(var(--T) + 170px)}
 body.swapped.land #phone{left:auto;right:var(--R);top:calc(var(--T) + 134px)}   /* swapped controls: the pad and buttons take the left bottom, so the phone goes under the mini-map */
 body.land #phone{width:150px}body.land #phone.big{width:220px}
+/* fix2: the ride offer is a stacked card at every size (name x party / fare / pick-up -> drop-off / timer / SKIP + ACCEPT side by side, 44 px high); the old short-screen side-by-side row squeezed the text to nothing behind the buttons */
+#phone.offer,body.land #phone.offer,body.swapped.land #phone.offer{width:196px}
+@media (max-height:340px){body.swapped.land #phone.offer{right:calc(var(--R) + 112px)}}   /* swapped pad on a short screen: the card steps left of the steering pad instead of sitting on it */
+#phone .off .who span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#phone .off .fare{display:block;margin-top:1px;font:900 15px/17px sans-serif;color:#ffd34d;white-space:nowrap}
+#phone .off .ln.route{margin-top:3px;gap:3px;font:700 10px/12px sans-serif}
+#phone .off .ln.route span{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#phone .off .ln.route em{flex:none;font-style:normal;color:#ffd34d}
 `;
 let el, body, hd, ctxG, cvG, cvT, ctxT, big = false, lastHtml = '', view = null, onAccept = () => {}, onSkip = () => {}, onCancel = () => {};
 export const phoneState = { kind: 'idle', big: false };
@@ -96,8 +104,9 @@ export function setPhone(v) {
   if (v.kind === 'idle') h = '<div class="idle">' + t('looking') + '<br><s></s><s></s><s></s></div>' + goalHtml();
   else if (v.kind === 'offer') {
     const o = v.offer;
-    h = '<div class="txt"><div class="who"><span>' + esc(o.name) + (o.party > 1 ? ' ×' + o.party : '') + '</span><b>' + o.fare + ' ' + t('credits') + '</b></div>'
-      + '<div class="ln"><u></u><span>' + esc(o.pick.street) + '</span></div><div class="ln dr"><u></u><span>' + esc(o.drop.name) + '</span></div>'
+    h = '<div class="txt"><div class="who"><span>' + esc(o.name) + (o.party > 1 ? ' ×' + o.party : '') + '</span></div>'
+      + '<b class="fare">' + o.fare + ' ' + t('credits') + '</b>'
+      + '<div class="ln route"><u></u><span>' + esc(o.pick.street) + '</span><em>→</em><u class="d"></u><span>' + esc(o.drop.name) + '</span></div>'
       + '<div class="tm"><i id="phtm"></i></div></div>'
       + '<div class="btns"><b class="no" data-act="no">' + t('skip') + '</b><b class="ok" data-act="ok">' + t('accept') + '</b></div>';
   } else if (v.kind === 'nav') {
@@ -109,7 +118,7 @@ export function setPhone(v) {
     h = '<div class="paid"><h4>' + t('fare_paid') + '</h4><div class="amt">+' + v.pay + ' ' + t('credits') + '</div>' + (v.lines || []).map(l => '<small>' + esc(l) + '</small>').join('') + '<small>' + t('thanks') + '</small></div>' + goalHtml();
   }
   if (h !== lastHtml) {
-    lastHtml = h; body.innerHTML = h; body.className = 'bd' + (v.kind === 'offer' ? ' off' : ''); cvG = d.getElementById('phgps'); cvT = d.getElementById('phturn'); ctxG = cvG ? cvG.getContext('2d') : null; ctxT = cvT ? cvT.getContext('2d') : null;
+    lastHtml = h; body.innerHTML = h; body.className = 'bd' + (v.kind === 'offer' ? ' off' : ''); el.classList.toggle('offer', v.kind === 'offer'); cvG = d.getElementById('phgps'); cvT = d.getElementById('phturn'); ctxG = cvG ? cvG.getContext('2d') : null; ctxT = cvT ? cvT.getContext('2d') : null;
     if (v.kind === 'paid') { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
   }
 }

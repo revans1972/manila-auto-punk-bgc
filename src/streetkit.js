@@ -411,7 +411,7 @@ function kitMaterial(tex) {
   const plaster = plasterTexture(), fabric = fabricTexture();
   const m = new T.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, map: tex, roughness: KS.roughness, metalness: 0, bumpMap: plaster, bumpScale: SURF.bump });
   const wh = n => { const e = TEX.find(t => t.name === n); return e ? new T.Vector2(e.wm, e.hm) : new T.Vector2(12, 9.6); };
-  const U = { uNT: NT_U, tUp: { value: ATLAS.upDay }, tUpL: { value: ATLAS.upLight }, tSh: { value: ATLAS.shDay }, tShL: { value: ATLAS.shLight }, uUpWH: { value: [...Array(12).keys()].map(i => wh(UPPER[i % UPPER.length])) }, uShWH: { value: SHOPS.map(wh) }, uPh: { value: new T.Vector4(SURF.photoGain, SURF.photoLight, KS.groundHeight, 3.2 / KS.floorHeight) }, uKit: UK, uTone: UTONE, uNG: { value: new T.Vector4(NT.glowLo, NT.glowHi, NT.glowGain, 0) }, uShopCol: { value: SHOP_PAL.map(c => new T.Vector3(...c)) }, uShopK: { value: new T.Vector4(SL_.gain, SL_.maskLo, SL_.maskHi, SL_.flickerDip) }, uShopTop: { value: new T.Vector2(...SL_.topFade) }, tPlaster: { value: plaster }, tFabric: { value: fabric }, uSurf: { value: new T.Vector4(SURF.plasterScale, SURF.stain, SURF.streak, SURF.baseDirt) }, uSurf2: { value: new T.Vector4(SURF.baseHeight, SURF.weaveScale, SURF.shutterPitch, SURF.grain) } };
+  const U = { uNT: NT_U, tUp: { value: ATLAS.upDay }, tUpL: { value: ATLAS.upLight }, tSh: { value: ATLAS.shDay }, tShL: { value: ATLAS.shLight }, uUpWH: { value: [...Array(12).keys()].map(i => wh(UPPER[i % UPPER.length])) }, uShWH: { value: SHOPS.map(wh) }, uPh: { value: new T.Vector4(SURF.photoGain, SURF.photoLight, KS.groundHeight, 3.2 / KS.floorHeight) }, uKit: UK, uTone: UTONE, uNG: { value: new T.Vector4(NT.glowLo, NT.glowHi, NT.glowGain, 0) }, uShopCol: { value: SHOP_PAL.map(c => new T.Vector3(...c)) }, uShopK: { value: new T.Vector4(SL_.gain, SL_.maskLo, SL_.maskHi, SL_.flickerDip) }, uShopTop: { value: new T.Vector2(...SL_.topFade) }, uShopCap: { value: SL_.cap }, tPlaster: { value: plaster }, tFabric: { value: fabric }, uSurf: { value: new T.Vector4(SURF.plasterScale, SURF.stain, SURF.streak, SURF.baseDirt) }, uSurf2: { value: new T.Vector4(SURF.baseHeight, SURF.weaveScale, SURF.shutterPitch, SURF.grain) } };
   const bump = T.ShaderChunk.bumpmap_pars_fragment.replaceAll('vBumpMapUv', 'kitUV()').replaceAll('texture2D( bumpMap, ', 'kitBump( ').replace('vec2 dHdxy_fwd()', 'vec4 kitBump( vec2 p ) { return vec4( texture2D( bumpMap, p ).a * kitMask() ); } vec2 dHdxy_fwd()');
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
@@ -419,7 +419,7 @@ function kitMaterial(tex) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       varying vec4 vEmit; varying vec3 vKW, vKN, vKP; varying vec2 vKG; uniform vec2 uKit;
       #define SHOPFL ${SL_.flickerShare.toFixed(2)}
-      uniform float uNT; float neonW( float w ) { if ( w < 1.5 ) return w; float ph = w - 2.0, ft = floor( uNT * ${NEO.flickerRate.toFixed(1)} + ph * 7.0 ), h = fract( sin( ft * 12.9898 + ph * 78.233 ) * 43758.5453 ); return h > 0.7 ? ${NEO.flickerDip.toFixed(2)} : 1.0; } uniform vec3 uTone; uniform sampler2D tUp, tUpL, tSh, tShL; uniform vec2 uUpWH[12], uShWH[3]; uniform vec4 uPh; vec3 phE = vec3( 0.0 ); uniform vec3 uShopCol[8]; uniform vec4 uShopK; uniform vec2 uShopTop; vec3 shG = vec3( 0.0 );
+      uniform float uNT; float neonW( float w ) { if ( w < 1.5 ) return w; float ph = w - 2.0, ft = floor( uNT * ${NEO.flickerRate.toFixed(1)} + ph * 7.0 ), h = fract( sin( ft * 12.9898 + ph * 78.233 ) * 43758.5453 ); return h > 0.7 ? ${NEO.flickerDip.toFixed(2)} : 1.0; } uniform vec3 uTone; uniform sampler2D tUp, tUpL, tSh, tShL; uniform vec2 uUpWH[12], uShWH[3]; uniform vec4 uPh; vec3 phE = vec3( 0.0 ); uniform vec3 uShopCol[8]; uniform vec4 uShopK; uniform vec2 uShopTop; uniform float uShopCap; vec3 shG = vec3( 0.0 );
       uniform vec4 uNG; vec3 phGlow( vec3 e ) { float l = dot( e, vec3( 0.299, 0.587, 0.114 ) ); return e * smoothstep( uNG.x, uNG.y, l ) * uNG.z; }   // light map as a soft mask: only the bright window patches glow
       uniform sampler2D tPlaster, tFabric; uniform vec4 uSurf, uSurf2;
       // photo facade: wall coordinates in metres -> one cell of the atlas, mirrored so there are no seams; the light atlas lights the real windows at night
@@ -436,12 +436,18 @@ function kitMaterial(tex) {
         if ( shop && uKit.x > 0.01 ) {
           float pi = floor( ( kk - 11.0 ) * 10.0 + 0.5 );
           if ( pi < 7.5 ) {
-            vec3 phB = textureGrad( tShL, uv, dx * 7.0, dy * 7.0 ).rgb;   // blurred light map: a soft wash over the whole glass area, not speckle
-            float lm = mix( dot( phB, vec3( 0.299, 0.587, 0.114 ) ), dot( phE, vec3( 0.299, 0.587, 0.114 ) ), 0.25 ), win = smoothstep( uShopK.y, uShopK.z, lm ) * ( 1.0 - smoothstep( uShopTop.x, uShopTop.y, vKG.y ) ) * smoothstep( 0.05, 0.3, vKG.y );
+            // fix2: the light atlas is posterised (3 levels), so it is read at full resolution AND through a 3-texel mip (linear filtering), mixed, then run through a smooth step:
+            // a soft gradient that is strongest at the glazing. The warm interior colour is modulated by the DAY PHOTO itself (shelves, counters, people stay visible) and the
+            // result is rolled off exponentially to uShopCap (< 1 = under the bloom threshold), so no shop area is ever flat yellow or white.
+            vec3 phB = textureGrad( tShL, uv, dx * 3.0, dy * 3.0 ).rgb;
+            float lm = mix( dot( phB, vec3( 0.299, 0.587, 0.114 ) ), dot( phE, vec3( 0.299, 0.587, 0.114 ) ), 0.35 ), band = ( 1.0 - smoothstep( uShopTop.x, uShopTop.y, vKG.y ) ) * smoothstep( 0.05, 0.3, vKG.y ), win = max( smoothstep( uShopK.y, uShopK.z, lm ), 0.16 ) * band;   // 0.16: the rest of the shop front (frames, doors, dark panes) still catches a faint warm wash, so no black holes
             vec2 bc = floor( vKW.xz / 6.0 ); float bh = fract( sin( dot( bc, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
             float fl = ( pi > 3.5 && bh < SHOPFL ) ? ( fract( sin( floor( uNT * 9.0 + bh * 40.0 ) * 12.9898 + bh * 78.233 ) * 43758.5453 ) > 0.72 ? uShopK.w : 1.0 ) : 1.0;   // a few fluorescent / neon shops stutter slightly
             float dl = dot( c, vec3( 0.299, 0.587, 0.114 ) );
-            shG = uShopCol[int( pi )] * win * ( 0.7 + 0.8 * clamp( dl * 1.6, 0.0, 1.0 ) ) * uShopK.x * fl;
+            vec3 hue = mix( vec3( 1.0 ), clamp( c / ( dl + 0.04 ), 0.4, 1.8 ), 0.3 );   // a little of the photo's own colours (wood, red menus, green plants) in the lamp light
+            vec3 raw = uShopCol[int( pi )] * hue * win * ( 0.28 + 1.25 * pow( clamp( dl * 1.5, 0.0, 1.0 ), 0.8 ) ) * uShopK.x * fl;
+            float rm = max( raw.r, max( raw.g, raw.b ) );
+            shG = rm > 1e-4 ? raw * ( uShopCap * ( 1.0 - exp( -rm / uShopCap ) ) / rm ) : raw;
           }
         }
         // fix1: a photo is never shown bigger than its real size in metres (the uvw above is metres / photo metres, mirrored when the wall is longer);

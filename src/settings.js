@@ -128,11 +128,12 @@ export const SETTINGS = {
   // ---- lit shop fronts (m29): glass + painted-metal fronts glow from inside at night; light = interior lamps (linear RGB), ramps with lightsOn() (17:30 -> 19:00 -> off 05:30) ----
   shopLight: {
     palette: [[1.0, 0.42, 0.10], [1.0, 0.47, 0.13], [1.0, 0.37, 0.08], [1.0, 0.62, 0.30], [0.62, 0.86, 1.0], [0.72, 1.0, 0.86], [1.0, 0.22, 0.58], [0.18, 0.82, 1.0]],   // 0-2 tungsten ~2700 K, 3 warm white, 4-5 fluorescent, 6-7 neon accent
+    cap: 0.8,                   // fix2: lit shop glass rolls off smoothly to this (under the bloom threshold: never flat yellow / white)
     gain: 1.5,                  // window emission at full night (the light map mask x interior brightness)
-    maskLo: 0.04, maskHi: 0.22,  // light-map luminance that counts as window glass (walls stay dark)
+    maskLo: 0.02, maskHi: 0.5,  // light-map luminance that counts as window glass (walls stay dark)
     topFade: [2.9, 3.6],         // metres above the pavement where the shop glow fades out (blank sign panels above the doors do not light)
     flickerShare: 0.18, flickerDip: 0.72,   // share of fluorescent / neon shops that stutter slightly, and how low a dip goes
-    spillDepth: 3.4, spillGain: 0.6, spillFadeFrom: 90, spillFadeTo: 150,   // pavement glow: metres in front of the shop, strength, camera distance where it fades out
+    spillDepth: 3.4, spillGain: 0.8, spillFadeFrom: 90, spillFadeTo: 150,   // pavement glow: metres in front of the shop, strength, camera distance where it fades out
   },
   // ---- night look (card t_60f91613): fill light and glow strengths that must never clip ----
   night: {

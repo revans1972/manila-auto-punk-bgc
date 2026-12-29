@@ -322,7 +322,8 @@ function material() {
           float lit = step( fh( cell ), vFac.w ) * fM.b;
           vec3 wc = mix( vec3( 1.0, 0.74, 0.42 ), vec3( 0.78, 0.9, 1.0 ), step( 0.78, fh( cell + 7.3 ) ) );
           wc = mix( wc, vec3( 0.5, 0.68, 1.0 ), step( 0.94, fh( cell + 3.1 ) ) );
-          totalEmissiveRadiance *= wc * lit * ( 0.25 + dot( fTx.rgb, vec3( 1.1 ) ) ); }`);
+          totalEmissiveRadiance *= wc * lit * ( 0.25 + dot( fTx.rgb, vec3( 1.1 ) ) );
+          totalEmissiveRadiance *= min( 1.0, 1.0 / max( max( totalEmissiveRadiance.r, max( totalEmissiveRadiance.g, totalEmissiveRadiance.b ) ), 1e-3 ) ); }   /* m29: a lit window never exceeds 1.0, so rows of far windows no longer merge into white bloom blobs (bloom starts at 1.3: only real emitters pass it) */`);
   };
   MAT = m; return m;
 }

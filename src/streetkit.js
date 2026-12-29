@@ -272,6 +272,11 @@ export const inSlice = (x, y) => { const c = sliceC(); return Math.hypot(x - c.x
 export const inKit = (x, y) => { const c = sliceC(); return Math.hypot(x - c.x, y - c.y) <= (SL.kitRadius || SL.radius); };
 const lin = hex => new T.Color(hex).toArray();
 const hash01 = (a, b) => { let h = Math.imul(a ^ 0x9E3779B9, 2654435761) ^ Math.imul(b + 0x7F4A7C15, 1597334677); h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
+// m29: lit shop fronts. MATERIAL: glass + painted-metal shop fronts; LIGHT: interior lamps seen through the glass at night. A shop picks one of 8 interior lights
+// from a seeded hash of its bay (so it never changes between visits): 0-2 warm tungsten (~2700 K), 3 warm white, 4-5 cooler fluorescent, 6-7 neon accent (magenta / cyan).
+// Same colour drives the window emission (shader) and the soft glow on the pavement in front (contact mesh). CAMERA: landscape 844x390 spawn view, 21:30.
+const SHOP_PAL = SETTINGS.shopLight.palette, SL_ = SETTINGS.shopLight;
+const shopPal = h => h < 0.5 ? Math.floor(h / 0.5 * 3) : h < 0.75 ? 3 : h < 0.9 ? 4 + (h < 0.825 ? 0 : 1) : 6 + (h < 0.95 ? 0 : 1);
 const chunkOf = (x, z) => { const k = KS.chunk, i = Math.floor(x / k), j = Math.floor(z / k), key = i * 100003 + j; let c = cells.get(key); if (!c) cells.set(key, c = { key, items: [], fills: [], cx: (i + 0.5) * k, cz: (j + 0.5) * k }); return c; };
 
 const SCEN = {};   // piece name -> { x, y, z, nx, nz, w }: centre, outward normal and width of its sign quad (piece space)
@@ -308,15 +313,15 @@ export function planKit(id, poly, h) {
     for (let k = 0; k < nb; k++) {
       const t = off0 + KS.bayWidth * (k + 0.5), px = A[0] + ux * t, py = A[1] + uy * t, gy = ground(px, py) - 0.05, wx = px, wz = -py;
       const ch = chunkOf(wx, wz), bs = seed * 131 + i * 17 + k;
-      let bayNeon = null;   // m21: the shop sign of this bay lights the wall and awning around it
+      let bayNeon = null, shopIt = null;   // m21: the shop sign of this bay lights the wall and awning around it
       const add = (piece, y, extra) => { const it = { piece, x: wx, y, z: wz, c: cs, s: sn, gy, tint, up: upI, sh: shI, uo: uOff, wall: wallC, awn: awnC, seed: bs * 13 + Math.round(y * 10), neon: bayNeon, ...extra }; ch.items.push(it); return it; };
       const flick = u => hash01(bs, u) < NEO.flickerShare ? hash01(bs, u + 40) : 0;   // 0 = steady, else a flicker phase
       add('skirt', gy, { floor: -1 });
-      { const pn = rng() < KS.canopyShare ? 'canopy' : 'awning', si = Math.floor(rng() * SIGN_UV.length), it = add(pn, gy, { floor: -1, sign: si, shop: hash01(bs, 1) < KS.litShops, flick: flick(9) });
+      { const pn = rng() < KS.canopyShare ? 'canopy' : 'awning', si = Math.floor(rng() * SIGN_UV.length), it = add(pn, gy, { floor: -1, sign: si, shop: hash01(bs, 1) < KS.litShops, pal: shopPal(hash01(bs, 22)), flick: flick(9) }); shopIt = it;
         bayNeon = neonAt(pn, it, wideK(si)); halo(bayNeon); }
       if (hash01(bs, 5) < KS.bladeShare) { const ri = Math.floor(hash01(bs, 6) * ROOF_UV.length), it = add('blade', gy + KS.bladeHeight, { floor: -1, sign: ri, roofSign: true, flick: flick(10), neon: null }); halo(neonAt('blade', it, roofK(ri))); }
       if (hash01(bs, 7) < KS.potShare) add('pots', gy, { floor: -1 });
-      aoBays.push([wx, gy, wz, cs, sn]);
+      aoBays.push([wx, gy, wz, cs, sn, shopIt.shop ? shopIt.pal : -1]);
       for (let f = 0; f < floors; f++) {
         const yy = gy + KS.groundHeight + f * KS.floorHeight; add('windows', yy, { floor: f });
         const dp = decoPiece({ c: cs, s: sn, x: wx, z: wz, uo: uOff, seed: bs * 13 + Math.round(yy * 10) }, PW, f, tint);
@@ -348,13 +353,16 @@ function kitMaterial(tex) {
   const plaster = plasterTexture(), fabric = fabricTexture();
   const m = new T.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, map: tex, roughness: KS.roughness, metalness: 0, bumpMap: plaster, bumpScale: SURF.bump });
   const wh = n => { const e = TEX.find(t => t.name === n); return e ? new T.Vector2(e.wm, e.hm) : new T.Vector2(12, 9.6); };
-  const U = { uNT: NT_U, tUp: { value: ATLAS.upDay }, tUpL: { value: ATLAS.upLight }, tSh: { value: ATLAS.shDay }, tShL: { value: ATLAS.shLight }, uUpWH: { value: [...Array(12).keys()].map(i => wh(UPPER[i % UPPER.length])) }, uShWH: { value: SHOPS.map(wh) }, uPh: { value: new T.Vector4(SURF.photoGain, SURF.photoLight, KS.groundHeight, 3.2 / KS.floorHeight) }, uKit: UK, uTone: UTONE, uNG: { value: new T.Vector4(NT.glowLo, NT.glowHi, NT.glowGain, 0) }, tPlaster: { value: plaster }, tFabric: { value: fabric }, uSurf: { value: new T.Vector4(SURF.plasterScale, SURF.stain, SURF.streak, SURF.baseDirt) }, uSurf2: { value: new T.Vector4(SURF.baseHeight, SURF.weaveScale, SURF.shutterPitch, SURF.grain) } };
+  const U = { uNT: NT_U, tUp: { value: ATLAS.upDay }, tUpL: { value: ATLAS.upLight }, tSh: { value: ATLAS.shDay }, tShL: { value: ATLAS.shLight }, uUpWH: { value: [...Array(12).keys()].map(i => wh(UPPER[i % UPPER.length])) }, uShWH: { value: SHOPS.map(wh) }, uPh: { value: new T.Vector4(SURF.photoGain, SURF.photoLight, KS.groundHeight, 3.2 / KS.floorHeight) }, uKit: UK, uTone: UTONE, uNG: { value: new T.Vector4(NT.glowLo, NT.glowHi, NT.glowGain, 0) }, uShopCol: { value: SHOP_PAL.map(c => new T.Vector3(...c)) }, uShopK: { value: new T.Vector4(SL_.gain, SL_.maskLo, SL_.maskHi, SL_.flickerDip) }, uShopTop: { value: new T.Vector2(...SL_.topFade) }, tPlaster: { value: plaster }, tFabric: { value: fabric }, uSurf: { value: new T.Vector4(SURF.plasterScale, SURF.stain, SURF.streak, SURF.baseDirt) }, uSurf2: { value: new T.Vector4(SURF.baseHeight, SURF.weaveScale, SURF.shutterPitch, SURF.grain) } };
   const bump = T.ShaderChunk.bumpmap_pars_fragment.replaceAll('vBumpMapUv', 'kitUV()').replaceAll('texture2D( bumpMap, ', 'kitBump( ').replace('vec2 dHdxy_fwd()', 'vec4 kitBump( vec2 p ) { return vec4( texture2D( bumpMap, p ).a * kitMask() ); } vec2 dHdxy_fwd()');
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aEmit; attribute vec2 aG; attribute vec3 aP; varying vec4 vEmit; varying vec3 vKW, vKN, vKP; varying vec2 vKG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEmit = aEmit; vKG = aG; vKP = aP; vKW = ( modelMatrix * vec4( position, 1.0 ) ).xyz; vKN = normalize( mat3( modelMatrix ) * normal );');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec4 vEmit; varying vec3 vKW, vKN, vKP; varying vec2 vKG; uniform vec2 uKit; uniform float uNT; float neonW( float w ) { if ( w < 1.5 ) return w; float ph = w - 2.0, ft = floor( uNT * ${NEO.flickerRate.toFixed(1)} + ph * 7.0 ), h = fract( sin( ft * 12.9898 + ph * 78.233 ) * 43758.5453 ); return h > 0.7 ? ${NEO.flickerDip.toFixed(2)} : 1.0; } uniform vec3 uTone; uniform sampler2D tUp, tUpL, tSh, tShL; uniform vec2 uUpWH[12], uShWH[3]; uniform vec4 uPh; vec3 phE = vec3( 0.0 ); uniform vec4 uNG; vec3 phGlow( vec3 e ) { float l = dot( e, vec3( 0.299, 0.587, 0.114 ) ); return e * smoothstep( uNG.x, uNG.y, l ) * uNG.z; }   // light map as a soft mask: only the bright window patches glow
+      varying vec4 vEmit; varying vec3 vKW, vKN, vKP; varying vec2 vKG; uniform vec2 uKit;
+      #define SHOPFL ${SL_.flickerShare.toFixed(2)}
+      uniform float uNT; float neonW( float w ) { if ( w < 1.5 ) return w; float ph = w - 2.0, ft = floor( uNT * ${NEO.flickerRate.toFixed(1)} + ph * 7.0 ), h = fract( sin( ft * 12.9898 + ph * 78.233 ) * 43758.5453 ); return h > 0.7 ? ${NEO.flickerDip.toFixed(2)} : 1.0; } uniform vec3 uTone; uniform sampler2D tUp, tUpL, tSh, tShL; uniform vec2 uUpWH[12], uShWH[3]; uniform vec4 uPh; vec3 phE = vec3( 0.0 ); uniform vec3 uShopCol[8]; uniform vec4 uShopK; uniform vec2 uShopTop; vec3 shG = vec3( 0.0 );
+      uniform vec4 uNG; vec3 phGlow( vec3 e ) { float l = dot( e, vec3( 0.299, 0.587, 0.114 ) ); return e * smoothstep( uNG.x, uNG.y, l ) * uNG.z; }   // light map as a soft mask: only the bright window patches glow
       uniform sampler2D tPlaster, tFabric; uniform vec4 uSurf, uSurf2;
       // photo facade: wall coordinates in metres -> one cell of the atlas, mirrored so there are no seams; the light atlas lights the real windows at night
       vec3 photoAlbedo( float kk ) {
@@ -366,6 +374,18 @@ function kitMaterial(tex) {
         vec4 rc = shop ? vec4( 0.0, ( 2.0 - float( ci ) ) * 0.33333, 1.0, 0.33333 ) : vec4( mod( float( ci ), 4.0 ) * 0.25, ( 2.0 - floor( float( ci ) / 4.0 ) ) * 0.33333, 0.25, 0.33333 );   // textures are flipY: canvas row 0 is the TOP third of v
         vec2 uv = rc.xy + m * rc.zw, dx = dFdx( uvw ) * rc.zw, dy = dFdy( uvw ) * rc.zw; vec3 c;
         if ( shop ) { c = textureGrad( tSh, uv, dx, dy ).rgb; phE = textureGrad( tShL, uv, dx, dy ).rgb; } else { c = textureGrad( tUp, uv, dx, dy ).rgb; phE = textureGrad( tUpL, uv, dx, dy ).rgb; }
+        // m29: shop interior light: only where the light map has window glass (R of the lamp colour x interior brightness from the day photo), shop colour from the seeded palette index carried in the kind value
+        if ( shop && uKit.x > 0.01 ) {
+          float pi = floor( ( kk - 11.0 ) * 10.0 + 0.5 );
+          if ( pi < 7.5 ) {
+            vec3 phB = textureGrad( tShL, uv, dx * 7.0, dy * 7.0 ).rgb;   // blurred light map: a soft wash over the whole glass area, not speckle
+            float lm = mix( dot( phB, vec3( 0.299, 0.587, 0.114 ) ), dot( phE, vec3( 0.299, 0.587, 0.114 ) ), 0.25 ), win = smoothstep( uShopK.y, uShopK.z, lm ) * ( 1.0 - smoothstep( uShopTop.x, uShopTop.y, vKG.y ) ) * smoothstep( 0.05, 0.3, vKG.y );
+            vec2 bc = floor( vKW.xz / 6.0 ); float bh = fract( sin( dot( bc, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
+            float fl = ( pi > 3.5 && bh < SHOPFL ) ? ( fract( sin( floor( uNT * 9.0 + bh * 40.0 ) * 12.9898 + bh * 78.233 ) * 43758.5453 ) > 0.72 ? uShopK.w : 1.0 ) : 1.0;   // a few fluorescent / neon shops stutter slightly
+            float dl = dot( c, vec3( 0.299, 0.587, 0.114 ) );
+            shG = uShopCol[int( pi )] * win * ( 0.7 + 0.8 * clamp( dl * 1.6, 0.0, 1.0 ) ) * uShopK.x * fl;
+          }
+        }
         // fix1: a photo is never shown bigger than its real size in metres (the uvw above is metres / photo metres, mirrored when the wall is longer);
         // close up (under ~12 m) the photo runs out of pixels, so fine render grain from the plaster texture (painted render) is mixed in to keep it crisp at 2 m
         float dN = length( cameraPosition - vKW ), dMix = smoothstep( 12.0, 2.0, dN );
@@ -398,7 +418,7 @@ function kitMaterial(tex) {
         roughnessFactor = clamp( roughnessFactor + kWall * ( pl2.a - 0.5 ) * 0.25 - kShut * 0.3 + kAwn * 0.1 - kWin * 0.6, 0.12, 1.0 );`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
         metalnessFactor = mix( metalnessFactor, 0.5, kWin );   // window glass picks up sky / room reflections from the environment map`)
-      .replace('#include <emissivemap_fragment>', 'vec3 emK = vEmit.rgb * uKit.x + kitTex.rgb * neonW( vEmit.w ) * uKit.y + phGlow( phE ) * uKit.x * uKit.x * uPh.y; float emM = max( emK.r, max( emK.g, emK.b ) ); emK *= min( 1.0, 1.15 / ( 0.35 + emM ) ) * mix( vec3( 1.0 ), vec3( 1.0, 0.9, 0.76 ), smoothstep( 0.7, 1.6, emM ) ); totalEmissiveRadiance += emK;   /* m24: lit shop glass rolls off at about 1.15 and warms toward amber, so the interior photo still reads instead of a flat white panel */');
+      .replace('#include <emissivemap_fragment>', 'vec3 emK = vEmit.rgb * uKit.x + kitTex.rgb * neonW( vEmit.w ) * uKit.y + phGlow( phE ) * uKit.x * uKit.x * uPh.y * ( kK > 10.5 ? 0.0 : 1.0 ); float emM = max( emK.r, max( emK.g, emK.b ) ); emK *= min( 1.0, 1.15 / ( 0.35 + emM ) ) * mix( vec3( 1.0 ), vec3( 1.0, 0.9, 0.76 ), smoothstep( 0.7, 1.6, emM ) ); totalEmissiveRadiance += emK + shG * uKit.x;   /* m29: shop interior light added after the roll-off, so it keeps its colour. m24: lit shop glass rolls off at about 1.15 and warms toward amber, so the interior photo still reads instead of a flat white panel */');
   };
   onTick(st => {
     const lum = st.facadeColor.r * 0.3 + st.facadeColor.g * 0.5 + st.facadeColor.b * 0.2;
@@ -410,17 +430,34 @@ function kitMaterial(tex) {
   return m;
 }
 
-// contact shadow: a soft dark strip on the pavement along every shop front (one mesh, one draw call)
+// contact shadow + (m29) light spill: one mesh, one draw call, the same quad per shop bay. Shadow = dark strip at the wall foot (as before); at night a lit shop also throws a
+// soft warm glow on the pavement in front of it (fake: no real lights). Premultiplied blend: out = glow + dst * (1 - shadow), so one pass does both.
+// MATERIAL: pavement / asphalt. LIGHT: the shop's own interior colour (SHOP_PAL), strongest at the glass, fading over spillDepth metres and out at the bay ends.
 function buildContact(scene) {
   if (!aoBays.length) return;
-  const n = aoBays.length, pos = new Float32Array(n * 4 * 3), col = new Float32Array(n * 4 * 4), idx = new Uint32Array(n * 6), W = SURF.contactWidth, A = SURF.contactAlpha;
-  aoBays.forEach(([x, gy, z, c, s], b) => {
-    const pts = [[-3, 0, A], [3, 0, A], [3, -W, 0], [-3, -W, 0]];   // local x, local z (front = -z), alpha
-    pts.forEach(([lx, lz, a], i) => { const v = b * 4 + i; pos[v * 3] = x + c * lx + s * lz; pos[v * 3 + 1] = gy + 0.1; pos[v * 3 + 2] = z - s * lx + c * lz; col[v * 4 + 3] = a; });
+  const n = aoBays.length, pos = new Float32Array(n * 4 * 3), att = new Float32Array(n * 4 * 4), idx = new Uint32Array(n * 6), W = SURF.contactWidth, D = SL_.spillDepth;
+  aoBays.forEach(([x, gy, z, c, s, pal], b) => {
+    const pts = [[-3, 0], [3, 0], [3, -D], [-3, -D]];   // local x, local z (front = -z)
+    pts.forEach(([lx, lz], i) => { const v = b * 4 + i; pos[v * 3] = x + c * lx + s * lz; pos[v * 3 + 1] = gy + 0.1; pos[v * 3 + 2] = z - s * lx + c * lz; att[v * 4] = lx / 3; att[v * 4 + 1] = -lz; att[v * 4 + 2] = pal; att[v * 4 + 3] = 0; });
     idx.set([b * 4, b * 4 + 2, b * 4 + 1, b * 4, b * 4 + 3, b * 4 + 2], b * 6);
   });
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('color', new T.BufferAttribute(col, 4)); g.setIndex(new T.BufferAttribute(idx, 1));
-  const mat = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('aS', new T.BufferAttribute(att, 4)); g.setIndex(new T.BufferAttribute(idx, 1));
+  const mat = new T.ShaderMaterial({
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneMinusSrcAlphaFactor,
+    uniforms: { uLit: UK, uCol: { value: SHOP_PAL.map(c => new T.Vector3(...c)) }, uPar: { value: new T.Vector4(W, SURF.contactAlpha, SL_.spillGain, D) }, uFade: { value: new T.Vector2(SL_.spillFadeFrom, SL_.spillFadeTo) } },
+    vertexShader: 'attribute vec4 aS; varying vec4 vS; varying vec3 vW; void main() { vS = aS; vec4 w = modelMatrix * vec4( position, 1.0 ); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `uniform vec2 uLit, uFade; uniform vec3 uCol[8]; uniform vec4 uPar; varying vec4 vS; varying vec3 vW;
+      void main() {
+        float d = vS.y, shadow = uPar.y * clamp( 1.0 - d / uPar.x, 0.0, 1.0 );
+        vec3 glow = vec3( 0.0 );
+        if ( vS.z > -0.5 && uLit.x > 0.01 ) {
+          float fall = 1.0 - smoothstep( 0.0, uPar.w, d ), side = 1.0 - smoothstep( 0.35, 1.0, abs( vS.x ) );
+          float far = 1.0 - smoothstep( uFade.x, uFade.y, distance( vW, cameraPosition ) );
+          glow = uCol[int( vS.z + 0.5 )] * fall * fall * side * far * uPar.z * uLit.x;
+        }
+        gl_FragColor = vec4( glow, shadow );
+      }`
+  });
   const mesh = new T.Mesh(g, mat); mesh.userData.noShadow = true; mesh.frustumCulled = false; mesh.renderOrder = 2; scene.add(mesh);
 }
 
@@ -442,14 +479,14 @@ function bake(ch, mode) {
       let u0 = P.uv[i * 2], u1 = P.uv[i * 2 + 1]; const k = P.kind[i], sc = P.col.subarray(i * 3, i * 3 + 3);
       let r = sc[0], g = sc[1], b = sc[2], er = 0, eg = 0, eb = 0, ew = 0, kc = k;
       if (k === SOLID && it.tint && it.piece.charCodeAt(0) !== 100) { const lm = r * 0.3 + g * 0.5 + b * 0.2; if (lm > 0.12) { const tl = it.tint[0] * 0.3 + it.tint[1] * 0.5 + it.tint[2] * 0.2 || 1, q = lm / tl * 0.6; r = r * 0.4 + it.tint[0] * q; g = g * 0.4 + it.tint[1] * q; b = b * 0.4 + it.tint[2] * q; } }   // trim takes the photo's colour
-      if (k === WALL) { r = g = b = 1; kc = it.floor === -1 ? PSHOP : PUP; }   // photo facade: the picture carries the colour
+      if (k === WALL) { r = g = b = 1; kc = it.floor === -1 ? PSHOP + (it.shop ? it.pal : 9) / 10 : PUP; }   // m29: PSHOP + palette/10 (9 = unlit)   // photo facade: the picture carries the colour
       else if (k === WALL2) { r = it.wall[0] * 0.6; g = it.wall[1] * 0.6; b = it.wall[2] * 0.6; }
       else if (k === AWN) { r = it.awn[0]; g = it.awn[1]; b = it.awn[2]; }
       else if (k === WIN) {
         if (hash01(it.seed, P.comp[i] + 11) < KS.litWindows) { r = LIT_W[0] * 0.4; g = LIT_W[1] * 0.4; b = LIT_W[2] * 0.4; er = LIT_W[0] * KS.windowNight; eg = LIT_W[1] * KS.windowNight; eb = LIT_W[2] * KS.windowNight; }
         else { r *= KS.darkWindow; g *= KS.darkWindow; b *= KS.darkWindow; }
       } else if (k === GLASS) {
-        if (it.shop) { r = g = b = 1; kc = PSHOP; }   // shop photo (its own lit windows at night)
+        if (it.shop) { r = g = b = 1; kc = PSHOP + it.pal / 10; }   // shop photo (its own lit windows at night)
         else { kc = SHUT; const q = 0.55 + hash01(it.seed, 3) * 0.5; r = 0.16 * q; g = 0.2 * q; b = 0.19 * q; }   // closed shop: roll-down shutter
       } else if (k === GLOW) { er = r * KS.glowNight; eg = g * KS.glowNight; eb = b * KS.glowNight; }
       else if (k === SIGN) { r = g = b = 1; ew = it.flick ? 2 + it.flick : 1; if (sg) { u0 = sg[0] + u0 * (sg[2] - sg[0]); u1 = sg[1] + u1 * (sg[3] - sg[1]); } }

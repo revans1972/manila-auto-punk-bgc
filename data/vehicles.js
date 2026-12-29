@@ -7,7 +7,7 @@
 // drive: multipliers on the base driving numbers in settings.js (vmax top speed, accel, turn = steering rate; 1 = the jeepney).
 // price: credits. ladder: 0 start .. 4. class names the race list / ride customers (races + customers per class are later cards).
 export const VEHICLES = [
-  { id: 'tricycle', cls: 'tricycle', name: 'Tricycle', model: 'tricycle', ladder: 0, price: 0, seats: 3, party: 6, repairK: 0.3, owned: true,
+  { id: 'tricycle', cls: 'tricycle', name: 'Tricycle', model: 'tricycle', ladder: 0, price: 0, seats: 3, party: 6, repairK: 0.125, owned: true,
     drive: { vmax: 0.64, accel: 0.78, turn: 1.35 }, customers: 'short cheap hops', note: 'Where everyone starts. Small, nippy, tight turns.' },
   { id: 'jeepney', cls: 'jeepney', name: 'Jeepney', model: 'jeepney', ladder: 1, price: 1800, seats: 16, party: 8, repairK: 1,
     drive: { vmax: 1, accel: 1, turn: 1 }, customers: 'families and market loads', note: 'Faster, bigger, more passengers. Earn it from ride requests.' },

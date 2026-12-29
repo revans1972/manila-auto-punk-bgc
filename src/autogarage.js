@@ -106,7 +106,7 @@ export function autoKeys(dt, real) {
 }
 
 // ---------------------------------------------------------------- the button + banner
-function menuTap() { if (auto.on) cancelAuto(); else if (!startAuto(false) && !canGo()) say(tr('auto_none'), '', false); }
+function menuTap() { if (auto.on) cancelAuto(); else if (!startAuto(false)) say(tr('auto_none'), '', false); }   // MENU: GO TO GARAGE at ANY damage level (Rod 29 Dec)
 function ui() {
   if (!el) return;
   menuEl = menuEl || document.getElementById('gogarb');
@@ -133,5 +133,7 @@ export function initAutoGarage() {
   el = d.createElement('div'); el.id = 'gogar'; d.body.appendChild(el); tap(el, toggle);
   fadeEl = d.createElement('div'); fadeEl.id = 'gofade'; d.body.appendChild(fadeEl);
   ui();
+  // opened with a wrecked vehicle: start AT the nearest garage with the workshop screen open (Rod 29 Dec: he could not find the garage)
+  if (st.damage >= 100 && garages.length) { const g = nearestGarage().g; st.x = g.x; st.y = g.y; st.a = Math.atan2(g.vy, g.vx); st.v = 0; g.inhibit = true; openWorkshop(g.name); }
 }
 export const autoDbg = { teleport, menu: menuTap, auto, start: startAuto, cancel: cancelAuto, path: () => pts.map(p => [+p[0].toFixed(1), +p[1].toFixed(1)]), idx: () => idx };

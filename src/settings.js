@@ -346,7 +346,7 @@ export const SETTINGS = {
     limpSpeed: 4.1,                   // m/s = 14.8 km/h: top speed at 100 %
     limpAccel: 3.4,                   // m/s2 at 100 %
     topSpeedLoss: 0.22,               // fraction of top speed lost between 50 % and 99 %
-    pull: 0.2,                        // rad/s of steering drift at 100 % (towards the damaged side), 0.35 of it from 75 %
+    pull: 0.035,                       // rad/s of steering drift at 100 % (towards the damaged side), 0.35 of it from 75 %
     dent: { depth: 0.2, radius: 1.15, radiusGrow: 0.9, max: 0.4, scuff: 2.1, dark: 1.6, grime: 0.0028, maxHits: 16 },   // metres; dark = how much the paint darkens at the centre of a hit
     bumperDrop: [0.3, 0.46],          // metres the loose end of the bumper hangs at 75 % and 100 %
     smoke: { max: 48, rate: [14, 26], size: [0.8, 2.1], life: 1.6, rise: 1.0, grey: [0.55, 0.57, 0.6], black: [0.04, 0.04, 0.05], alpha: 1.0, vent: [0, 1.5, -2.4] },

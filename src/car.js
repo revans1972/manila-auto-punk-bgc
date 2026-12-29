@@ -109,7 +109,7 @@ export function step(dt, keys) {
   st.turn = steer * Math.min(1.6, Math.max(Math.abs(st.v) / 10, VEH.drive.turn > 1 ? Math.min(0.9, Math.abs(st.v) / 3.5) : 0)) * FX.turn * VEH.drive.turn * (st.v < -0.5 ? -1 : 1);   // a tricycle turns tight even when slow
   const a0 = st.a;
   st.a += st.turn * dt * (1 - 0.3 * Math.min(1, Math.abs(st.v) / D.boostVmax));
-  if (st.damage >= 75) st.a -= dmgInfo.side * DM.pull * (limp ? 1 : 0.35) * Math.min(1, Math.abs(st.v) / 3) * dt * (st.v < 0 ? -1 : 1);   // bent steering: drifts to the damaged side
+  if (st.damage >= 75) st.a -= dmgInfo.side * DM.pull * (st.auto ? 0 : 1) * Math.min(1, Math.abs(st.v) / 3) * dt * (st.v < 0 ? -1 : 1);   // bent steering: drifts to the damaged side
   if (st.a !== a0 && overlaps(st.x, st.y, st.a) && !overlaps(st.x, st.y, a0)) st.a = a0;   // robot1: turning must not swing the body into a wall (it used to, and then nothing could move it); if it was already inside, let it turn
   const accel = SLOW ? 6 : (D.accel * FX.accel * VEH.drive.accel + (boosting ? D.boostAccel * VEH.drive.accel : 0)) * (limp ? DM.limpAccel / D.accel : 1), rev = SLOW ? 4 : D.reverseAccel;
   const vmax = SLOW ? 5 : limp ? DM.limpSpeed : (boosting ? D.boostVmax * (0.6 + 0.4 * VEH.drive.vmax) : D.vmax * FX.vmax * VEH.drive.vmax) * (1 - dloss) * (1 - Math.min(0.4, st.load * SETTINGS.rides.cram.slowPerHead)), vmin = SLOW ? -2 : D.vmin;

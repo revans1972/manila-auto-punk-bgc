@@ -17,7 +17,7 @@ import { t, tr, tx } from './i18n.js';
 import { drawBadge } from './badge.js';
 
 const C = SETTINGS.credits, d = document;
-const RP = () => Math.max(1, Math.round(C.repairPerPct * current().repairK));   // repair price per 1 % follows the vehicle (a tricycle is cheap to mend)
+const RP = () => Math.max(0.05, C.repairPerPct * current().repairK);   // repair price per 1 % follows the vehicle (a tricycle is cheap to mend)
 export const workshop = { open: false, busy: false, name: '', tab: 'repair', job: null };
 let panel, els = {}, cur = 0;
 
@@ -35,6 +35,7 @@ body.land #wsp{left:max(8px,env(safe-area-inset-left,0px));right:auto;top:6px;bo
 #wstabs div.sel{border-color:#ffb02e;background:#ffb02e33;color:#fff}
 .wsbtn{display:block;margin:6px 0;padding:11px 8px;border-radius:11px;text-align:center;border:2px solid #ffb02e;background:#ffb02e2a;color:#fff;font:900 14px/16px sans-serif;touch-action:manipulation}
 .wsbtn small{display:block;font:600 10px/12px sans-serif;color:#ffe1a8;margin-top:2px}
+.wsbtn.big{padding:20px 8px;font:900 18px/22px sans-serif;border-width:3px}.wsbtn.big small{font-size:12px;line-height:14px}
 .wsbtn.dim{opacity:.38;border-color:#ffffff44;background:#ffffff0d}
 .wsbtn.alt{border-color:#4dff7a;background:#4dff7a22}
 .wsbar{height:12px;border-radius:6px;background:#ffffff1c;overflow:hidden;margin:4px 0}
@@ -70,7 +71,7 @@ function startJob(type) {
   if (workshop.busy || st.damage <= 0.5) return;
   const from = st.damage;
   if (type === 'full') { const p = price(from); if (!spend(p, tr('ws_repair'))) { msg(tr('ws_broke')); return; } workshop.job = { type, from, to: 0, T: C.repairTime, t: 0, last: 0 }; }
-  else if (type === 'part') { const pct = Math.min(from, Math.floor(credits() / RP())); if (pct < 1 || !spend(pct * RP(), tr('ws_repair'))) return; workshop.job = { type: 'full', from, to: from - pct, T: C.repairTime * pct / Math.max(from, 1) + 0.8, t: 0, last: 0 }; }
+  else if (type === 'part') { const cr = credits(), pct = Math.min(from, cr / RP()); if (pct < 1 || !spend(Math.min(cr, Math.ceil(pct * RP())), tr('ws_repair'))) return; workshop.job = { type: 'full', from, to: from - pct, T: C.repairTime * pct / Math.max(from, 1) + 0.8, t: 0, last: 0 }; }
   else { if (from <= C.patchTo + 0.5) return; workshop.job = { type, from, to: C.patchTo, T: C.patchTime, t: 0, last: 0 }; }
   workshop.busy = true; render();
 }
@@ -92,16 +93,18 @@ function render() {
   const b = els.body; b.innerHTML = ''; els.fill = els.jobtxt = els.msg = null;
   if (workshop.tab === 'repair') {
     const dmg = st.damage, p = price(dmg), can = credits() >= p;
-    $c('div', 'wsnote', dmg > 0.5 ? tr('ws_price', { n: RP() }) : tr('ws_nothing'), b);
+    $c('div', 'wsnote', dmg > 0.5 ? tr('ws_price', { n: +RP().toFixed(1) }) : tr('ws_nothing'), b);
     const bar = $c('div', 'wsbar', '<i style="width:' + dmg.toFixed(0) + '%;background:' + (dmg > 66 ? '#f33' : dmg > 33 ? '#fa0' : '#3e8') + '"></i>', b); void bar;
     if (workshop.busy) {
       const j = workshop.job; const bb = $c('div', 'wsbar', '<i style="width:0%;background:#ffb02e"></i>', b); els.fill = bb.firstChild; els.jobtxt = $c('div', 'wsnote', '', b); void j;
     } else if (dmg > 0.5) {
-      const a = $c('div', 'wsbtn' + (can ? '' : ' dim'), tr('ws_full') + '  -  ' + p + ' ' + tr('credits') + '<small>' + (can ? tr('ws_full_sub', { n: C.repairTime }) : tr('ws_short', { n: p - credits() })) + '</small>', b, () => startJob('full'));
-      void a;
-      const afford = Math.min(Math.floor(dmg), Math.floor(credits() / RP()));
-      if (!can && afford >= 3) $c('div', 'wsbtn', tr('ws_repair') + ' ' + afford + '%  -  ' + afford * RP() + ' ' + tr('credits') + '<small>' + tr('ws_afford') + '</small>', b, () => startJob('part'));
-      if (dmg > C.patchTo + 0.5) $c('div', 'wsbtn alt' + (can ? ' dim' : ''), tr('ws_patch', { n: C.patchTo }) + '<small>' + tr('ws_patch_sub', { s: C.patchTime }) + '</small>', b, () => { if (!can) startJob('patch'); else msg(tr('ws_can_afford')); });
+      // ONE big REPAIR button (Rod 29 Dec 13:45): full repair for the fee shown; short of credits it becomes 'REPAIR WHAT I CAN AFFORD' (all credits buy the same share of the damage);
+      // only with too few credits to buy even 1 % does the free patch-up (to a drivable level) appear - nobody is ever stuck.
+      const afford = Math.min(dmg, credits() / RP());
+      if (can) $c('div', 'wsbtn big', tr('ws_repair') + '  -  ' + p + ' ' + tr('credits') + '<small>' + tr('ws_full_sub', { n: C.repairTime }) + '</small>', b, () => startJob('full'));
+      else if (afford >= 1) $c('div', 'wsbtn big', tr('ws_afford_btn') + '  -  ' + credits() + ' ' + tr('credits') + '<small>' + tr('ws_afford_sub', { n: Math.floor(afford) }) + '</small>', b, () => startJob('part'));
+      if (!can && afford < 1 && dmg > C.patchTo + 0.5) $c('div', 'wsbtn big alt', tr('ws_patch', { n: C.patchTo }) + '<small>' + tr('ws_patch_sub', { s: C.patchTime }) + '</small>', b, () => startJob('patch'));
+      if (!can && afford < 1) $c('div', 'wsnote', tr('ws_short', { n: p - credits() }), b);
     }
     els.msg = $c('div', 'wsmsg', '', b);
     $c('div', 'wsnote', tr('ws_drive_out'), b);

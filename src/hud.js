@@ -3,6 +3,7 @@
 // MAP / RACE / GARAGE / SOUND / EXIT / FULL SCREEN / quality readout. The round mini-map is a small disc in the top-right corner under MENU
 // (never on the road); tap it to fold it to a small chip, tap the chip to bring it back (remembered).
 // Self-tests (used by check/check.py): window.__hudOverlaps(), __hudSmall(), __hudCovered().
+import { resetSave } from './save.js';
 import { free, setFree } from './career.js';
 import { setArrows, ride } from './rides.js';
 import { t, getLang, setLang, translateDom } from './i18n.js';
@@ -48,10 +49,11 @@ body #menub.open{background:#0ff4;border-color:#fff}
 #hudbd{position:fixed;inset:0;z-index:36;display:none;background:#0006;touch-action:none}
 #hudmenu{position:fixed;z-index:40;display:none;top:calc(var(--T) + 50px);right:var(--R);width:min(300px,calc(100vw - 16px));box-sizing:border-box;max-height:calc(var(--vh,100vh) - var(--T) - 58px);overflow-y:auto;-webkit-overflow-scrolling:touch;background:#0b0818f2;border:2px solid #2fe6ff;border-radius:14px;padding:8px;color:#e8f6ff;font:12px/1.3 sans-serif;grid-template-columns:1fr 1fr;gap:8px}
 #hudmenu.on,#hudbd.on{display:grid}
-body.land #hudmenu{width:min(580px,calc(var(--vw,100vw) - 16px));grid-template-columns:repeat(5,1fr)}body.land #hudstat{grid-column:1/6}body.land #hudmenu .fs2{grid-column:auto}body.land #hudmenu .wide{grid-column:auto}#hudbd.on{display:block}
+body.land #hudmenu{width:min(660px,calc(var(--vw,100vw) - 16px));grid-template-columns:repeat(6,1fr)}body.land #hudstat{grid-column:1/7}body.land #hudmenu .fs2{grid-column:auto}body.land #hudmenu .wide{grid-column:auto}#hudbd.on{display:block}
 #hudmenu .mb,#hudmenu #mapbtn,#hudmenu #garb,#hudmenu #sndb,#hudmenu #exitb{position:static!important;display:block;box-sizing:border-box;min-width:0;width:auto!important;height:46px!important;margin:0;padding:0 8px;border-radius:10px;text-align:center;line-height:42px!important;font:800 13px/42px sans-serif!important;user-select:none;-webkit-user-select:none;touch-action:manipulation;opacity:1!important;transform:none!important;bottom:auto!important}
 #hudmenu .mb{white-space:nowrap;overflow:hidden;background:#7a5cff33;border:2px solid #7a5cff;color:#e6dcff}
 #hudmenu .wide{grid-column:1/3}
+#hudmenu #againb{background:#ff4d3d33;border-color:#ff4d3d;color:#ffd6d0}
 #hudstat{grid-column:1/3;font:11px/1.45 ui-monospace,Consolas,monospace;color:#bfe;background:#ffffff10;border-radius:8px;padding:6px 8px;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
 #startov{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(ellipse at 50% 60%,#3a0f55ee,#07040ff2);color:#e8f6ff;font-family:sans-serif;text-align:center;padding:8px;box-sizing:border-box}
 #startov h1{margin:0;font:900 clamp(20px,6vh,34px)/1.1 sans-serif;letter-spacing:2px;color:#fff;text-shadow:0 0 14px #ff3df2}
@@ -142,6 +144,7 @@ function build() {
   const fr = mk('div', 'freeb', free ? t('menu_career') : t('menu_free'), menu, 'mb'), ar = mk('div', 'arrowb', t('menu_arrows') + (ride.arrows ? ' ' + t('on') : ' ' + t('off')), menu, 'mb'), lg = mk('div', 'langb', t('menu_wika'), menu, 'mb');
   tap(fr, () => setFree(!free)); tap(ar, () => { setArrows(!ride.arrows); ar.textContent = t('menu_arrows') + (ride.arrows ? ' ' + t('on') : ' ' + t('off')); }); tap(lg, () => { setLang(getLang() === 'en' ? 'tl' : 'en'); location.reload(); });
   const gg = mk('div', 'gogarb', t('auto_go'), menu, 'mb'); tap(gg, () => { window.__game.auto.menu(); setMenu(false); });
+  const sa = mk('div', 'againb', t('menu_again'), menu, 'mb'); let saT = 0; tap(sa, () => { if (!saT) { sa.textContent = t('menu_again_sure'); saT = setTimeout(() => { saT = 0; sa.textContent = t('menu_again'); }, 3500); } else { clearTimeout(saT); try { sessionStorage.removeItem('manila-ng'); } catch (x) { /* ignore */ } resetSave(); location.reload(); } });
   const fm = mk('div', 'fsmenu', t('menu_full'), menu, 'mb fs2'); const cp = mk('div', 'statcopy', t('menu_copy'), menu, 'mb');
   mk('div', 'hudstat', '', menu); // readout after its copy button
   cp.classList.add('wide');
@@ -171,7 +174,7 @@ function startOverlay() {
 // ---------- self-tests ----------
 const GROUPS = ['phone', 'gogar', 'swapb', 'raceb', 'dmg', 'racehud', 'speed', 'clock', 'menub', 'fsb', 'minitog', 'minilab', 'left', 'right', 'gasb', 'brkb', 'boostb', 'hornb', 'mini', 'credit', 'hornlab', 'turnhint', 'wallet', 'gobanner'];
 const CONTROLS = ['swapb', 'raceb', 'minitog', 'menub', 'fsb', 'left', 'right', 'gasb', 'brkb', 'boostb', 'hornb'];
-const MENU_ITEMS = ['mapbtn', 'garb', 'gogarb', 'sndb', 'exitb', 'freeb', 'arrowb', 'langb', 'fsmenu', 'statcopy', 'hudstat'];
+const MENU_ITEMS = ['mapbtn', 'garb', 'gogarb', 'sndb', 'exitb', 'freeb', 'arrowb', 'langb', 'againb', 'fsmenu', 'statcopy', 'hudstat'];
 function visibleRect(id) {
   const e = $(id); if (!e) return null; const cs = getComputedStyle(e);
   if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < 0.05) return null;
@@ -192,12 +195,12 @@ window.__hudOverlaps = function () {
 };
 /** touch controls smaller than 44 css px */
 window.__hudSmall = function () {
-  const out = []; for (const id of (menuOpen ? ['menub', 'fsb', 'mapbtn', 'garb', 'sndb', 'exitb', 'freeb', 'arrowb', 'langb', 'fsmenu', 'statcopy'] : CONTROLS)) { const r = visibleRect(id); if (r && Math.min(r.width, r.height) < 43.5) out.push([id, Math.round(r.width), Math.round(r.height)]); }
+  const out = []; for (const id of (menuOpen ? ['menub', 'fsb', 'mapbtn', 'garb', 'sndb', 'exitb', 'freeb', 'arrowb', 'langb', 'againb', 'fsmenu', 'statcopy'] : CONTROLS)) { const r = visibleRect(id); if (r && Math.min(r.width, r.height) < 43.5) out.push([id, Math.round(r.width), Math.round(r.height)]); }
   return out;
 };
 /** controls whose centre is covered by something else (a thumb would hit the wrong thing) */
 window.__hudCovered = function () {
-  const out = []; for (const id of (menuOpen ? ['menub', 'mapbtn', 'garb', 'sndb', 'exitb', 'freeb', 'arrowb', 'langb', 'fsmenu', 'statcopy'] : CONTROLS)) { const r = visibleRect(id), e = $(id); if (!r) continue;
+  const out = []; for (const id of (menuOpen ? ['menub', 'mapbtn', 'garb', 'sndb', 'exitb', 'freeb', 'arrowb', 'langb', 'againb', 'fsmenu', 'statcopy'] : CONTROLS)) { const r = visibleRect(id), e = $(id); if (!r) continue;
     const t = d.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (!t || !(t === e || e.contains(t))) out.push([id, t ? (t.id || t.tagName) : null]); }
   return out;
 };

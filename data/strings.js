@@ -26,7 +26,7 @@ export const STRINGS = {
     menu_copy: 'COPY',
     copied: 'COPIED',
     copy_failed: 'COPY FAILED',
-    auto_go: 'GO TO GARAGE', auto_cancel: 'CANCEL', auto_driving: 'Driving to garage...', auto_tap: 'tap to cancel', auto_limp: 'Limping to the garage...', auto_none: 'Garage drive from 50% damage',
+    auto_go: 'GO TO GARAGE', auto_cancel: 'CANCEL', auto_driving: 'Driving to garage...', auto_tap: 'tap to cancel', auto_limp: 'Limping to the garage...', auto_none: 'No garage found',
     menu_map: 'MAP',
     start_sub: 'BGC, all 24 hours. Tap to play.',
     start_play: 'PLAY',
@@ -90,6 +90,8 @@ export const STRINGS = {
     ws_full_sub: 'Back to 0% damage in {n} s',
     ws_short: 'You are {n} credits short',
     ws_afford: 'All you can afford right now',
+    ws_afford_btn: 'REPAIR WHAT I CAN AFFORD', ws_afford_sub: 'Fixes {n}% of the damage with all your credits',
+    menu_again: 'START AGAIN', menu_again_sure: 'TAP AGAIN: WIPE SAVE',
     ws_patch: 'FREE PATCH-UP to {n}%',
     ws_patch_sub: 'Slow ({s} s) and free - you are never stuck',
     ws_can_afford: 'You can afford the full repair',
@@ -207,6 +209,10 @@ export const STRINGS = {
     ws_full_sub: 'Balik sa 0% pinsala sa {n} s',   // jen?
     ws_short: 'Kulang ka ng {n} credits',   // jen?
     ws_afford: 'Lahat ng kaya mo ngayon',   // jen?
+    ws_afford_btn: 'AYUSIN ANG KAYA KO',   // jen?
+    ws_afford_sub: 'Aayusin ang {n}% ng pinsala gamit ang lahat ng credits mo',   // jen?
+    menu_again: 'ULITIN MULA UMPISA',   // jen?
+    menu_again_sure: 'PINDUTIN ULIT: BURAHIN',   // jen?
     ws_patch: 'LIBRENG PANSAMANTALANG AYOS hanggang {n}%',   // jen?
     ws_patch_sub: 'Mabagal ({s} s) at libre - hindi ka mapapako',   // jen?
     ws_can_afford: 'Kaya mo ang buong ayos',   // jen?

@@ -182,6 +182,7 @@ export const SETTINGS = {
     photoTint: 0.5, photoDay: 1.0, photoRef: 0.6,   // photo walls: how much of the time-of-day colour tints them, overall brightness
     decoShare: 0.5, trimTint: 0.85,   // share of photo windows that get a balcony / air-con / hood; trim colour = photo average x this
     balconyShare: 0.22,          // share of upper bays that are balcony pieces (rest are plain window bays)
+    awnMaxDepth: 1.4, awnMinY: 2.4,   // m30: awning / canopy cloth: deepest it may stand out from the wall, lowest edge height above the shop floor
     canopyShare: 0.4,            // share of shop bays with the canopy design (rest have the striped awning)
     litWindows: 0.5,             // share of windows lit at night (stable per window)
     litShops: 0.8,               // share of shop glass lit at night

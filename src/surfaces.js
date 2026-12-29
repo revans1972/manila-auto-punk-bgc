@@ -39,8 +39,10 @@ let fabric = null;
 export function fabricTexture() {
   if (fabric) return fabric;
   const N = 128, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), rng = mulberry32(0xFAB12C);
-  g.fillStyle = '#808080'; g.fillRect(0, 0, N, N);
-  for (let y = 0; y < N; y += 2) for (let x = 0; x < N; x += 2) { const over = ((x + y) >> 1) % 2 === 0, v = over ? 150 + rng() * 40 : 90 + rng() * 40; g.fillStyle = `rgb(${v | 0},${v | 0},${v | 0})`; g.fillRect(x, y, 2, 2); }
+  // m30: smooth canvas, no checker. Fine vertical warp ribs (8 px period, soft sine) + a faint weft ripple + gentle slub noise; mean 0.5 so the cloth keeps its own colour. Mipmapped (finish()).
+  const im = g.createImageData(N, N), sl = wrapNoise(N, N, 16, rng);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const v = 128 + 12 * Math.sin(x * Math.PI / 4) + 5 * Math.sin(y * Math.PI / 4 + 1) + (sl(x, y) - 0.5) * 18, i = (y * N + x) * 4; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
+  g.putImageData(im, 0, 0);
   fabric = finish(c, false); return fabric;
 }
 

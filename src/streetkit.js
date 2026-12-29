@@ -93,6 +93,18 @@ function preparePiece(gltf, pname) {
     const mat = m.material, name = mat.name;
     parts.push({ name, kind: kindOf(name), geo: g, col: (kindOf(name) === GLOW && mat.emissive.getHex() ? mat.emissive : mat.color).toArray() });
   });
+  // m30: awnings smaller and higher. MATERIAL: striped canvas on a light frame. CAMERA: free cam 2.2 m high, 20 m away, 60 deg; chase cam. Depth squashed toward the wall to <= awnMaxDepth,
+  // whole cloth lifted so its lowest edge is >= awnMinY (clear of heads, and out of the frame's top third at street camera).
+  { const cl = pname === 'awning' ? parts.filter(p => p.name === 'awn_a' || p.name === 'awn_b') : [];
+    if (cl.length) {
+      const b = bboxOf(cl.map(p => p.geo)), wallZ = b[5], depth = wallZ - b[4], k = depth > KS.awnMaxDepth ? KS.awnMaxDepth / depth : 1, lift = Math.max(0, KS.awnMinY - b[2]);
+      for (const p of cl) { const P = p.geo.attributes.position; for (let i = 0; i < P.count; i++) P.setXYZ(i, P.getX(i), P.getY(i) + lift, wallZ + (P.getZ(i) - wallZ) * k); p.geo.computeBoundingBox(); }
+      if (window.__awnLog) console.log('awn', pname, depth.toFixed(2), k.toFixed(2), lift.toFixed(2));
+    }
+    if (pname === 'canopy') {   // the tin canopy stands 2.3 m out: squash everything that sticks out past the wall plane (z < -0.1) to the same depth limit; its slab is already above 2.8 m
+      const all = parts.map(p => p.geo), b = bboxOf(all), k = Math.min(1, KS.awnMaxDepth / (-0.1 - b[4]));
+      for (const g of all) { const P = g.attributes.position; for (let i = 0; i < P.count; i++) if (P.getZ(i) < -0.1) P.setZ(i, -0.1 + (P.getZ(i) + 0.1) * k); }
+    } }
   // window components (each pane lights on its own): per mesh. hi = full detail, mid = without frames, trims, plants
   const accs = { hi: new Acc(), mid: new Acc(), ph: new Acc() }, drops = { hi: KS.hiDrop, mid: [...KS.hiDrop, ...KS.midDrop], ph: [...KS.hiDrop, ...KS.midDrop, ...(pname === 'windows' ? ['window', 'trim', 'frame', 'awn_a', 'awn_b'] : pname === 'balcony' ? ['window'] : [])] };   // ph: upper floors over a photo facade: no kit windows (the photo has them), only what sticks out
   const winComps = [];
@@ -435,11 +447,13 @@ function kitMaterial(tex) {
 // MATERIAL: pavement / asphalt. LIGHT: the shop's own interior colour (SHOP_PAL), strongest at the glass, fading over spillDepth metres and out at the bay ends.
 function buildContact(scene) {
   if (!aoBays.length) return;
-  const n = aoBays.length, pos = new Float32Array(n * 4 * 3), att = new Float32Array(n * 4 * 4), idx = new Uint32Array(n * 6), W = SURF.contactWidth, D = SL_.spillDepth;
+  const n = aoBays.length, N2 = n * 2, pos = new Float32Array(N2 * 4 * 3), att = new Float32Array(N2 * 4 * 4), idx = new Uint32Array(N2 * 6), W = SURF.contactWidth, D = SL_.spillDepth, DA = KS.awnMaxDepth + 0.5;
   aoBays.forEach(([x, gy, z, c, s, pal], b) => {
-    const pts = [[-3, 0], [3, 0], [3, -D], [-3, -D]];   // local x, local z (front = -z)
-    pts.forEach(([lx, lz], i) => { const v = b * 4 + i; pos[v * 3] = x + c * lx + s * lz; pos[v * 3 + 1] = gy + 0.1; pos[v * 3 + 2] = z - s * lx + c * lz; att[v * 4] = lx / 3; att[v * 4 + 1] = -lz; att[v * 4 + 2] = pal; att[v * 4 + 3] = 0; });
-    idx.set([b * 4, b * 4 + 2, b * 4 + 1, b * 4, b * 4 + 3, b * 4 + 2], b * 6);
+    for (let k = 0; k < 2; k++) {   // k 0 = wall-foot strip + night glow, k 1 = m30: soft shadow of the awning on the pavement (baked gradient decal, multiply: no real light)
+      const bb = b * 2 + k, DD = k ? DA : D, pts = [[-3, 0], [3, 0], [3, -DD], [-3, -DD]];   // local x, local z (front = -z)
+      pts.forEach(([lx, lz], i) => { const v = bb * 4 + i; pos[v * 3] = x + c * lx + s * lz; pos[v * 3 + 1] = gy + 0.1 + k * 0.01; pos[v * 3 + 2] = z - s * lx + c * lz; att[v * 4] = lx / 3; att[v * 4 + 1] = -lz; att[v * 4 + 2] = k ? -1 : pal; att[v * 4 + 3] = k; });
+      idx.set([bb * 4, bb * 4 + 2, bb * 4 + 1, bb * 4, bb * 4 + 3, bb * 4 + 2], bb * 6);
+    }
   });
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('aS', new T.BufferAttribute(att, 4)); g.setIndex(new T.BufferAttribute(idx, 1));
   const mat = new T.ShaderMaterial({
@@ -449,6 +463,7 @@ function buildContact(scene) {
     fragmentShader: `uniform vec2 uLit, uFade; uniform vec3 uCol[8]; uniform vec4 uPar; varying vec4 vS; varying vec3 vW;
       void main() {
         float d = vS.y, shadow = uPar.y * clamp( 1.0 - d / uPar.x, 0.0, 1.0 );
+        if ( vS.w > 0.5 ) shadow = 0.34 * ( 1.0 - smoothstep( 0.62, 1.0, abs( vS.x ) ) ) * smoothstep( 0.0, 0.35, d ) * ( 1.0 - smoothstep( 0.6, 1.9, d ) );   // m30 awning shadow: soft all round, darkest just out from the wall
         vec3 glow = vec3( 0.0 );
         if ( vS.z > -0.5 && uLit.x > 0.01 ) {
           float fall = 1.0 - smoothstep( 0.0, uPar.w, d ), side = 1.0 - smoothstep( 0.35, 1.0, abs( vS.x ) );

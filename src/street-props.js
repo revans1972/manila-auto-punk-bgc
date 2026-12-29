@@ -1,6 +1,7 @@
 // Street life (card m06): instanced street lamps with soft road decals, trees in parks and along
 // wide avenues, bus/jeepney stop shelters, bollards, bins, and tangled overhead wires.
 // Everything stays on the pavement; nothing blocks the driving line.
+import { buildBlobs } from './blobs.js';
 import { registerKnock, addKnockProps } from './knock.js';
 import * as T from '../vendor/three.module.min.js';
 import { ground, D, roadWidth, roadDist, findSpawn, addHard } from './world.js';
@@ -388,6 +389,16 @@ export function addStreetProps(scene) {
   fill(lampMesh, lamps, 2000);
   fill(lanternMesh, lamps, 2000);
   fill(poolMesh, pools, 2000);
+  { // m30: soft contact shadows under lamps, bins, bollards, shelters and trees / shrubs near the slice (blobs.js: one mesh)
+    const sp = SETTINGS.slice.spawn, near = m => Math.hypot(m.elements[12] - sp.x, -m.elements[14] - sp.y) < 450, B = [];
+    const put = (m, rx, rz, a, rot) => { if (near(m)) B.push({ x: m.elements[12], y: -m.elements[14], rx, rz, rot: rot || 0, a }); };
+    for (const m of lamps.slice(0, 2000)) put(m, 0.5, 0.5, 0.55);
+    for (const m of bins.slice(0, 200)) put(m, 0.55, 0.55, 0.6);
+    for (const m of bollards.slice(0, 600)) put(m, 0.32, 0.32, 0.5);
+    for (const m of stops.slice(0, 120)) put(m, 1.5, 0.9, 0.5, -Math.atan2(m.elements[8], m.elements[0]));
+    for (const m of trees.slice(0, 1200)) { const sc = Math.hypot(m.elements[0], m.elements[2]); put(m, 0.9 * sc, 0.9 * sc, 0.5); }
+    buildBlobs(scene, B);
+  }
   // card m23: four plant varieties (trees.js), chosen per position; slice trees already carry their kind
   const items = [], sliceSet = new Set();
   for (const t of sliceTrees(lamps)) { trees.push(t.m); sliceSet.add(t.m); items.push({ m: t.m, kind: t.kind }); }

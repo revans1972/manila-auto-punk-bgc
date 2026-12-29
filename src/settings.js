@@ -387,7 +387,8 @@ export const SETTINGS = {
   // ---- far skyline (card bs2): one merged low-detail mesh of the tall buildings, flat walls with a baked window texture, lit windows at night, haze at the foot ----
   // MATERIALS: tinted curtain glass (rough 0.5, metal 0.1) with a dark spandrel row per floor. LIGHT: day sun colour from daycycle (facadeColor); at night windows glow warm tungsten / cool white.
   // CAMERA: seen from 400-1000 m away, driver height up to 60 m high; the fog (160-1000 m) tints it further.
-  farSkyline: { minH: 34, inset: 0.9, winW: 3.2, winH: 3.6, hazeFoot: 90, hazeAmount: 0.42, glow: 0.9, tints: [0xc9dcec, 0xb4d6c8, 0xe8d3b6, 0xaebccc, 0xd0e4ea, 0xc3c9d6] },
+  farSkyline: { minH: 34, inset: 0.9, winW: 3.2, winH: 3.6, hazeFoot: 90, hazeAmount: 0.42, glow: 0.9, tints: [0xc9dcec, 0xb4d6c8, 0xe8d3b6, 0xaebccc, 0xd0e4ea, 0xc3c9d6],
+    lowTints: [0xe6d2b4, 0xd9b8a0, 0xc9c4b8, 0xb8c4cc, 0xe0c9a0, 0xc7a99a], roofs: [0x8a5a44, 0x7c7f84, 0x9a948a, 0x5f7a5a, 0x6e7c88, 0xa06a4c] },   // m32: low-rise infill walls (warm plaster) and roofs (rust tin, concrete, green)
   // ---- people (card t_caeb792c): MPFB-made pedestrians, one skinned mesh each (3.4k tris near, 0.9k far), walking the slice pavements ----
   people: {
     models: 8, count: 36, standers: 10, focus: 75,         // distinct models, walkers + people standing at shop fronts / the bus shelter

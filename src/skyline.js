@@ -38,7 +38,7 @@ export function addFarSkyline(scene, descs, spawn, typeOf) {
     idx.push(n, n + 1, n + 2, n, n + 2, n + 3); n += 4;
   };
   // a prism: footprint poly (CCW, map metres), from y0 to y1 (world); u offset gives each tower its own window pattern
-  const prism = (poly, y0, y1, tint, uo, cap, crownH) => {
+  const prism = (poly, y0, y1, tint, uo, cap, crownH, capCol) => {
     const m = poly.length, kU = 1 / (SK.winW * 8), kV = 1 / (SK.winH * 64);
     for (let e = 0; e < m; e++) {
       const A = poly[e], B = poly[(e + 1) % m], L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < 0.5) continue;
@@ -50,10 +50,21 @@ export function addFarSkyline(scene, descs, spawn, typeOf) {
     }
     if (cap) {   // flat top
       const tri = T.ShapeUtils.triangulateShape(poly.map(q => new T.Vector2(q[0], q[1])), []);
-      for (const [i, j, k] of tri) { for (const q of [poly[i], poly[j], poly[k]]) { pos.push(q[0], y1, -q[1]); nor.push(0, 1, 0); uv.push(0.5, 0.5); col.push(0.45, 0.46, 0.5); glow.push(0); } idx.push(n, n + 1, n + 2); n += 3; }
+      for (const [i, j, k] of tri) { for (const q of [poly[i], poly[j], poly[k]]) { pos.push(q[0], y1, -q[1]); nor.push(0, 1, 0); uv.push(0.5, 0.5); const cc = capCol || [0.45, 0.46, 0.5]; col.push(cc[0], cc[1], cc[2]); glow.push(0); } idx.push(n, n + 1, n + 2); n += 3; }
     }
   };
   const shrink = (poly, cx, cy, k) => poly.map(q => [cx + (q[0] - cx) * k, cy + (q[1] - cy) * k]);
+  // m32: low-rise infill. Every ordinary building outside the street kit joins the same mesh as a plain box (warm wall tints, rust / concrete / green roofs),
+  // so past the loaded tiles the ground is a layered city of roofs, not empty. Its tiles hide it (it stands 0.9 m inside the real wall).
+  const bbox = poly => { let a = 1e9, b = 1e9, c = -1e9, e = -1e9; for (const q of poly) { a = Math.min(a, q[0]); b = Math.min(b, q[1]); c = Math.max(c, q[0]); e = Math.max(e, q[1]); } return [[a, b], [c, b], [c, e], [a, e]]; };
+  let low = 0;
+  for (const d of descs) {
+    if (d.h >= SK.minH || d.slice || d.kit || d.h < 4) continue;
+    const rng = mulberry32(Math.imul(d.id | 0 || 7, 2654435761) ^ 0x77), tint = lin(SK.lowTints[Math.floor(rng() * SK.lowTints.length)]), roof = lin(SK.roofs[Math.floor(rng() * SK.roofs.length)]);
+    let poly = d.poly.length > 6 ? bbox(d.poly) : d.poly, r = 0; for (const q of poly) r += Math.hypot(q[0] - d.cx, q[1] - d.cy); r /= poly.length;
+    const k = Math.max(0.5, 1 - SK.inset / Math.max(r, 2)), P = shrink(poly, d.cx, d.cy, k);
+    prism(P, d.gy - 1, d.gy + d.h - 0.5, tint, rng(), true, 0, roof); low++;
+  }
   for (const d of descs) {
     if (d.h < SK.minH) continue;
     const poly = d.poly, rng = mulberry32(Math.imul(d.id | 0 || 1, 2246822519) ^ 0x51), tint = lin(SK.tints[Math.floor(rng() * SK.tints.length)]), uo = rng();
@@ -90,6 +101,6 @@ export function addFarSkyline(scene, descs, spawn, typeOf) {
       .replace('#include <fog_fragment>', `#ifdef USE_FOG\n gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, ( 1.0 - smoothstep( 0.0, ${SK.hazeFoot.toFixed(1)}, vWY ) ) * ${SK.hazeAmount.toFixed(2)} );\n#endif\n#include <fog_fragment>`);
   };
   const mesh = new T.Mesh(g, mat); mesh.userData.noShadow = true; mesh.userData.noReflect = true; mesh.name = 'far-skyline'; mesh.frustumCulled = false; scene.add(mesh);
-  console.log(`[skyline] far skyline: ${count} towers, ${idx.length / 3} triangles, 1 draw call`);
-  return { towers: count, tris: idx.length / 3 };
+  console.log(`[skyline] far skyline: ${count} towers + ${low} low-rise, ${idx.length / 3} triangles, 1 draw call`);
+  return { towers: count, low, tris: idx.length / 3 };
 }

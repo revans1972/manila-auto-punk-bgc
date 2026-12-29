@@ -11,7 +11,7 @@ import { camera } from './camera.js';
 
 const TS = SETTINGS.tiles;
 export const tiles = new Map();
-export const tileStats = { size: TS.size, loadR: TS.loadR, dropR: TS.dropR, buildings: 0, built: 0, dropped: 0, rebuilt: 0, maxFrameMs: 0, framesBuilding: 0 };
+export const tileStats = { size: TS.size, loadR: TS.loadR, dropR: TS.dropR, buildings: 0, built: 0, dropped: 0, rebuilt: 0, maxFrameMs: 0, framesBuilding: 0, startupMs: 0, startupTiles: 0, tileMsMax: 0, tileMsAvg: 0, tileMsSum: 0 };   // m32: load times (start-up block, per streamed tile)
 const listeners = [];
 let scene = null, buildFn = null, queue = [];
 
@@ -41,7 +41,7 @@ function drop(t) {
   for (const f of listeners) f();
 }
 /** build tile t completely, right now (start-up) */
-function buildNow(t) { t.sink = newSink(); for (const d of t.items) buildFn(d, t.sink); finish(t); }
+function buildNow(t) { const t0 = performance.now(); t.sink = newSink(); for (const d of t.items) buildFn(d, t.sink); finish(t); tileStats.startupMs += performance.now() - t0; tileStats.startupTiles++; }
 
 /** Start-up: everything within loadR of (x, z) world metres is built before the first frame. */
 export function loadAround(x, z) { for (const t of tiles.values()) if (t.state === 'idle' && dist(t, x, z) < TS.loadR) buildNow(t); }
@@ -57,12 +57,12 @@ export function updateTiles(x, z) {
     } else if (t.state === 'idle' && d < TS.loadR) { t.state = 'queued'; t.at = 0; queue.push(t); }
     else if (t.state === 'queued' && d > TS.dropR) { t.state = 'idle'; queue = queue.filter(q => q !== t); if (cur === t) { cur = null; } }
   }
-  if (!cur && queue.length) { queue.sort((a, b) => dist(a, x, z) - dist(b, x, z)); cur = queue.shift(); cur.state = 'building'; cur.at = 0; cur.sink = newSink(); }
+  if (!cur && queue.length) { queue.sort((a, b) => dist(a, x, z) - dist(b, x, z)); cur = queue.shift(); cur.state = 'building'; cur.at = 0; cur.ms = 0; cur.sink = newSink(); }
   if (!cur) return;
   const t0 = performance.now(); let n = 0;
   while (cur.at < cur.items.length && n < TS.perFrame && (n === 0 || performance.now() - t0 < TS.budgetMs)) { buildFn(cur.items[cur.at++], cur.sink); n++; }
-  if (cur.at >= cur.items.length) { finish(cur); cur = null; }
-  const ms = performance.now() - t0; tileStats.framesBuilding++; if (ms > tileStats.maxFrameMs) tileStats.maxFrameMs = ms;
+  const ms = performance.now() - t0; cur.ms += ms;
+  if (cur.at >= cur.items.length) { const tm = cur.ms + (performance.now() - t0 - ms); tileStats.tileMsSum += tm; tileStats.tileMsMax = Math.max(tileStats.tileMsMax, tm); tileStats.tileMsAvg = tileStats.tileMsSum / Math.max(1, tileStats.built - tileStats.startupTiles + 1); finish(cur); cur = null; } tileStats.framesBuilding++; if (ms > tileStats.maxFrameMs) tileStats.maxFrameMs = ms;
 }
 export function initTileStreaming() { onTick(() => { if (camera.position.lengthSq() > 1) updateTiles(camera.position.x, camera.position.z); }); }   // (the camera sits at the origin until the first camera update)
 export const tileDebug = () => ({ stats: tileStats, ready: [...tiles.values()].filter(t => t.state === 'ready').map(t => t.key), queued: queue.length + (cur ? 1 : 0), total: tiles.size });

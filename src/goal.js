@@ -11,8 +11,8 @@ import { say } from './ui.js';
 const d = document;
 const CSS = `
 .goalw{margin-top:5px;padding:3px 0 0}
-.goalw .gwt{display:flex;justify-content:space-between;align-items:baseline;gap:6px;font:800 10px/12px sans-serif;color:#9fd;white-space:nowrap}
-.goalw .gwt b{font:900 11px sans-serif;color:#ffd34d}
+.goalw .gwt{display:flex;justify-content:space-between;align-items:baseline;gap:3px;font:800 9px/12px sans-serif;color:#9fd;white-space:nowrap}
+.goalw .gwt span{min-width:0;overflow:hidden;text-overflow:ellipsis}.goalw .gwt b{flex:none;font:900 11px sans-serif;color:#ffd34d}
 .goalw .gwb{position:relative;height:9px;margin-top:2px;border-radius:5px;background:#ffffff1c;box-shadow:inset 0 0 0 1px #0007;overflow:hidden}
 .goalw .gwb i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#ff9a00,#ffd34d);box-shadow:0 0 6px #ffb02e99}
 .goalw.can .gwb i{background:linear-gradient(90deg,#0fb9a0,#13d6b3);box-shadow:0 0 8px #13d6b3aa}
@@ -35,7 +35,7 @@ export const nextGoal = () => free ? null : VEHICLES.find(v => !v.soon && !owns(
 export function goalHtml() {
   const g = nextGoal(); if (!g) return '';
   const have = credits(), f = Math.max(0, Math.min(1, have / g.price)), can = have >= g.price;
-  return '<div class="goalw' + (can ? ' can' : '') + '"><div class="gwt"><span>' + t('goal_for', { name: g.name }) + '</span><b>' + have + ' / ' + g.price + ' ' + t('credits') + '</b></div>'
+  return '<div class="goalw' + (can ? ' can' : '') + '"><div class="gwt"><span>' + t('goal_for', { name: g.name }) + '</span><b>' + have + '/' + g.price + '</b></div>'
     + '<div class="gwb"><i style="width:' + (f * 100).toFixed(1) + '%"></i></div>'
     + '<div class="gwbuy" data-act="buy">' + t('buy') + ' ' + g.name + '</div></div>';
 }

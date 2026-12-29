@@ -14,7 +14,7 @@ export const STRINGS = {
     not_enough: 'Not enough credits', bought: '{name} bought', switched: 'Now driving the {name}', seats: '{n} seats',
     menu_free: 'FREE DRIVE', menu_career: 'CAREER', menu_arrows: 'ARROWS', menu_lang: 'ENGLISH', free_on: 'Free drive: everything unlocked', career_on: 'Career: start in the tricycle',
     garage_title: 'GARAGE', cr_short: 'CREDITS', overload: 'Overloaded! Hold on...',
-    goal_for: 'Saving for the {name}', in_garage: 'It is in your garage', wallet_now: 'Wallet: {n} cr',
+    goal_for: 'Goal {name}', in_garage: 'It is in your garage', wallet_now: 'Wallet: {n} cr',
   },
   tl: {
     app: 'Sakay!', looking: 'TODO-JEN', ride_request: 'TODO-JEN', accept: 'TANGGAPIN', skip: 'LAKTAWAN', cancel: 'KANSELAHIN',

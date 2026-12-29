@@ -156,7 +156,7 @@ export function updateAir(dt, now, lights, wet, fogColor, groundY) {
     for (const s of [-1, 1]) {
       const lx = s * W * H.spread, ly = H.height, lz = -L / 2;
       tmp.set(lx, ly, lz).applyMatrix4(body.matrixWorld);
-      setSprite(nS++, tmp.x, tmp.y, tmp.z, A.headSprite, 1.0 * lights, 0.92 * lights, 0.75 * lights);
+      setSprite(nS++, tmp.x, tmp.y, tmp.z, A.headSprite, A.headGain * lights, 0.84 * A.headGain * lights, 0.63 * A.headGain * lights);   // m44: warm 3200 K lens halo, small and capped
       // (m43: no cone volume - the light on the road is the soft pool in vehicles.js)
     }
   } else nS += 0;

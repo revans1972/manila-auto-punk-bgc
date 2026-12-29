@@ -582,7 +582,9 @@ function addPaint(scene) {
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
   const nrm = new Float32Array(pos.length); for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1; g.setAttribute('normal', new T.BufferAttribute(nrm, 3));
   const mat = new T.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.45, metalness: 0, side: T.DoubleSide });
-  mat.emissive.set(0xffffff); registerLight(mat, 0.60);
+  // m44: MATERIAL thermoplastic road paint (matt, worn). It is NOT a light: it only returns lamp light. At night it gets a faint sodium-warm (~2200 K) lift so stripes read
+  // under the lamps, kept far under the bloom threshold (1.3) - the old white 0.60 emissive plus lamp pools blew the zebra into a white-green bloom patch.
+  mat.emissive.set(0xffa660); registerLight(mat, 0.16);
   mat.onBeforeCompile = (sh) => {   // worn paint: chipped, scuffed and dirty, by world position (paint quads are already in world space)
     sh.uniforms.uWear = { value: new T.Vector2(SETTINGS.road.paintWear, SETTINGS.road.paintScuff) };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPW = ( modelMatrix * vec4( position, 1.0 ) ).xz;');

@@ -230,7 +230,7 @@ export const SETTINGS = {
     range: 150, refresh: 0.4, fadeFrom: 25,                 // metres around the camera that get cones/sprites, seconds between re-picks
     coneHeight: 7.0, coneRadius: 3.4, coneOpacity: 0.75, coneWet: 1.1, coneColour: [1.0, 0.76, 0.42],   // street lamp cones (night, + wet share)
     head: { length: 14, radius: 2.8, opacity: 0.16, drop: 0.03, colour: [1.0, 0.93, 0.76], spread: 0.32, height: 0.85 },   // headlight cones of the player's jeepney
-    lampSprite: 2.6, signSprite: 1.5, lampGain: 0.8, signGain: 0.6, headSprite: 1.6, tailSprite: 0.34, tailColour: [1.0, 0.1, 0.06],
+    lampSprite: 2.6, signSprite: 1.5, lampGain: 0.8, signGain: 0.6, headSprite: 0.5, headGain: 0.42,   /* m44: small lamp halo (half-size m) + strength: headlight lens, halogen ~3200 K; the old 1.6 m / gain 1.0 overlapped into a white bloom patch over the road */ tailSprite: 0.34, tailColour: [1.0, 0.1, 0.06],
     distGrow: 0.0025,                           // sprites grow with distance so far lights still read
     hazeNight: [0.03, 0.012, 0.028], hazeWarm: [0.3, 0.14, 0.04], hazeWet: 0.02,   // added to the fog colour: city glow at night, low-sun haze at sunrise/sunset
     fogNightNear: 0.8,                         // fog starts this share nearer at night (soft glow in the distance)

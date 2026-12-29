@@ -21,7 +21,12 @@ const isWalk = (r) => /footway|path|steps|pedestrian/.test(r.t);
 const BLUR_R = 8;                                           // 4 m: fillet radius of junction corners
 
 // sRGB colours (fixed; the day cycle multiplies them by worldShade)
+const C_SOIL = [30, 24, 19], GRASS = SETTINGS.grass;   // m37: dark wet soil band at lawn edges
 const C_PLOT = [80, 72, 60], C_GRASS = [46, 108, 62], C_PAV = [204, 200, 190], C_ASPH = [44, 46, 52], C_TRACK = 16;
+
+// m37: value noise (deterministic) for lawn colour and ragged edges
+function hh(x, y) { let h = Math.imul(Math.floor(x) ^ 0x9E3779B9, 2654435761) ^ Math.imul(Math.floor(y) + 0x7F4A7C15, 1597334677); h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return (h >>> 0) / 4294967296; }
+function vn(x, y) { const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy); return (hh(ix, iy) * (1 - sx) + hh(ix + 1, iy) * sx) * (1 - sy) + (hh(ix, iy + 1) * (1 - sx) + hh(ix + 1, iy + 1) * sx) * sy; }
 
 let CLS = null; // 0 plot, 1 pavement, 2 road (one byte per raster pixel)
 export function surfaceAt(x, y) {
@@ -129,14 +134,24 @@ function buildRaster() {
   x = null;
 
   const K = 2 * BLUR_R + 1;
+  const parkB = boxBlur(park, GRASS.softR);
   const mainB = boxBlur(rdMain, BLUR_R), servB = boxBlur(rdServ, 2), pavB = boxBlur(pavRoad, BLUR_R);
   rdMain = rdServ = pavRoad = null;
 
   const N = W * H, rgba = new Uint8Array(N * 4); CLS = new Uint8Array(N);
   for (let i = 0; i < N; i++) {
     let r = C_PLOT[0], g = C_PLOT[1], b = C_PLOT[2], code = 85;
-    const gp = park[i];
-    if (gp) { const f = gp / 255; r += (C_GRASS[0] - r) * f; g += (C_GRASS[1] - g) * f; b += (C_GRASS[2] - b) * f; code += (255 - code) * f; }
+    const gp = parkB[i];
+    if (gp) {   // m37: lawn = clipped tropical grass with colour noise, ragged edge, dark wet soil band between grass and plot
+      const px = i % W, py = (i / W) | 0, x = X0 + px / PX, y = Y1 - py / PX, GR = GRASS;
+      const n1 = vn(x * 0.11, y * 0.11), n2 = vn(x * 0.7, y * 0.7), n3 = vn(x * 3.1, y * 3.1), rag = (vn(x * 1.1, y * 1.1) - 0.5) * GR.rag + (n3 - 0.5) * GR.rag * 0.5;
+      const cov = gp / 255 + rag, f = Math.min(1, Math.max(0, (cov - GR.edge) / GR.blend)), band = Math.max(0, 1 - Math.abs(cov - GR.edge + 0.04) / GR.band);
+      const k = 1 + GR.noise * ((n1 - 0.5) * 1.6 + (n2 - 0.5) * 0.7 + (n3 - 0.5) * 0.4), yel = (n1 - 0.45) * GR.hue;   // large patches go yellow-green or blue-green
+      const gr = C_GRASS[0] * k * (1 + yel), gg = C_GRASS[1] * k * (1 + yel * 0.35), gb = C_GRASS[2] * k * (1 - yel * 0.5);
+      r += (gr - r) * f; g += (gg - g) * f; b += (gb - b) * f;
+      if (band > 0) { const bs = band * GR.soil * (0.7 + 0.5 * n2) * (1 - f * 0.35); r += (C_SOIL[0] - r) * bs; g += (C_SOIL[1] - g) * bs; b += (C_SOIL[2] - b) * bs; }
+      code += (255 - code) * f;
+    }
     const pa = edgeA(pavB[i], K), pe = pavExtra[i] / 255, p = pa > pe ? pa : pe;
     if (p > 0) { r += (C_PAV[0] - r) * p; g += (C_PAV[1] - g) * p; b += (C_PAV[2] - b) * p; code += (170 - code) * p; }
     const ma = edgeA(mainB[i], K), sa = edgeA(servB[i], 5), a = ma > sa ? ma : sa;

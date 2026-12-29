@@ -51,8 +51,11 @@ export const SETTINGS = {
     palm:    { bark: 0xa08a70, frond: 0x78b84a, nut: 0x6a8a2a, height: 6.2, lean: 0.7, fronds: 16, frondLength: 3.1, frondWidth: 1.25 },
     slim:    { bark: 0x7a6a58, leaf: 0x9ac05a, height: 6.4, radius: 0.85, clumps: 9, size: 1.3 },
     planter: { concrete: 0xa09a90, soil: 0x2a2018, leaf: 0x86b860, height: 1.15, spread: 0.42, clumps: 15, size: 0.95 },
-    scale: { broad: 1.0, palm: 1.0, slim: 1.0, planter: 1.0 },       // base size per variety (times the placement scale)
-    tint: { broad: [1.0, 1.0, 0.95], palm: [1.0, 1.0, 0.95], slim: [1.05, 1.0, 0.9], planter: [1.0, 1.0, 1.0] },
+    bush:    { leaf: 0x6fa850, height: 0.95, spread: 0.7, clumps: 13, size: 0.85, flowerShare: 0.4 },   // m37 lawn-edge shrub: leaf clumps + magenta bracts
+    twoTone: { lo: 0.42, hi: 0.72, sun: [1.32, 1.22, 0.86], shade: [0.5, 0.64, 0.88] },               // m37 canopy: sun side warm / shade side cool multiplier (applied by the day-cycle sun direction)
+    lean: { broad: 0.1, palm: 0.1, slim: 0.09, planter: 0, bush: 0 },                              // m37 trunk lean, radians (max)
+    scale: { broad: 1.0, palm: 1.0, slim: 1.0, planter: 1.0, bush: 1.0 },       // base size per variety (times the placement scale)
+    tint: { bush: [1.0, 1.0, 0.95], broad: [1.0, 1.0, 0.95], palm: [1.0, 1.0, 0.95], slim: [1.05, 1.0, 0.9], planter: [1.0, 1.0, 1.0] },
     tintJitter: 0.22,                                                 // per-plant random lightness / yellow-blue shift
     mix: { slice: { broad: 0.3, palm: 0.3, slim: 0.25, planter: 0.15 }, avenue: { broad: 0.34, palm: 0.26, slim: 0.28, planter: 0.12 } },
     sway: { bend: 0.020, flutter: 0.014, windGain: 0.04 },            // whole-tree bend (m per m^2 of height), leaf flutter (m), extra with rain/wind
@@ -164,6 +167,8 @@ export const SETTINGS = {
     skyline: { count: 4, seed: 41, spread: 0.2, distMin: 430, distMax: 700, hMin: 150, hMax: 235, wMin: 30, wMax: 50 },   // glass towers ahead of the spawn
   },
   // ---- street kit (card t_f6cdfefb): modelled shop fronts, awnings, balconies, roofs along the slice ----
+  // ---- m37 lawns: clipped tropical grass (colour noise, yellow/blue-green patches), ragged edge into a dark wet-soil band. LIGHT: sun key + sky fill (the ground shader does the rest). CAMERA: chase cam, free cam 10 m up ----
+  grass: { softR: 3, edge: 0.5, blend: 0.3, band: 0.3, rag: 0.85, soil: 0.7, noise: 0.34, hue: 0.6, bushSpacing: 7, bushRadius: 260 },
   slice: {
     // the slice: spawn street + first junction. Centre = spawn + `ahead` metres forward; radius covers ~300 m of street.
     spawn: { x: 148, y: -257.5, a: 2.8205, lane: 2.0 },   // map metres (y north), heading radians, lane = metres to the right of the road centre

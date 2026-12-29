@@ -10,7 +10,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { SETTINGS } from './settings.js';
 import { mulberry32 } from './geom.js';
-import { registerTint, registerLight, onTick } from './daycycle.js';
+import { registerTint, registerLight, onTick, state as dayState } from './daycycle.js';
 import { weather } from './weather.js';
 import { addHard } from './world.js';
 
@@ -195,21 +195,37 @@ function planterGeo() {
   return b.geo();
 }
 
-export const KINDS = ['broad', 'palm', 'slim', 'planter'];
-const BUILD = { broad: broadGeo, palm: palmGeo, slim: slimGeo, planter: planterGeo };
+// ---------------- 5. lawn-edge bush (m37): low mound of leaf cards with flowering clumps; no bowl, sits straight in the grass ----------------
+function bushGeo() {
+  const R = TS.bush, rng = mulberry32(0xB05B), b = new B(), leaf = hexc(R.leaf);
+  for (let k = 0; k < R.clumps; k++) {
+    const a = rng() * Math.PI * 2, rr = Math.sqrt(rng()) * R.spread, h = R.height * (1 - 0.6 * rr / R.spread) * (0.75 + 0.35 * rng()), flower = rng() < R.flowerShare;
+    const dk = 0.7 + 0.5 * rng(), c = flower ? [1, 0.95, 0.95] : [leaf[0] * dk, leaf[1] * dk, leaf[2] * dk];
+    b.clump([Math.cos(a) * rr, 0.05 + h * 0.5, Math.sin(a) * rr], R.size, h, 2, flower ? CELL.bloom : CELL.leaf, c, rng, [0, -0.2, 0], 0.4, 1, 0.5);
+  }
+  return b.geo();
+}
+
+export const KINDS = ['broad', 'palm', 'slim', 'planter', 'bush'];
+const BUILD = { broad: broadGeo, palm: palmGeo, slim: slimGeo, planter: planterGeo, bush: bushGeo };
 
 // ---------------- material: one for all four, wind in the vertex shader ----------------
 let material = null;
-const wind = { value: 0 }, clock = { value: 0 };
+const wind = { value: 0 }, clock = { value: 0 }, sunU = { value: new T.Vector4(0, 1, 0, 0) };
 function treeMaterial() {
   if (material) return material;
   const m = new T.MeshStandardMaterial({ map: treeAtlas(), vertexColors: true, alphaTest: 0.5, side: T.DoubleSide, roughness: 0.88, metalness: 0 });
   registerTint(m, 0xffffff, SETTINGS.night.treeGain); m.emissive.set(SETTINGS.colours.treeDark); registerLight(m, 0.18);
   m.onBeforeCompile = sh => {
-    sh.uniforms.uTime = clock; sh.uniforms.uWind = wind;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aSway;\nuniform float uTime;\nuniform float uWind;')
+    sh.uniforms.uTime = clock; sh.uniforms.uWind = wind; sh.uniforms.uSun = sunU;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aSway;\nuniform float uTime;\nuniform float uWind;\nuniform vec4 uSun;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       {
+        // m37: two-tone crowns and trunks. sun side warm and bright, shade side cool and dark; fades out at night (uSun.w = sun strength)
+        vec3 wn = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal);
+        float lit = smoothstep(${TS.twoTone.lo.toFixed(2)}, ${TS.twoTone.hi.toFixed(2)}, dot(wn, uSun.xyz) * 0.5 + 0.5);
+        vec3 tone = mix(vec3(${TS.twoTone.shade.join(',')}), vec3(${TS.twoTone.sun.join(',')}), lit);
+        vColor.rgb *= mix(vec3(1.0), tone, uSun.w);
         vec3 ip = vec3(instanceMatrix[3][0], 0.0, instanceMatrix[3][2]);
         float ph = ip.x * 0.23 + ip.z * 0.31;
         float gust = 0.55 + 0.45 * sin(uTime * 0.37 + ph * 0.5);                       // slow gusts, different per tree
@@ -224,7 +240,7 @@ function treeMaterial() {
         transformed.z += cos(uTime * 2.9 + position.x * 2.3 + position.y * 2.1 + ph) * fl;
       }`);
   };
-  onTick(() => { clock.value = performance.now() / 1000; wind.value = Math.min(1.5, (weather.wet || 0) * 1.2); });
+  onTick(() => { clock.value = performance.now() / 1000; sunU.value.set(dayState.sunDir.x, dayState.sunDir.y, dayState.sunDir.z, Math.min(1, Math.max(0, dayState.sunDir.y * 3))); wind.value = Math.min(1.5, (weather.wet || 0) * 1.2); });
   material = m; return m;
 }
 
@@ -234,11 +250,13 @@ function treeMaterial() {
 export function plantTrees(scene, items) {
   const mat = treeMaterial(), geos = {}, cells = new Map(), P = new T.Vector3(), Q = new T.Quaternion(), Sc = new T.Vector3(), M4 = new T.Matrix4(), col = new T.Color();
   for (const it of items) {
-    it.m.decompose(P, Q, Sc); if (it.kind !== 'planter') addHard(P.x, -P.z, it.kind === 'palm' ? 0.3 : 0.4, 'tree');   // trunk is solid, the crown is not
+    it.m.decompose(P, Q, Sc); if (it.kind !== 'planter' && it.kind !== 'bush') addHard(P.x, -P.z, it.kind === 'palm' ? 0.3 : 0.4, 'tree');   // trunk is solid, the crown is not
     const h = Math.abs(Math.sin(P.x * 12.9898 + P.z * 78.233) * 43758.5453) % 1, h2 = Math.abs(Math.sin(P.x * 4.1 + P.z * 9.7) * 24634.6345) % 1;
     const sc = TS.scale[it.kind], base = Math.min(1.6, (Sc.x + Sc.z) / 2);
-    const s = it.kind === 'planter' ? sc * (0.9 + 0.2 * h) : sc * base * (0.85 + 0.3 * h), sy = s * (0.88 + 0.28 * h2);
-    M4.compose(P, Q.setFromAxisAngle(new T.Vector3(0, 1, 0), h * 6.283 + h2), Sc.set(s, sy, s));
+    const s = it.kind === 'planter' || it.kind === 'bush' ? sc * (0.9 + 0.3 * h) : sc * base * (0.85 + 0.3 * h), sy = s * (0.88 + 0.28 * h2);
+    Q.setFromAxisAngle(new T.Vector3(0, 1, 0), h * 6.283 + h2);
+    if (TS.lean[it.kind]) { const la = TS.lean[it.kind] * (0.3 + 0.7 * h2), ph = h * 12.57; Q.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(Math.cos(ph), 0, Math.sin(ph)), la)); }   // m37: trunks lean a few degrees, each its own way
+    M4.compose(P, Q, Sc.set(s, sy, s));
     const T0 = TS.tint[it.kind], jit = TS.tintJitter;   // tint: base multiplier + random lightness/hue shift per instance
     col.setRGB(T0[0] * (1 + (h - 0.5) * jit * 1.4 + (h2 - 0.5) * jit * 0.6), T0[1] * (1 + (h2 - 0.5) * jit * 1.2), T0[2] * (1 + (h - 0.5) * -jit * 1.6));
     const key = it.kind + '|' + Math.floor(P.x / TC) + '|' + Math.floor(P.z / TC);

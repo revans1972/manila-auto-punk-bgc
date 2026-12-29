@@ -396,14 +396,34 @@ export function addStreetProps(scene) {
     for (const m of bins.slice(0, 200)) put(m, 0.55, 0.55, 0.6);
     for (const m of bollards.slice(0, 600)) put(m, 0.32, 0.32, 0.5);
     for (const m of stops.slice(0, 120)) put(m, 1.5, 0.9, 0.5, -Math.atan2(m.elements[8], m.elements[0]));
-    for (const m of trees.slice(0, 1200)) { const sc = Math.hypot(m.elements[0], m.elements[2]); put(m, 0.9 * sc, 0.9 * sc, 0.5); }
+    for (const m of trees.slice(0, 1200)) { const sc = Math.hypot(m.elements[0], m.elements[2]); put(m, 0.6 * sc, 0.6 * sc, 0.8); put(m, 1.9 * sc, 1.4 * sc, 0.4, 0.6); }   // m37: dark root-flare core + wide soft canopy shade, a little long towards the north-west (low southern sun)
     buildBlobs(scene, B);
   }
   // card m23: four plant varieties (trees.js), chosen per position; slice trees already carry their kind
   const items = [], sliceSet = new Set();
   for (const t of sliceTrees(lamps)) { trees.push(t.m); sliceSet.add(t.m); items.push({ m: t.m, kind: t.kind }); }
   for (const m of trees) { if (sliceSet.has(m)) continue; const e = m.elements, h = Math.abs(Math.sin(e[12] * 12.9898 + e[14] * 78.233) * 43758.5453) % 1; items.push({ m, kind: pickKind(SETTINGS.trees.mix.avenue, h) }); }
-  plantTrees(scene, items.slice(0, 1200));
+  { // m37: shrubs / flowering bushes along the inside of lawn edges near the slice
+    const G = SETTINGS.grass, sp = SETTINGS.slice.spawn, br = mulberry32(0x6B057);
+    for (const park of D.P) {
+      const cx = park.reduce((a, p) => a + p[0], 0) / park.length, cy = park.reduce((a, p) => a + p[1], 0) / park.length;
+      if (Math.hypot(cx - sp.x, cy - sp.y) > G.bushRadius) continue;
+      for (let i = 0; i < park.length; i++) {
+        const a = park[i], b = park[(i + 1) % park.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 4) continue;
+        const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L;
+        for (let d = 1.5 + br() * G.bushSpacing * 0.6; d < L - 1; d += G.bushSpacing * (0.7 + 0.8 * br())) {
+          if (br() < 0.35) continue;
+          let px = a[0] + ux * d, py = a[1] + uy * d; const inx = -uy, iny = ux, sgn = pointInPoly(px + inx * 1.2, py + iny * 1.2, park) ? 1 : -1;
+          px += inx * sgn * 1.1; py += iny * sgn * 1.1;
+          if (!pointInPoly(px, py, park) || roadDist(px, py) < 1.0 || hitsBuilding(px, py)) continue;
+          if (trees.some(t => Math.hypot(t.elements[12] - px, -t.elements[14] - py) < 2.2)) continue;
+          dummy.position.set(px, ground(px, py), -py); dummy.rotation.set(0, br() * 6.28, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
+          items.push({ m: dummy.matrix.clone(), kind: 'bush' });
+        }
+      }
+    }
+  }
+  plantTrees(scene, items.slice(0, 1600));
   fill(stopMesh, stops, 120); fill(glassMesh, stops, 120); fill(posterMesh, stops, 120);
   registerKnock(scene, 'bollard', bollGeoBase, bollMat, bollards.slice(0, 600), 0.14, 0.1);   // knock.js: they tip over when the jeepney hits them
   registerKnock(scene, 'bin', binGeoBase, binMat, bins.slice(0, 200), 0.26, 0.22);

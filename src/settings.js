@@ -98,7 +98,7 @@ export const SETTINGS = {
     rampUp: 25, holdMin: 60, holdMax: 140, rampDown: 40,
     rainBox: [46, 26, 46],      // metres, rain volume around the camera
     rainSpeed: 17, rainSlant: 2.2, rainLength: 1.1, rainWidth: 1.4,   // m/s, m/s sideways, m, px
-    rainAlpha: 0.85, lampRain: 3.0,   // lampRain: extra brightness of rain inside a lamp cone
+    rainAlpha: 0.85, lampRain: 3.0, emitterRain: 2.2,   // lampRain: extra brightness of rain inside a lamp cone
     lightCut: 0.45,             // directional light loses this share at wet = 1
     fogCut: 0.45,               // fog distance shrinks by this share at wet = 1
     greyFog: 0.5,               // fog colour mixes toward grey by this share at wet = 1

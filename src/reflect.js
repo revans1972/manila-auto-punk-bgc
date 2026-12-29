@@ -23,6 +23,8 @@ export function addGlow(x, footY, z, h, w, col, a = 1) { glows.push([x, footY, z
 export function trackVehicle(grp, head = false) { dyn.push({ grp, head }); }
 // street-lamp heads, so rain can light up inside each lamp's cone (weather.js picks the nearest few every half second)
 export const lampHeads = [];
+// the nearest coloured emitters (8) as [x, y(foot), z, h, r, g, b] - the spill code fills it, rain reads it to catch their light (m33)
+export const rainEmitters = Array.from({ length: 8 }, () => ({ x: 0, y: -999, z: 0, h: 0, r: 0, g: 0, b: 0 }));
 export function addLampHead(x, y, z) { lampHeads.push(x, y, z); }
 
 // ---------- planar reflection ----------
@@ -143,7 +145,8 @@ function updateSpill(camera, wet, lights, uniforms) {
   spillTmp.sort((a, b) => a[0] - b[0]);
   for (let i = 0; i < 8; i++) {
     const q = spillTmp[i] && spillTmp[i][1], P = uniforms.uSpillP.value[i], C = uniforms.uSpillC.value[i];
-    if (!q) { C.set(0, 0, 0); continue; }
+    const E = rainEmitters[i]; if (!q) { C.set(0, 0, 0); E.y = -999; continue; }
+    E.x = q[0]; E.y = q[1]; E.z = q[2]; E.h = q[3]; E.r = q[5] * q[8]; E.g = q[6] * q[8]; E.b = q[7] * q[8];
     P.set(q[0], -q[2], S.radius * (0.7 + 0.1 * Math.min(q[4], 6)), 0); C.set(q[5] * q[8], q[6] * q[8], q[7] * q[8]).multiplyScalar(S.colourGain);
   }
 }

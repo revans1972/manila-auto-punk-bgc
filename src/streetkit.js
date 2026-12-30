@@ -25,6 +25,7 @@ import { makeShadowProxy } from './shadows.js';
 import { plasterTexture, fabricTexture, loadPhotoAtlases } from './surfaces.js';
 import { TEX } from './photo.js';
 import { PHOTOWIN } from './photowin.js';
+import { planVariant, makeShopVar, paintShopAtlas, ATLAS_H } from './shopvar.js';   // m52 shops2
 
 const KS = SETTINGS.kit, SL = SETTINGS.slice, NEO = SETTINGS.neon;
 const FILES = { awning: 'kit_shop_awning', canopy: 'kit_shop_canopy', balcony: 'kit_upper_balcony', windows: 'kit_upper_windows', roof: 'kit_roof' };
@@ -129,7 +130,7 @@ function simplify(geo, cell) {
   return { n: cnt.length, pos, nor, uv, idx: out };
 }
 
-function preparePiece(gltf, pname) {
+function preparePiece(gltf, pname, opt = {}) {
   gltf.scene.updateMatrixWorld(true);
   const parts = [];                        // { name, kind, geo }
   gltf.scene.traverse(m => {
@@ -138,7 +139,9 @@ function preparePiece(gltf, pname) {
     const mat = m.material, name = mat.name;
     parts.push({ name, kind: kindOf(name), geo: g, col: (kindOf(name) === GLOW && mat.emissive.getHex() ? mat.emissive : mat.color).toArray() });
   });
-  if (pname === 'awning') for (const p of parts) if (p.name === 'awn_a' || p.name === 'awn_b') p.geo = awningCloth(p.name === 'awn_a' ? 0 : 1);
+  if (opt.noAwn) for (let i = parts.length - 1; i >= 0; i--) if (parts[i].name === 'awn_a' || parts[i].name === 'awn_b') parts.splice(i, 1);   // m52: tin lean-to / no awning variants
+  if (opt.noSign) for (let i = parts.length - 1; i >= 0; i--) if (parts[i].name === 'sign') parts.splice(i, 1);   // m52: the shop wears a plywood board or a tarpaulin instead
+  if (pname === 'awning' && !opt.noAwn) for (const p of parts) if (p.name === 'awn_a' || p.name === 'awn_b') p.geo = awningCloth(p.name === 'awn_a' ? 0 : 1);
   // m30: awnings smaller and higher. MATERIAL: striped canvas on a light frame. CAMERA: free cam 2.2 m high, 20 m away, 60 deg; chase cam. Depth squashed toward the wall to <= awnMaxDepth,
   // whole cloth lifted so its lowest edge is >= awnMinY (clear of heads, and out of the frame's top third at street camera).
   { const cl = pname === 'awning' ? parts.filter(p => p.name === 'awn_a' || p.name === 'awn_b') : [];
@@ -276,7 +279,7 @@ function decoPiece(it, ph, floor, tint) {
 }
 let decoN = 0;
 
-let preloaded = null, ATLAS = null;
+let preloaded = null, ATLAS = null, shopPiece = null;
 // m28: the tall condo photos (condo2/3/8 = 11-13 px per metre at real size) were the blurry far-left wall on the spawn street; every upper photo must hold >= 35 px/m
 // (old1-3, mid1/4 = 35-76). The slots keep their positions so the random building -> photo draw (and every other wall) is unchanged; the three condo slots wear sharp tiles.
 const UPPER = ['old3', 'mid1', 'mid4', 'old1', 'old2', 'old3', 'mid1', 'mid4'], SHOPS = ['shop1', 'shop3', 'shop5'];   // photo facades used on the slice (game/tex)
@@ -285,14 +288,17 @@ export async function preloadKit() {
   const loader = new GLTFLoader();
   ATLAS = loadPhotoAtlases(UPPER, SHOPS);
   preloaded = Promise.all(Object.entries(FILES).map(async ([k, f]) => {
-    const g = await loader.loadAsync('models/' + f + '.glb'), src = preparePiece(g, k);
-    PIECE[k] = { hi: src.hi, mid: src.mid, ph: src.ph, lo: lightPiece(k, src), lop: lightPiece(k, src, true), parts: src.parts.map(p => [p.name, p.geo.index.count / 3]) };
-  })).then(async () => { ATLAS = await ATLAS; PIECE.skirt = SKIRT; PIECE.blade = BLADE; PIECE.pots = POTS; });
+    const g = await loader.loadAsync('models/' + f + '.glb');
+    for (const [suf, opt] of k === 'awning' ? [['', {}], ['_n', { noAwn: true }], ['_s', { noSign: true }], ['_n_s', { noAwn: true, noSign: true }]] : k === 'canopy' ? [['', {}], ['_s', { noSign: true }]] : [['', {}]]) {   // m52: the awning piece also comes without cloth and/or without its neon board
+      const src = preparePiece(g, k, opt);
+      PIECE[k + suf] = { hi: src.hi, mid: src.mid, ph: src.ph, lo: lightPiece(k, src), lop: lightPiece(k, src, true), parts: src.parts.map(p => [p.name, p.geo.index.count / 3]) };
+    }
+  })).then(async () => { ATLAS = await ATLAS; PIECE.skirt = SKIRT; shopPiece = makeShopVar(Acc, { SOLID, WALL2, SHUT, GLOW }); PIECE.blade = BLADE; PIECE.pots = POTS; });
   return preloaded;
 }
 
 // ------------------------------------------------------------------------------------------------ sign atlas
-const SIGN_W = 1024, SIGN_H = 2048, WIDE = { w: 512, h: 64, cols: 2, rows: 24 }, ROOFC = { w: 256, h: 100, cols: 4, rows: 5, y0: 1536 };
+const SIGN_W = 1024, SIGN_H = ATLAS_H, WIDE = { w: 512, h: 64, cols: 2, rows: 24 }, ROOFC = { w: 256, h: 100, cols: 4, rows: 5, y0: 1536 };
 const NAMES = SIGNS.filter(s => s.kind === 'board').map(s => s.text);
 const mixWhite = (hex, k) => { const n = parseInt(hex.slice(1), 16), c = [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => Math.round(v + (255 - v) * k)); return `rgb(${c})`; };
 const wideK = i => i * 5 + Math.floor(i / 7), roofK = i => i * 3 + 1;   // which tube colour a cell of the atlas got
@@ -315,6 +321,7 @@ function signAtlas() {
   };
   for (let i = 0; i < WIDE.cols * WIDE.rows; i++) cell((i % WIDE.cols) * WIDE.w, Math.floor(i / WIDE.cols) * WIDE.h, WIDE.w, WIDE.h, NAMES[i % NAMES.length], i * 5 + Math.floor(i / 7));
   for (let i = 0; i < ROOFC.cols * ROOFC.rows; i++) cell((i % ROOFC.cols) * ROOFC.w, ROOFC.y0 + Math.floor(i / ROOFC.cols) * ROOFC.h, ROOFC.w, ROOFC.h, NAMES[(i * 3 + 7) % NAMES.length], i * 3 + 1);
+  paintShopAtlas(g);   // m52: plywood boards, tarpaulins, glazed tile below the neon cells
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.flipY = false; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; return t;
 }
 const wideUV = i => { i %= WIDE.cols * WIDE.rows; const x = (i % WIDE.cols) * WIDE.w, y = Math.floor(i / WIDE.cols) * WIDE.h; return [(x + 1) / SIGN_W, (y + 1) / SIGN_H, (x + WIDE.w - 1) / SIGN_W, (y + WIDE.h - 1) / SIGN_H]; };
@@ -376,8 +383,12 @@ export function planKit(id, poly, h) {
       const add = (piece, y, extra) => { const it = { piece, x: wx, y, z: wz, c: cs, s: sn, gy, tint, up: upI, sh: shI, uo: uOff, wall: wallC, awn: awnC, seed: bs * 13 + Math.round(y * 10), neon: bayNeon, ...extra }; ch.items.push(it); return it; };
       const flick = u => hash01(bs, u) < NEO.flickerShare ? hash01(bs, u + 40) : 0;   // 0 = steady, else a flicker phase
       add('skirt', gy, { floor: -1 });
-      { const pn = rng() < KS.canopyShare ? 'canopy' : 'awning', si = Math.floor(rng() * SIGN_UV.length), it = add(pn, gy, { floor: -1, sign: si, shop: hash01(bs, 1) < KS.litShops, pal: shopPal(hash01(bs, 22)), flick: flick(9) }); shopIt = it; { const L = signCentre(pn), lx = L.nx * 1.15, lz = L.nz * 1.15; addDrip(it.x + it.c * lx + it.s * lz, gy + KS.awnMinY + 0.1, it.z - it.s * lx + it.c * lz, gy); }   // rain2: rain drips off the outer edge of the awning / canopy
-        bayNeon = neonAt(pn, it, wideK(si)); halo(bayNeon); }
+      { void rng();   // (the old awning / canopy coin: still drawn so every later pick of this building is unchanged)
+        const si = Math.floor(rng() * SIGN_UV.length), V = planVariant(bs, hash01), pn = V.piece;
+        const it = add(pn, gy, { floor: -1, sign: si, shop: hash01(bs, 1) < KS.litShops, pal: V.pal >= 0 ? V.pal : shopPal(hash01(bs, 22)), flick: flick(9) }); shopIt = it;
+        { const L = signCentre(pn), lx = L.nx * 1.15, lz = L.nz * 1.15; if (V.awn === 'canvas' || V.awn === 'canopy') addDrip(it.x + it.c * lx + it.s * lz, gy + KS.awnMinY + 0.1, it.z - it.s * lx + it.c * lz, gy); else if (V.awn === 'tin') addDrip(it.x + it.s * -1.5, gy + 2.7, it.z + it.c * -1.5, gy); }   // rain2: rain drips off the outer edge of the awning / canopy / tin lean-to
+        if (V.neon) { bayNeon = neonAt(pn, it, wideK(si)); halo(bayNeon); }
+        for (const key of V.items) add(shopPiece(key, PIECE), gy, { floor: -1 }); }   // m52: fascia, piers, lean-to, plywood / tarp sign, shutter, tiles, goods, hanging board
       if (hash01(bs, 5) < KS.bladeShare) { const ri = Math.floor(hash01(bs, 6) * ROOF_UV.length), it = add('blade', gy + KS.bladeHeight, { floor: -1, sign: ri, roofSign: true, flick: flick(10), neon: null }); halo(neonAt('blade', it, roofK(ri))); }
       if (hash01(bs, 7) < KS.potShare) add('pots', gy, { floor: -1 });
       aoBays.push([wx, gy, wz, cs, sn, shopIt.shop ? shopIt.pal : -1]);
@@ -462,7 +473,7 @@ function kitMaterial(tex) {
       float kitMask() { float k = vKG.x; return step( 0.5, k ) * step( k, 2.5 ); }`)
       .replace('#include <bumpmap_pars_fragment>', bump)
       .replace('#include <map_fragment>', `vec4 kitTex = texture2D( map, vMapUv );
-        diffuseColor.rgb *= mix( vec3( 1.0 ), kitTex.rgb, min( vEmit.w, 1.0 ) );
+        diffuseColor.rgb *= mix( vec3( 1.0 ), kitTex.rgb, vEmit.w < -0.5 ? 1.0 : min( vEmit.w, 1.0 ) );   // m52: w < -0.5 = painted atlas cell (plywood, tarp, tile): full albedo, no sign glow
         float kK = vKG.x, kH = vKG.y;
         float kWall = step( 0.5, kK ) * step( kK, 2.5 ), kAwn = step( 2.5, kK ) * step( kK, 3.5 ) + step( 8.5, kK ) * step( kK, 9.5 ), kPh = step( 9.5, kK ), kShut = step( 7.5, kK ) * step( kK, 8.5 ), kSolid = 1.0 - step( 0.5, kK );
         diffuseColor.rgb = mix( diffuseColor.rgb, uTone, step( 9.5, kK ) );   // photo walls keep the photo's own brightness; only a light time-of-day tint (the paint palette would darken them to a third)
@@ -473,7 +484,7 @@ function kitMaterial(tex) {
         vec3 dirtC = mix( vec3( 1.0 ), vec3( 0.42, 0.38, 0.34 ), clamp( dirt, 0.0, 0.85 ) );
         vec3 mulA = vec3( 0.7 + 0.6 * texture2D( tFabric, pu * uSurf2.y ).r );
         float cr = 0.5 + 0.5 * sin( kH * uSurf2.z ), rustK = clamp( pl.g * 1.4 + pl2.g * 0.6, 0.0, 1.0 );
-        vec3 mulS = vec3( 0.55 + 0.7 * cr ) * mix( vec3( 1.0 ), vec3( 0.9, 0.62, 0.45 ), rustK * 0.5 );
+        vec3 mulS = vec3( 0.55 + 0.7 * cr ) * mix( vec3( 1.0 ), vec3( 0.9, 0.62, 0.45 ), clamp( rustK * 0.5 + ( 1.0 - smoothstep( 0.0, 0.22, vMapUv.y ) ) * ( 0.45 + 0.4 * pl2.g ), 0.0, 0.95 ) );   // m52: rust gathers at the bottom edge of every shutter
         vec3 mulO = vec3( 1.0 - uSurf2.w + pl2.a * uSurf2.w * 2.0 ) * mix( vec3( 1.0 ), vec3( 0.75 ), pl.g * 0.5 );
         vec3 phC = kPh > 0.5 ? photoAlbedo( kK ) * uPh.x : vec3( 1.0 );
         vec3 mulP = phC * mix( vec3( 1.0 ), vec3( 0.9, 0.88, 0.86 ), clamp( stain * 0.25, 0.0, 1.0 ) ) * mix( vec3( 1.0 ), vec3( 0.9 ), streak * 0.4 );
@@ -483,7 +494,7 @@ function kitMaterial(tex) {
         roughnessFactor = clamp( roughnessFactor + kWall * ( pl2.a - 0.5 ) * 0.25 - kShut * 0.3 + kAwn * 0.1 - kWin * 0.6, 0.12, 1.0 );`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
         metalnessFactor = mix( metalnessFactor, 0.5, kWin );   // window glass picks up sky / room reflections from the environment map`)
-      .replace('#include <emissivemap_fragment>', 'vec3 emK = vEmit.rgb * uKit.x + kitTex.rgb * neonW( vEmit.w ) * uKit.y + phGlow( phE ) * uKit.x * uKit.x * uPh.y * ( kK > 10.5 ? 0.0 : 1.0 ); float emM = max( emK.r, max( emK.g, emK.b ) ); emK *= min( 1.0, 1.15 / ( 0.35 + emM ) ) * mix( vec3( 1.0 ), vec3( 1.0, 0.9, 0.76 ), smoothstep( 0.7, 1.6, emM ) ); totalEmissiveRadiance += emK + shG * uKit.x;   /* m29: shop interior light added after the roll-off, so it keeps its colour. m24: lit shop glass rolls off at about 1.15 and warms toward amber, so the interior photo still reads instead of a flat white panel */');
+      .replace('#include <emissivemap_fragment>', 'vec3 emK = vEmit.rgb * uKit.x + kitTex.rgb * ( vEmit.w < -0.5 ? max( -vEmit.w - 1.0, 0.0 ) * uKit.x : neonW( vEmit.w ) * uKit.y ) + phGlow( phE ) * uKit.x * uKit.x * uPh.y * ( kK > 10.5 ? 0.0 : 1.0 ); float emM = max( emK.r, max( emK.g, emK.b ) ); emK *= min( 1.0, 1.15 / ( 0.35 + emM ) ) * mix( vec3( 1.0 ), vec3( 1.0, 0.9, 0.76 ), smoothstep( 0.7, 1.6, emM ) ); totalEmissiveRadiance += emK + shG * uKit.x;   /* m29: shop interior light added after the roll-off, so it keeps its colour. m24: lit shop glass rolls off at about 1.15 and warms toward amber, so the interior photo still reads instead of a flat white panel */');
   };
   onTick(st => {
     const lum = st.facadeColor.r * 0.3 + st.facadeColor.g * 0.5 + st.facadeColor.b * 0.2;
@@ -556,6 +567,7 @@ function bake(ch, mode) {
       } else if (k === GLASS) {
         if (it.shop) { r = g = b = 1; kc = PSHOP + it.pal / 10; }   // shop photo (its own lit windows at night)
         else { kc = SHUT; const q = 0.55 + hash01(it.seed, 3) * 0.5; r = 0.16 * q; g = 0.2 * q; b = 0.19 * q; }   // closed shop: roll-down shutter
+      } else if (k === SOLID && P.comp[i] <= -100) { ew = -1 - (-P.comp[i] - 100) / 100;   // m52: atlas-painted boards / tarps / tiles: albedo from the atlas, faint lamp wash (lit share in comp)
       } else if (k === GLOW) { er = r * KS.glowNight; eg = g * KS.glowNight; eb = b * KS.glowNight; }
       else if (k === SIGN) { r = g = b = 1; ew = it.flick ? 2 + it.flick : 1; if (sg) { u0 = sg[0] + u0 * (sg[2] - sg[0]); u1 = sg[1] + u1 * (sg[3] - sg[1]); } }
       if (it.neon && k !== SIGN) {   // m21: coloured light from the sign falls on the wall, awning and glass near it

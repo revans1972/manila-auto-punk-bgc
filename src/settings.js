@@ -238,6 +238,18 @@ export const SETTINGS = {
     hiDrop: ['shutter', 'chrome'],                      // parts always left out (triangle budget)
     midDrop: ['frame', 'trim', 'plant', 'pot', 'cloth1', 'cloth2', 'tank'],   // parts also left out of the mid version
     bladeShare: 0.3, bladeHeight: 4.5, potShare: 0.35,   // projecting blade signs (share of shop bays, metres above the pavement) and potted plants
+    // m52 shops2: shop-front variants by rule (shopvar.js). All choices come from a seeded hash of the bay, so a shop never changes between visits.
+    shopVar: {
+      heights: [4.2, 4.2, 3.9, 3.5, 3.1, 2.8],          // shop heights (m); anything under 4.2 gets a painted-block fascia up to the first floor
+      widths: [6, 5, 4], widthShare: [0.5, 0.75],      // opening width (m) and cumulative share: 50 % full bay, 25 % 5 m, 25 % 4 m (painted-block piers either side)
+      awnShare: [0.34, 0.46, 0.74],                     // cumulative: canvas awning, tin canopy (kit pieces), corrugated tin lean-to, rest = none
+      signShare: [0.5, 0.8],                            // under a full-height front: neon board 50 %, plywood 30 %, tarpaulin 20 % (shorter fronts: plywood / tarp only)
+      shutterShare: 0.28, shutterLow: [1.0, 1.4, 1.85],  // share with a roll-up shutter half down, height of its bottom bar above the pavement (m)
+      tileShare: 0.3, tileTints: [[1, 1, 1], [0.78, 0.95, 0.88], [0.82, 0.9, 1.0], [1.0, 0.93, 0.78]],   // glazed-tile stall riser share and glaze tints
+      goodsShare: 0.45, goodsX: [-1.5, -0.9, -0.3, 0.3, 0.9],   // goods on the pavement: share, x offsets (m, clear of the pot spots)
+      hangShare: 0.3,                                   // plywood blade board on a bracket at the bay edge
+      plyPaints: [['#e8dcc0', '#7a1c1c'], ['#2f6f5e', '#f5e9b8'], ['#1d4f7a', '#ffffff'], ['#c9a227', '#2a1608'], ['#a63a2a', '#f4ead2'], ['#efe7d6', '#1b3a8a'], ['#4b6b2f', '#fff3c4'], ['#6b2d5c', '#ffd9a0']],   // painted board / lettering colours
+    },
     chunk: 28,                   // metres, one merged mesh per cell
     dayGain: 4.6, tintShare: 0.3, nightFloor: [0.07, 0.065, 0.09],   // wall tint: palette facadeColor * dayGain, never darker than the floor
     signDay: 0.22, signNight: 1.7, windowNight: 1.5, shopNight: 1.0, glowNight: 2.6,   // emissive strengths

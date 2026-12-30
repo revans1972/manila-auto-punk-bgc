@@ -70,6 +70,12 @@ export const SIGNS = [
   { kind: 'blade', text: 'KAPE',      color: 'amber',   sponsor: null },
   { kind: 'blade', text: 'SUKI',      color: 'magenta', sponsor: null },
 
+  // ---- m52: hand-painted vinyl tarpaulin banners on the shop fronts (read by shopvar.js; ignored by the neon sign planner). Fictional, no brands. ----
+  { kind: 'tarp', text: 'MURA DITO',       t1: 'MURA DITO',  t2: 'BUKAS LAGI',      bg: '#c62828', fg: '#fff59d', sponsor: null },
+  { kind: 'tarp', text: 'PISO PISO',       t1: 'PISO PISO',  t2: 'TINDAHAN NI ATE', bg: '#1565c0', fg: '#ffffff', sponsor: null },
+  { kind: 'tarp', text: 'FRESH ARAW-ARAW', t1: 'FRESH ARAW', t2: 'PRUTAS - GULAY',  bg: '#f9a825', fg: '#b71c1c', sponsor: null },
+  { kind: 'tarp', text: 'LAHAT 20% OFF',   t1: 'SALE!',      t2: 'LAHAT 20% OFF',   bg: '#2e7d32', fg: '#fff9c4', sponsor: null },
+
   // ---- the two garages (card t_0b025d97): sign boards on the open workshop fronts; read by garages.js, ignored by the street sign planner ----
   { kind: 'garage', text: 'MAESTRO AUTO',   color: 'amber', sponsor: null },
   { kind: 'garage', text: 'BAYANI GARAGE',  color: 'cyan',  sponsor: null },

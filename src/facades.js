@@ -21,8 +21,12 @@ import { mulberry32 } from './geom.js';
 import { onTick, registerLight } from './daycycle.js';
 import { camera } from './camera.js';
 import { D, roadDist, ground } from './world.js';
+import { Q } from './quality.js';
 
 const TS = 256, COLS = 8, ROWS = 6;          // atlas: 8 x 6 tiles of 256 px
+// look2a: the HIGH (computer) tier draws every tile at twice the size (SC = 2: a 4096 x 3072 atlas, photo crops at their own resolution) and adds formwork / stain / tile
+// normal + roughness detail in the facade shader (HI). Neither exists in the phone tier: its atlas stays 2048 x 1536 and its shader has none of the extra code.
+const HI = Q.cfg.tier === 'high', SC = HI ? 2 : 1;
 const CHUNK = 128, NEAR_R = 110, NEAR_TRIS = 9000;   // map chunk (m), near-detail radius (m), near triangles allowed per chunk
 const TILES = ['plain', 'paint', 'ac', 'tin', 'awning', 'glassRail', 'tank', 'shopShutter', 'shopGlass', 'shopTin', 'shopUpA', 'shopUpB',
   'walkGroundA', 'walkGroundB', 'walkUpA', 'walkUpB', 'walkUpC', 'towerLobbyA', 'towerLobbyB', 'towerPod', 'towerCurtainA', 'towerCurtainB',
@@ -35,9 +39,10 @@ const WALL = '#ff0000', GLASS = '#00ff00', PANE = '#00ffff', METAL = '#008000', 
 
 // ------------------------------------------------------------------ atlas
 function drawAtlas() {
-  const W = COLS * TS, H = ROWS * TS, mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
+  const W = COLS * TS * SC, H = ROWS * TS * SC, mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
   const cc = mk(), mc = mk(), g = cc.getContext('2d'), m = mc.getContext('2d');
-  m.fillStyle = '#000'; m.fillRect(0, 0, W, H);
+  g.scale(SC, SC); m.scale(SC, SC);   // every tile is still drawn in 256-unit space
+  m.fillStyle = '#000'; m.fillRect(0, 0, W / SC, H / SC);
   const rnd = mulberry32(0xFAC4DE);
   TILES.forEach((name, i) => {
     const ox = (i % COLS) * TS, oy = Math.floor(i / COLS) * TS;
@@ -56,7 +61,7 @@ function drawAtlas() {
   const blot = new Float32Array(64 * 32); for (let i = 0; i < blot.length; i++) blot[i] = r2() - 0.5;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const p = (y * W + x) * 4; if (k[p] < 128) continue;
-    const bx = x / 32, by = y / 32, ix = bx | 0, iy = by | 0, fx = bx - ix, fy = by - iy, at = (a, b) => blot[((b % 32) * 64) + (a % 64)];
+    const bx = x / (32 * SC), by = y / (32 * SC), ix = bx | 0, iy = by | 0, fx = bx - ix, fy = by - iy, at = (a, b) => blot[((b % 32) * 64) + (a % 64)];
     const bl = (at(ix, iy) * (1 - fx) + at(ix + 1, iy) * fx) * (1 - fy) + (at(ix, iy + 1) * (1 - fx) + at(ix + 1, iy + 1) * fx) * fy;
     const n = bl * 22 + (r2() - 0.5) * 14;
     d[p] = Math.max(0, Math.min(255, d[p] + n)); d[p + 1] = Math.max(0, Math.min(255, d[p + 1] + n)); d[p + 2] = Math.max(0, Math.min(255, d[p + 2] + n));
@@ -301,6 +306,46 @@ function curtain(P, sky, deep, spandrel) {   // glass curtain wall: 2 x 2 cells,
   });
 }
 
+
+// look2a HIGH tier only: surface detail made by our own code, in world metres so it is the same size on every wall and never stretches.
+//   concrete: formwork panels 2.4 x 1.2 m with a 1 cm groove, tie holes on a 1.2 x 0.6 m grid, cast grain, rain streaks down from every ledge,
+//             damp and soot at the foot of the wall; glass and metal (mask G) are left alone.  Fades out beyond ~100 m (a bump you cannot see only shimmers).
+const FAC_DETAIL = `
+  float fcHash( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
+  float fcNoise( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( fcHash( i ), fcHash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( fcHash( i + vec2( 0.0, 1.0 ) ), fcHash( i + vec2( 1.0 ) ), f.x ), f.y ); }
+  vec2 fcWall( vec3 p, vec3 n ) { return abs( n.x ) > abs( n.z ) ? vec2( p.z, p.y ) : vec2( p.x, p.y ); }
+  float fcHeight( vec2 w, float fine ) {
+    vec2 f = fract( vec2( w.x / 2.4, w.y / 1.2 ) );
+    float groove = 1.0 - smoothstep( 0.0, 0.012, min( min( f.x, 1.0 - f.x ) * 2.4, min( f.y, 1.0 - f.y ) * 1.2 ) );
+    vec2 g = ( fract( w / vec2( 1.2, 0.6 ) + 0.5 ) - 0.5 ) * vec2( 1.2, 0.6 );
+    float hole = 1.0 - smoothstep( 0.010, 0.020, length( g ) );
+    float grain = fcNoise( w * 55.0 ) * 0.5 + fcNoise( w * 13.0 ) * 0.5;
+    return - groove * 0.9 - hole * 0.7 + grain * 0.35 * fine;
+  }
+  float fcWallness( vec3 n, vec4 m ) { return ( 1.0 - smoothstep( 0.35, 0.6, abs( n.y ) ) ) * ( 1.0 - smoothstep( 0.2, 0.45, m.g ) ); }
+  vec3 fcStain( vec3 p, vec3 n, vec4 m ) {
+    float k = fcWallness( n, m ); vec2 w = fcWall( p, n );
+    float streak = smoothstep( 0.55, 0.95, fcNoise( vec2( w.x * 2.7, w.y * 0.12 ) ) ) * ( 0.5 + 0.5 * fcNoise( vec2( w.x * 9.0, w.y * 0.4 ) ) );
+    float blot = fcNoise( w * 0.35 ) * 0.5 + fcNoise( w * 1.3 ) * 0.5;
+    return vec3( 1.0 ) - k * ( vec3( 0.20, 0.21, 0.23 ) * streak + vec3( 0.12, 0.12, 0.13 ) * ( blot - 0.5 ) ) * 1.0;
+  }
+  vec3 fcBumpN( vec3 pos, vec3 N, vec2 dH, float fd ) {
+    vec3 sx = normalize( dFdx( pos ) ), sy = normalize( dFdy( pos ) ), R1 = cross( sy, N ), R2 = cross( N, sx );
+    float det = dot( sx, R1 ) * fd; vec3 gr = sign( det ) * ( dH.x * R1 + dH.y * R2 );
+    return normalize( abs( det ) * N - gr );
+  }
+  vec3 fcBump( vec3 nrm, float fd, vec3 vpos, vec3 p, vec3 n, vec4 m ) {
+    float dist = length( vpos ), fade = 1.0 - smoothstep( 25.0, 100.0, dist ), k = fcWallness( n, m ) * fade; if ( k < 0.01 ) return nrm;
+    vec2 w = fcWall( p, n ); float fine = 1.0 - smoothstep( 8.0, 30.0, dist ), h = fcHeight( w, fine );
+    return normalize( mix( nrm, fcBumpN( -vpos, nrm, vec2( dFdx( h ), dFdy( h ) ) * 0.10, fd ), k ) );
+  }
+  float fcRough( float r, vec3 p, vec3 n, vec4 m ) {
+    float k = fcWallness( n, m ); vec2 w = fcWall( p, n );
+    float damp = smoothstep( 0.55, 0.95, fcNoise( vec2( w.x * 2.7, w.y * 0.12 ) ) );
+    return clamp( r - k * ( 0.18 * damp ) + k * ( fcNoise( w * 7.0 ) - 0.5 ) * 0.16, 0.05, 1.0 );
+  }
+`;
+
 // ------------------------------------------------------------------ material (one for the whole city)
 let MAT = null, ATL = null;
 export function atlasTextures() { return ATL || (ATL = drawAtlas()); }   // colour + mask atlas, drawn once (the street kit's walls use it too)
@@ -314,10 +359,11 @@ function material() {
   onTick(st => { m.color.copy(st.facadeColor).multiplyScalar(DAY_GAIN); m.color.r = Math.max(m.color.r, NIGHT_FLOOR[0]); m.color.g = Math.max(m.color.g, NIGHT_FLOOR[1]); m.color.b = Math.max(m.color.b, NIGHT_FLOOR[2]); });
   m.onBeforeCompile = sh => {
     sh.uniforms.facMap = { value: map }; sh.uniforms.facMask = { value: mask };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aFac; attribute vec3 aWall; varying vec4 vFac; varying vec3 vWall; varying vec2 vFU;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFac = aFac; vWall = aWall; vFU = uv;');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aFac; attribute vec3 aWall; varying vec4 vFac; varying vec3 vWall; varying vec2 vFU; varying vec3 vFW, vFN;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFac = aFac; vWall = aWall; vFU = uv; vFW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz; vFN = normalize( mat3( modelMatrix ) * normal );');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D facMap, facMask; varying vec4 vFac; varying vec3 vWall; varying vec2 vFU;
+      uniform sampler2D facMap, facMask; varying vec4 vFac; varying vec3 vWall; varying vec2 vFU; varying vec3 vFW, vFN;
+      ${HI ? FAC_DETAIL : ''}
       float fh( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
       vec4 fM = vec4( 0.0 ), fTx = vec4( 1.0 );`)
       .replace('#include <map_fragment>', `{
@@ -326,9 +372,13 @@ function material() {
         vec4 fT = textureGrad( facMap, ua, dx, dy ); fTx = fT; fM = textureGrad( facMask, ua, dx, dy );
         vec3 tintC = mix( vec3( 1.0 ), vWall * 1.12, clamp( fM.r + fM.g * 0.6, 0.0, 1.0 ) );
         diffuseColor.rgb *= fT.rgb * tintC;
+        ${HI ? 'diffuseColor.rgb *= fcStain( vFW, vFN, fM );' : ''}
       }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor = mix( 0.9, 0.16, smoothstep( 0.6, 0.95, fM.g ) ); roughnessFactor = mix( roughnessFactor, 0.5, smoothstep( 0.2, 0.4, fM.g ) * ( 1.0 - smoothstep( 0.6, 0.8, fM.g ) ) );`)
+        roughnessFactor = mix( 0.9, 0.16, smoothstep( 0.6, 0.95, fM.g ) ); roughnessFactor = mix( roughnessFactor, 0.5, smoothstep( 0.2, 0.4, fM.g ) * ( 1.0 - smoothstep( 0.6, 0.8, fM.g ) ) );
+        ${HI ? 'roughnessFactor = fcRough( roughnessFactor, vFW, vFN, fM );' : ''}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        ${HI ? 'normal = fcBump( normal, faceDirection, vViewPosition, vFW, vFN, fM );' : ''}`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
         metalnessFactor = smoothstep( 0.2, 0.4, fM.g ) * ( 1.0 - smoothstep( 0.65, 0.85, fM.g ) ) * 0.35;`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>

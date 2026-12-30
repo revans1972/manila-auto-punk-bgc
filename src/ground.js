@@ -7,6 +7,7 @@ import * as T from '../vendor/three.module.min.js';
 import { registerTint, registerLight, onTick } from './daycycle.js';
 import { ground, D, roadWidth, laneCount } from './world.js';
 import { detailTexture, normalTexture, patchTexture } from './asphalt.js';
+import { Q } from './quality.js';
 import { SETTINGS } from './settings.js';
 import { tileCull } from './tilecull.js';
 import { holePieces, tunnelAt } from './levels.js';
@@ -24,7 +25,7 @@ const BLUR_R = 8;                                           // 4 m: fillet radiu
 
 // sRGB colours (fixed; the day cycle multiplies them by worldShade)
 const C_SOIL = [30, 24, 19], GRASS = SETTINGS.grass;   // m37: dark wet soil band at lawn edges
-const C_PLOT = [80, 72, 60], C_GRASS = [46, 108, 62], C_PAV = [204, 200, 190], C_ASPH = [44, 46, 52], C_TRACK = 16;
+const C_PLOT = [80, 72, 60], C_GRASS = [46, 108, 62], C_PAV = [204, 200, 190], C_ASPH = [82, 72, 60], C_TRACK = 16;
 
 // m37: value noise (deterministic) for lawn colour and ragged edges
 function hh(x, y) { let h = Math.imul(Math.floor(x) ^ 0x9E3779B9, 2654435761) ^ Math.imul(Math.floor(y) + 0x7F4A7C15, 1597334677); h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return (h >>> 0) / 4294967296; }
@@ -602,7 +603,7 @@ function addPaint(scene) {
   // under the lamps, kept far under the bloom threshold (1.3) - the old white 0.60 emissive plus lamp pools blew the zebra into a white-green bloom patch.
   mat.emissive.set(0xffffff); registerLight(mat, SETTINGS.road.paintNight);   // road1: the night lift is the PAINT'S OWN colour (white stays white, yellow stays yellow); the old fixed sodium-orange emissive turned worn dashes brown
   mat.onBeforeCompile = (sh) => {   // worn paint: chipped, scuffed and dirty, by world position (paint quads are already in world space)
-    sh.uniforms.uWear = { value: new T.Vector2(SETTINGS.road.paintWear, SETTINGS.road.paintScuff) };
+    sh.uniforms.uWear = { value: (Q.cfg.tier === 'high' ? new T.Vector2(SETTINGS.road.paintWear * 1.45, SETTINGS.road.paintScuff * 1.5) : new T.Vector2(SETTINGS.road.paintWear, SETTINGS.road.paintScuff)) };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPW = ( modelMatrix * vec4( position, 1.0 ) ).xz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       varying vec2 vPW; uniform vec2 uWear; float wearK;

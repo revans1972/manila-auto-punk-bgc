@@ -91,7 +91,7 @@ export const SETTINGS = {
     autoWindow: 1.0,          // seconds measured per level (3 levels = 3 s at most)
     guardFps: 26,             // while raining: sustained fps below this drops a level
     levels: {
-      ultra:  { planar: true,  pixelRatio: 2,   rain: 5000, reflectScale: 0.75, streaks: false, post: true, bloom: true, bloomScale: 0.5,  msaa: 4, shadowMap: 4096, cones: 140, sprites: 320, headCones: true, fullCars: true, envSize: 256, tier: 'high' },   // look1 HIGH tier (menu: GRAPHICS HIGH; auto on a strong desktop graphics chip): bigger shadows, 3/4-size reflections, full-detail cars, 256 px sky reflections. Budget in check.py --tier high
+      ultra:  { planar: true,  pixelRatio: 2,   rain: 5000, reflectScale: 0.75, streaks: false, post: true, bloom: true, bloomScale: 0.5,  msaa: 4, shadowMap: 4096, shadowBox: 130, ao: true, cones: 140, sprites: 320, headCones: true, fullCars: true, envSize: 256, tier: 'high' },   // look1 HIGH tier (menu: GRAPHICS HIGH; auto on a strong desktop graphics chip): bigger shadows, 3/4-size reflections, full-detail cars, 256 px sky reflections. Budget in check.py --tier high
       high:   { planar: true,  pixelRatio: 2,   rain: 3000, reflectScale: 0.5, streaks: false, post: true, bloom: true, bloomScale: 0.5,  msaa: 4, shadowMap: 2048, cones: 90, sprites: 220, headCones: true, envSize: 128, tier: 'phone' },
       medium: { planar: true,  pixelRatio: 1.5, rain: 1200, reflectScale: 0.4, streaks: false,                    post: true, bloom: true, bloomScale: 0.25, msaa: 2, shadowMap: 2048, cones: 48, sprites: 140, headCones: true },
       low:    { planar: false, pixelRatio: 1,   rain: 500,  streaks: true,                    post: true,  bloom: false,                  msaa: 2, shadowMap: 0, cones: 0,   sprites: 70,  headCones: false },
@@ -291,7 +291,7 @@ export const SETTINGS = {
       dusk:    { exposure: 1.35, sat: 1.04, contrast: 1.1, shadow: [0.05, 0.0, 0.07], cool: [0.0, 0.05, 0.1], warm: [0.16, 0.06, 0.0], split: 1.0, vig: 0.04 },
       sunset:  { exposure: 1.15, sat: 1.04, contrast: 1.05, shadow: [0.03, 0.01, 0.045], cool: [0.0, 0.02, 0.04], warm: [0.09, 0.04, -0.02], split: 1.0, vig: 0.03 },
       sunrise: { exposure: 1.1, sat: 1.05, contrast: 1.06, shadow: [0.03, 0.0, 0.05], cool: [0.0, 0.03, 0.05], warm: [0.1, 0.05, 0.0], split: 1.0, vig: 0.03 },
-      day:     { exposure: 1.1, sat: 0.94, contrast: 1.07, shadow: [0.012, 0.012, 0.03], cool: [0.0, 0.0, 0.0], warm: [0.025, 0.015, -0.01], split: 1.0, vig: 0.02 },
+      day:     { exposure: 1.45, sat: 1.1, contrast: 1.1, shadow: [0.025, 0.012, 0.0], cool: [0.0, 0.0, 0.0], warm: [0.075, 0.042, -0.04], split: 1.0, vig: 0.02 },
     },
     wetSat: 0.12, wetCool: 0.012,              // rain: less colour, a cooler cast
   },

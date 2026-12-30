@@ -45,6 +45,38 @@ const GRADE = {
     }`,
 };
 
+
+// look2a HIGH tier: ambient occlusion from the depth buffer (our own pass: 14 taps around each pixel, normal-oriented, so corners, kerb feet, wall bases, under awnings and
+// under vehicles darken where light cannot reach). Applied in HDR before the bloom, never on the sky. Needs a depth texture on the scene target (HIGH tier only).
+const AO = {
+  uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, uProjInv: { value: new T.Matrix4() }, uProj: { value: new T.Matrix4() }, uRes: { value: new T.Vector2(1, 1) }, uRadius: { value: 1.2 }, uStrength: { value: 0.9 } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
+  fragmentShader: `
+    uniform sampler2D tDiffuse, tDepth; uniform mat4 uProjInv, uProj; uniform vec2 uRes; uniform float uRadius, uStrength; varying vec2 vUv;
+    vec3 vp( vec2 uv, float d ) { vec4 p = uProjInv * vec4( uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0 ); return p.xyz / p.w; }
+    void main() {
+      vec4 c = texture2D( tDiffuse, vUv ); float d = texture2D( tDepth, vUv ).x;
+      if ( d >= 0.99999 ) { gl_FragColor = c; return; }
+      vec3 P = vp( vUv, d ), N = normalize( cross( dFdx( P ), dFdy( P ) ) );
+      float rpx = uRadius / max( -P.z, 0.5 ) * uProj[1][1] * 0.5 * uRes.y; rpx = clamp( rpx, 3.0, 90.0 );
+      float rot = fract( sin( dot( gl_FragCoord.xy, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) * 6.2832, occ = 0.0;
+      for ( int i = 0; i < 14; i++ ) {
+        float a = rot + float( i ) * 2.39996, r = sqrt( ( float( i ) + 0.5 ) / 14.0 ) * rpx;
+        vec2 uv = vUv + vec2( cos( a ), sin( a ) ) * r / uRes; float sd = texture2D( tDepth, uv ).x; if ( sd >= 0.99999 ) continue;
+        vec3 v = vp( uv, sd ) - P; float dd = dot( v, v ), nd = dot( N, v );
+        occ += max( 0.0, nd - 0.04 * length( P ) * 0.02 - 0.03 ) / ( dd + 0.08 ) * smoothstep( uRadius * 2.5, uRadius * 0.5, sqrt( dd ) );
+      }
+      float ao = 1.0 - clamp( occ / 14.0 * uStrength * 1.6, 0.0, 0.75 );
+      gl_FragColor = vec4( c.rgb * ao, c.a );
+    }`,
+};
+class AOPass extends ShaderPass {
+  render(renderer, writeBuffer, readBuffer, dt, mask) {
+    const u = this.uniforms; u.tDepth.value = readBuffer.depthTexture; u.uProjInv.value.copy(camera.projectionMatrixInverse); u.uProj.value.copy(camera.projectionMatrix);
+    super.render(renderer, writeBuffer, readBuffer, dt, mask);
+  }
+}
+
 const OFF = new URLSearchParams(location.search).get('post') === '0';   // ?post=0: plain render (before/after comparisons)
 export const tweak = { exp: 1 };
 const L = {};   // the live blended look
@@ -62,14 +94,17 @@ function look(hour, wet) {
   return cur;
 }
 
-let renderer, scene, camera, composer, bloom, gradePass, built = null, sceneRef;
+let renderer, scene, camera, composer, bloom, aoPass, gradePass, built = null, sceneRef;
 
 function build() {
   const size = renderer.getDrawingBufferSize(new T.Vector2());
   const rt = new T.WebGLRenderTarget(size.x, size.y, { type: T.HalfFloatType, samples: Q.cfg.msaa || 0, depthBuffer: true });
+  if (Q.cfg.ao) { rt.depthTexture = new T.DepthTexture(size.x, size.y); rt.depthTexture.type = T.UnsignedIntType; }
   composer = new EffectComposer(renderer, rt);
   composer.setPixelRatio(1); composer.setSize(size.x, size.y);
   composer.addPass(new RenderPass(sceneRef, camera));
+  aoPass = null;
+  if (Q.cfg.ao) { aoPass = new AOPass(AO); aoPass.uniforms.uRes.value.set(size.x, size.y); composer.addPass(aoPass); }
   bloom = null;
   if (Q.cfg.bloom) {
     const k = Q.cfg.bloomScale || 0.5;
@@ -87,6 +122,7 @@ function applySize() {
   composer.setPixelRatio(1); composer.setSize(sz.x, sz.y);
   if (bloom) { const k = Q.cfg.bloomScale || 0.5; bloom.setSize(Math.round(sz.x * k * 2), Math.round(sz.y * k * 2)); }   // the pass starts its blur chain at half of what it is given
   gradePass.uniforms.uAspect.value = sz.x / sz.y;
+  if (aoPass) aoPass.uniforms.uRes.value.set(sz.x, sz.y);
 }
 
 export const dbg = { get tweak() { return tweak; },  get composer() { return composer; }, get bloom() { return bloom; }, get grade() { return gradePass; } };

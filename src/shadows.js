@@ -9,6 +9,7 @@ import { Q, onQuality } from './quality.js';
 
 const S = SETTINGS.shadows;
 let sun = null, rend = null;
+const boxM = () => Q.cfg.shadowBox || S.box;   // look2a: the HIGH tier lights a wider box (the whole visible street), the phone keeps the 70 m one
 const target = new T.Object3D(), tmp = new T.Vector3(), right = new T.Vector3(), up = new T.Vector3(), fwd = new T.Vector3();
 
 export function initShadows(renderer, sunLight, scene) {
@@ -20,7 +21,7 @@ export function initShadows(renderer, sunLight, scene) {
   const orig = rend.shadowMap.render.bind(rend.shadowMap);
   rend.shadowMap.render = (lights, scn, cam) => { cam.layers.enable(1); orig(lights, scn, cam); cam.layers.disable(1); };
   onQuality(() => {
-    const size = Q.cfg.shadowMap || 0, on = size > 0;
+    const size = Q.cfg.shadowMap || 0, on = size > 0, bx = boxM(), cm = sun.shadow.camera; cm.left = -bx / 2; cm.right = bx / 2; cm.top = bx / 2; cm.bottom = -bx / 2; cm.updateProjectionMatrix();
     if (rend.shadowMap.enabled !== on) { rend.shadowMap.enabled = on; rend.shadowMap.needsUpdate = true; }
     if (on && sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
     sun.castShadow = on;
@@ -56,7 +57,7 @@ const snap = (v, step) => Math.round(v / step) * step;
 export function updateShadows(x, y, z, dir, intensity) {
   if (!sun) return;
   // snap the box centre to shadow texels along the light's own axes so the edges do not crawl while driving
-  const size = sun.shadow.mapSize.x || 1024, texel = S.box / size;
+  const size = sun.shadow.mapSize.x || 1024, texel = boxM() / size;
   fwd.copy(dir).normalize(); right.set(0, 1, 0).cross(fwd).normalize(); up.copy(fwd).cross(right).normalize();
   tmp.set(x, y, z);
   const a = snap(tmp.dot(right), texel), b = snap(tmp.dot(up), texel), c = tmp.dot(fwd);

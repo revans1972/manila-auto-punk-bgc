@@ -213,7 +213,28 @@ function glassMat() {   // veh2 GLASS: a laminated pane you can see through (opa
   // the patch below raises the alpha with a fresnel term, so a window seen edge-on is nearly opaque and bright (it carries the sky map), seen face-on it is clear and dark.
   // It is ONE program shared by every vehicle's glass; warmup.js draws one of each vehicle before the loading cover lifts, so nothing compiles while driving (perf2).
   const m = new T.MeshStandardMaterial({ color: 0x0f1a20, roughness: 0.03, metalness: 0.1, transparent: true, opacity: 0.34, depthWrite: false });
-  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'float gF = pow( 1.0 - clamp( abs( dot( normalize( vNormal ), normalize( vViewPosition ) ) ), 0.0, 1.0 ), 2.6 );\n  diffuseColor.a = mix( diffuseColor.a, 0.97, gF );\n  outgoingLight += gF * 0.25 * vec3( 0.55, 0.65, 0.8 ) * 0.3;\n#include <opaque_fragment>'); };
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uWet = LOOK_U.uWet; sh.uniforms.uDropK = LOOK_U.uDropK;
+    sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vGP;\nvoid main() {').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vGP = position;');
+    // rain2 WINDSCREEN DROPS (computer tier, uDropK): beads of water stuck on the pane (a hash of 3-D cells of the glass in model space: bright rim, lens-dark centre, more opaque) and a few long
+    // runs where a bead has slid down. Only while it rains (uWet). Same program for every vehicle's glass; with uDropK = 0 the branch costs nothing.
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', `varying vec3 vGP; uniform float uWet, uDropK;
+      float gH( vec3 p ) { p = fract( p * 0.3183099 + 0.1 ); p *= 17.0; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
+      void main() {`).replace('#include <opaque_fragment>', `float gF = pow( 1.0 - clamp( abs( dot( normalize( vNormal ), normalize( vViewPosition ) ) ), 0.0, 1.0 ), 2.6 );
+  diffuseColor.a = mix( diffuseColor.a, 0.97, gF );
+  outgoingLight += gF * 0.25 * vec3( 0.55, 0.65, 0.8 ) * 0.3;
+  if ( uDropK > 0.5 && uWet > 0.1 ) {
+    vec3 gc = vGP * vec3( 3.2, 3.2, 3.2 ), gi = floor( gc ), gf = fract( gc ) - 0.5;
+    vec3 ctr = ( vec3( gH( gi + 1.7 ), gH( gi + 5.3 ), gH( gi + 9.1 ) ) - 0.5 ) * 0.5; float rad = 0.16 + 0.22 * gH( gi + 2.2 );
+    float bead = step( 0.3, gH( gi + 0.3 ) ) * smoothstep( rad, rad * 0.55, length( gf - ctr ) );
+    vec3 sc = vGP * vec3( 9.0, 1.4, 9.0 ), si = floor( sc ), sf = fract( sc ) - 0.5;
+    float run = step( 0.82, gH( si + 4.1 ) ) * smoothstep( 0.16, 0.03, abs( sf.x + sf.z - ( gH( si + 8.8 ) - 0.5 ) * 0.5 ) );
+    float dr = clamp( bead + 0.6 * run, 0.0, 1.0 ) * smoothstep( 0.1, 0.5, uWet );
+    diffuseColor.a = mix( diffuseColor.a, 0.9, dr );
+    outgoingLight = mix( outgoingLight, outgoingLight * 0.5 + vec3( 0.5, 0.56, 0.64 ) * ( 0.35 + 0.65 * smoothstep( 0.4, 1.0, bead ) ), dr * 0.9 );
+  }
+#include <opaque_fragment>`);
+  };
   m.customProgramCacheKey = () => 'veh2glass'; return m;
 }
 export const VM = {   // look1: matte / metal / chrome carry the shared dirt and smudge patch (vehicleshader.js) after this object

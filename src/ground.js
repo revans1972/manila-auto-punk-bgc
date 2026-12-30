@@ -268,7 +268,7 @@ function groundMaterial(tex) {
       uniform vec3 uSmear; uniform float uWet, uTime, uPlaneY, uRefl, uSpillK; uniform vec4 uSpillP[16]; uniform vec3 uSpillC[16]; uniform mat4 uReflMat; uniform vec3 uSky; uniform vec4 uRoad, uDark, uGlossK, uPave; uniform float uPaveFade, uPaveNight; uniform vec4 uSurf, uSurf2;
       float hash21( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
       float vn( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( hash21( i ), hash21( i + vec2( 1.0, 0.0 ) ), f.x ), mix( hash21( i + vec2( 0.0, 1.0 ) ), hash21( i + vec2( 1.0 ) ), f.x ), f.y ); }
-      float wA, wV, wG, track, puddle, oilG;`)
+      float wA, wV, wG, track, puddle, oilG, gut; vec2 gutT, rplB; float rplHi;`)
       .replace('#include <map_fragment>', `
         for ( int hi = 0; hi < 32; hi ++ ) { if ( float( hi ) >= uHoleN ) break; vec2 ha = uHole[hi].xy, hb = uHole[hi].zw - ha; float ht = dot( vWP - ha, hb ) / dot( hb, hb ); if ( ht > -0.02 && ht < 1.02 && length( vWP - ha - hb * ht ) < uHoleHW ) discard; }
         vec4 gs = texture2D( map, vMapUv );
@@ -282,7 +282,10 @@ function groundMaterial(tex) {
         track = wA > 0.6 ? clamp( ( gs.b * 255.0 - 52.0 ) / 16.0, 0.0, 1.0 ) : 0.0;
         float thr = mix( uDark.z, uDark.w, uWet );
         // standing water collects in the wheel-track dips (long strips along the lane), not in round blotches
-        float dip = pt4.g * 0.62 + track * 0.5 * ( 0.6 + 0.8 * pt4.b ) + 0.06 * sin( vWP.x * 0.7 + vWP.y * 0.5 );
+        // rain2: water runs along the kerb: the strip where the asphalt meets the pavement is a gutter that holds a thin stream (class value 25..135 = the kerb band)
+        gut = smoothstep( 25.0, 60.0, cl ) * ( 1.0 - smoothstep( 95.0, 135.0, cl ) ) * clamp( uWet * 1.5 - 0.1, 0.0, 1.0 ); gutT = vec2( 1.0, 0.0 );
+        if ( gut > 0.02 ) { float gx = texture2D( map, vMapUv + vec2( 0.0008, 0.0 ) ).a - texture2D( map, vMapUv - vec2( 0.0008, 0.0 ) ).a, gz = texture2D( map, vMapUv + vec2( 0.0, 0.0008 ) ).a - texture2D( map, vMapUv - vec2( 0.0, 0.0008 ) ).a; gutT = normalize( vec2( -gz, gx ) + 1e-5 ); }
+        float dip = pt4.g * 0.62 + track * 0.5 * ( 0.6 + 0.8 * pt4.b ) + 0.06 * sin( vWP.x * 0.7 + vWP.y * 0.5 ) + gut * 0.75;
         puddle = smoothstep( thr, thr + 0.2, dip ) * wA * uWet;
         float pav = wV * ( 0.86 + 0.14 * dt.g ) * ( 0.88 + 0.12 * smoothstep( 0.3, 0.7, pt4.g ) );
         {   // paving slabs: dark joints between tiles + a slight tone change per slab; fades out where slabs are only a few pixels
@@ -338,13 +341,32 @@ function groundMaterial(tex) {
             float px1 = texture2D( tPatch, pu + pe.xy ).r - texture2D( tPatch, pu - pe.xy ).r, py1 = texture2D( tPatch, pu + pe.yx ).r - texture2D( tPatch, pu - pe.yx ).r;
             bump += vec2( px1, py1 ) * 5.0 * wA * flatK;
           }
-          // rain rings on standing water
-          vec2 rc = vWP * 1.7; vec2 cell = floor( rc ), fr = fract( rc ) - 0.5;
-          float hh = hash21( cell ), tt = fract( uTime * 0.9 + hh );
-          vec2 ctr = ( vec2( hash21( cell + 7.1 ), hash21( cell + 13.7 ) ) - 0.5 ) * 0.5;
-          vec2 dd = fr - ctr; float dl = length( dd ), rr = tt * 0.5;
-          float ring = sin( ( dl - rr ) * 50.0 ) * smoothstep( 0.1, 0.0, abs( dl - rr ) ) * ( 1.0 - tt );
-          bump += dd / max( dl, 0.001 ) * ring * 0.22 * puddle * step( 0.35, uWet );
+          // rain2: rain rings. Three sizes of ring (big slow, medium, fine quick), each cell fires at its own rate and phase, only some cells are active; standing water takes them at full
+          // strength, damp asphalt only small faint ones. Each ring is a normal wobble (breaks up the mirror) plus a thin bright rim (rplHi: it catches the sky and the neon spill).
+          rplB = vec2( 0.0 ); rplHi = 0.0;
+          float wetRoad = wA * uWet, pmR = puddle / max( wetRoad, 0.001 ), fwv = length( fwidth( vWP ) ) + 1e-4;
+          float rainOn = smoothstep( 0.12, 0.45, uWet ), amtR = ( puddle + 0.3 * wetRoad * ( 1.0 - pmR ) ) * rainOn;
+          if ( amtR > 0.01 ) for ( int L = 0; L < 3; L ++ ) {
+            float sc = L == 0 ? 1.7 : ( L == 1 ? 3.3 : 6.1 );
+            float seeIt = smoothstep( 3.0, 9.0, ( 1.0 / sc ) / fwv );   // a cell only a few pixels wide would shimmer: fade the layer out
+            if ( seeIt < 0.01 ) continue;
+            vec2 rc = vWP * sc + float( L ) * 17.3, cell = floor( rc ), fr = fract( rc ) - 0.5;
+            float hh = hash21( cell + float( L ) * 3.1 ), rate = ( L == 0 ? 0.55 : ( L == 1 ? 0.85 : 1.25 ) ) * ( 0.7 + 0.6 * hash21( cell + 2.7 ) );
+            float tt = fract( uTime * rate + hh ), act = step( 0.3 + 0.1 * float( L ), hash21( cell + 31.0 ) );
+            vec2 ctr = ( vec2( hash21( cell + 7.1 ), hash21( cell + 13.7 ) ) - 0.5 ) * 0.5;
+            vec2 dd = fr - ctr; float dl = length( dd ), rr = tt * ( 0.5 - 0.08 * float( L ) );
+            float ring = sin( ( dl - rr ) * 50.0 ) * smoothstep( 0.1, 0.0, abs( dl - rr ) ) * ( 1.0 - tt );
+            float rim = smoothstep( 0.035, 0.0, abs( dl - rr ) ) * ( 1.0 - tt ) * ( 1.0 - tt );
+            float k = act * seeIt * amtR;
+            rplB += dd / max( dl, 0.001 ) * ring * 0.2 * k;
+            rplHi += rim * k * ( L == 0 ? 0.8 : 1.0 );
+          }
+          bump += rplB;
+          if ( gut > 0.02 ) {   // the kerb stream: ripples running along the flow direction
+            float fl = vn( vec2( dot( vWP, gutT ) * 2.2 - uTime * 1.6, dot( vWP, vec2( -gutT.y, gutT.x ) ) * 9.0 ) );
+            bump += gutT * ( fl - 0.5 ) * 0.28 * gut;
+            rplHi += smoothstep( 0.62, 0.9, fl ) * gut * 0.8;
+          }
           normal = normalize( normal + ( viewMatrix * vec4( bump.x, 0.0, bump.y, 0.0 ) ).xyz );
         }
       `)
@@ -359,7 +381,7 @@ function groundMaterial(tex) {
             vec4 rp = uReflMat * vec4( vW.x, uPlaneY, vW.z, 1.0 );
             vec2 ruv = rp.xy / rp.w;
             vec2 wob = texture2D( tNorm, vWP / 3.0 ).xy * 2.0 - 1.0;
-            ruv += wob * 0.006 * ( 1.0 - pm ) * wA;
+            ruv += wob * 0.006 * ( 1.0 - pm ) * wA + rplB * 0.02;
             // road1: the mirror image is read as LIGHTS ONLY. Walls and sky (dim, flat) are cut away by a luminance threshold, so only lamps, lit windows, neon and tail lights are left;
             // each is then pulled into a long soft vertical smear (9 taps, bell weights) with a little sideways softening. No hard-edged block of facade reaches the road.
             float blur = mix( 0.022, 0.004, pm );
@@ -374,6 +396,10 @@ function groundMaterial(tex) {
               }
             }
             rc3 = rc3 / wsum * uSmear.z;
+            // rain2: standing water is a mirror: a sharp (ripple-broken) image of signs, lit windows and the player's vehicle on top of the soft smear. Damp asphalt keeps only the smear.
+            vec3 sharpC = texture2D( tReflect, ruv + rplB * 0.012 ).rgb; float sLum = dot( sharpC, vec3( 0.299, 0.587, 0.114 ) );
+            sharpC = ( vec3( 1.0 ) - exp( - sharpC * 5.0 ) ) * 1.1;   // the mirror holds dim linear light (lit windows 0.05-0.3): lift it into view, soft knee so lamps do not burn
+            rc3 += sharpC * pm * pm * 0.9;
             totalEmissiveRadiance += rc3 * amt * fres * uGlossK.x;
           } else {
             float graze = pow( 1.0 - ndv, 2.2 );
@@ -384,6 +410,7 @@ function groundMaterial(tex) {
           vec3 sp3 = vec3( 0.0 );
           for ( int i = 0; i < 16; i++ ) { vec2 dv = vWP - uSpillP[i].xy; float k = exp( - dot( dv, dv ) / ( uSpillP[i].z * uSpillP[i].z ) ); sp3 += uSpillC[i] * k; }
           float rip2 = 0.85 + 0.15 * sin( vWP.x * 2.3 + vWP.y * 1.7 + uTime * 1.6 + pt4.g * 9.0 );
+          totalEmissiveRadiance += rplHi * ( uSky * 0.55 + sp3 * uSpillK * 1.2 + 0.035 ) * ( 0.4 + 0.6 * fres ) * ( 1.0 + 0.8 * pm );
           totalEmissiveRadiance += sp3 * rip2 * uSpillK * ( 0.35 + 0.65 * uWet ) * ( wA * mix( 0.45, 1.0, pm ) + wV * 0.5 ) * ( 0.5 + 0.5 * fres );
         }
       `);

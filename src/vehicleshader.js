@@ -8,7 +8,7 @@
 // Object-space position (the model is built in metres, y = 0 at the tyres), so the dirt line sits at the same height on every vehicle.
 import * as T from '../vendor/three.module.min.js';
 
-export const LOOK_U = { uWet: { value: 0 } };   // 0..1 rain, set by vehicles.js each tick
+export const LOOK_U = { uWet: { value: 0 }, uDropK: { value: 0 } };   // rain2: uDropK = 1 on the computer tier (windscreen drops, vehicles.js glass)   // 0..1 rain, set by vehicles.js each tick
 
 const COMMON = `
 varying vec3 lkP; varying vec3 lkNrm; uniform float uWet;
@@ -29,7 +29,7 @@ const KINDS = {
 export function vehicleLookShader(sh, kind) {
   const K = KINDS[kind]; sh.uniforms.uWet = LOOK_U.uWet;
   sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 lkP;\nvarying vec3 lkNrm;\nvoid main() {').replace('#include <begin_vertex>', '#include <begin_vertex>\n  lkP = transformed; lkNrm = objectNormal;');
-  sh.fragmentShader = sh.fragmentShader.replace('void main() {', COMMON + '\nfloat lkDirt = 0.0;\nvoid main() {')
+  sh.fragmentShader = sh.fragmentShader.replace('void main() {', COMMON + '\nfloat lkDirt = 0.0, lkBead = 0.0;\nvoid main() {')
     .replace('#include <color_fragment>', `#include <color_fragment>
   {
     float low = 1.0 - smoothstep( 0.04, ${(K.lowTop || 0.78).toFixed(2)}, lkP.y );                                   // spray collects low on the body
@@ -37,7 +37,8 @@ export function vehicleLookShader(sh, kind) {
     lkDirt = clamp( low * ( 0.4 + 1.0 * g ) - 0.04, 0.0, 1.0 ) * ${K.dirt.toFixed(2)};
     lkDirt += ( 1.0 - low ) * smoothstep( 0.62, 0.9, lkN( lkP * vec3( 2.0, 1.0, 2.0 ) + 3.0 ) ) * 0.18 * ${K.dirtTop.toFixed(2)};   // dust and rain bloom on the upper panels
     vec3 mud = mix( vec3( 0.30, 0.235, 0.165 ), vec3( 0.10, 0.08, 0.06 ), uWet );               // dry road dust, or wet mud
-    diffuseColor.rgb = mix( diffuseColor.rgb * ( 1.0 - 0.12 * uWet ), mud, clamp( lkDirt, 0.0, 0.85 ) * 0.8 );
+    diffuseColor.rgb = mix( diffuseColor.rgb * ( 1.0 - 0.24 * uWet ), mud,   // rain2: wet paint is darker (0.12 -> 0.24)
+       clamp( lkDirt, 0.0, 0.85 ) * 0.8 );
     ${K.wear ? `// look2b WEAR (paint only): sun-faded upward panels, a little repaint variation from panel to panel, rain streaks running down the sides, rust blooms low down by the arches
     { vec3 wn = normalize( lkNrm ); float up = smoothstep( 0.55, 0.95, wn.y );
       vec3 lum = vec3( dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ) );
@@ -49,13 +50,17 @@ export function vehicleLookShader(sh, kind) {
       diffuseColor.rgb *= 1.0 - smoothstep( 0.46, 0.68, stk ) * 0.62 * ( 1.0 - up ) * smoothstep( 0.2, 1.4, lkP.y );
       float rust = ( 1.0 - smoothstep( 0.30, 1.30, lkP.y ) ) * smoothstep( 0.44, 0.54, lkN( lkP * 6.0 + 2.0 ) * 0.8 + lkN( lkP * 23.0 ) * 0.2 );
       diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.36, 0.17, 0.07 ), rust * 0.95 ); }` : ''}
+    ${kind.startsWith('paint') ? `// rain2 WET PAINT: beads of water on the panels (small domes that catch the sky map) and long runs down the sides; only while it rains
+    { float bc = smoothstep( 0.74, 0.80, lkN( lkP * 17.0 ) ) * ( 0.5 + 0.5 * lkN( lkP * 5.0 ) ); float rn = smoothstep( 0.62, 0.8, lkN( vec3( lkP.x * 30.0, lkP.y * 1.8, lkP.z * 30.0 ) + 11.0 ) ) * 0.6;
+      lkBead = clamp( bc + rn, 0.0, 1.0 ) * smoothstep( 0.1, 0.5, uWet ); diffuseColor.rgb = mix( diffuseColor.rgb * ( 1.0 - 0.18 * rn * uWet ), diffuseColor.rgb * 0.6 + vec3( 0.18, 0.2, 0.23 ), 0.7 * lkBead ); }` : ''}
     ${K.scuff > 0 ? `float scr = smoothstep( 0.86, 0.93, lkN( lkP * vec3( 38.0, 3.0, 38.0 ) ) ) * smoothstep( 0.0, 0.5, low ) * ( 1.0 - lkDirt );
     diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.62, 0.6, 0.56 ), scr * 0.45 );` : ''}
   }`)
     .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-  roughnessFactor = clamp( roughnessFactor * ( 1.0 - 0.28 * uWet ) + lkDirt * ${K.rough.toFixed(2)} + ( lkN( lkP * 31.0 ) - 0.5 ) * 0.07, 0.04, 1.0 );`)
+  roughnessFactor = clamp( mix( roughnessFactor, 0.03, lkBead * 0.8 ) * ( 1.0 - 0.5 * uWet ) + lkDirt * ${K.rough.toFixed(2)} + ( lkN( lkP * 31.0 ) - 0.5 ) * 0.07, 0.04, 1.0 );`)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-  ${K.peel > 0 ? `{ float fd = 1.0 - smoothstep( 7.0, 24.0, length( vViewPosition ) );
+  ${K.peel > 0 ? `{ vec3 qb = lkP * 17.0; normal = normalize( normal + ( vec3( lkN( qb + 3.0 ), lkN( qb + 9.0 ), lkN( qb + 15.0 ) ) - 0.5 ) * 0.9 * lkBead ); }
+  { float fd = 1.0 - smoothstep( 7.0, 24.0, length( vViewPosition ) );
     vec3 q = lkP * 70.0; normal = normalize( normal + ( vec3( lkN( q ), lkN( q + 7.1 ), lkN( q + 13.7 ) ) - 0.5 ) * ${K.peel.toFixed(3)} * fd ); }` : ''}`);
   if (kind.startsWith('paint')) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
   #ifdef USE_CLEARCOAT

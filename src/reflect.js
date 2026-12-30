@@ -10,6 +10,8 @@ import { ROAD } from './ground.js';
 import { ground } from './world.js';
 
 // terrain height as a half-float texture (4 m cells) so streaks follow the hills
+let _hTex = null;
+export function sharedHeightTexture() { return _hTex || (_hTex = heightTexture()); }   // rain2: the rain particles (rainfx.js) land on the terrain, not a flat plane
 function heightTexture() {
   const cell = 4, w = Math.round((ROAD.X1 - ROAD.X0) / cell), h = Math.round((ROAD.Y1 - ROAD.Y0) / cell), d = new Uint16Array(w * h);
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) d[j * w + i] = T.DataUtils.toHalfFloat(ground(ROAD.X0 + (i + 0.5) * cell, ROAD.Y1 - (j + 0.5) * cell));

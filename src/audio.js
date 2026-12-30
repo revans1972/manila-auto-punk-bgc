@@ -9,6 +9,7 @@ import { keys } from './controls.js';
 import { weather } from './weather.js';
 import { data } from './save.js';
 import { rivals } from './traffic.js';
+import { coverAt } from './dripreg.js';
 
 const A = SETTINGS.audio;
 import { owns, effects } from './wallet.js';
@@ -18,7 +19,7 @@ const nextHorn = () => { let i = audio.horn; for (let k = 0; k < A.horns.length;
 const level = () => (audio.muted ? 0 : A.volume * effects().volume * data.vol.master * data.vol.fx);
 export function applyVolume() { if (master) master.gain.value = level(); }
 export const audio = { ctx: null, state: 'none', muted: false, horn: 0, hornDown: false, nodes: 0, honks: 0, trafficHonks: 0, peak: 0, rms: 0 };
-let master, analyser, fbuf, noiseW, noiseB, eng, tyre, rain, bed, lastCrashes = 0, honkTimer = 3, voices = [];
+let master, analyser, fbuf, noiseW, noiseB, eng, tyre, rain, roadRain, bed, pingT = 0, cover = 0, coverT = 0, lastCrashes = 0, honkTimer = 3, voices = [];
 try { const o = JSON.parse(localStorage.getItem(A.storeKey)); if (o) { audio.muted = !!o.muted; audio.horn = Math.max(0, Math.min(A.horns.length - 1, o.horn | 0)); } } catch (e) {}
 const save = () => { try { localStorage.setItem(A.storeKey, JSON.stringify({ muted: audio.muted, horn: audio.horn })); } catch (e) {} };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -50,6 +51,7 @@ function build() {
   eng = { o1, o2, f, g, hz: A.engine.base };
   tyre = loopNoise(noiseW, 'bandpass', 1800, 0.6, 0);
   rain = loopNoise(noiseW, 'highpass', 2500, 0.5, 0);
+  roadRain = loopNoise(noiseB, 'bandpass', 700, 0.5, 0);   // rain2: rain on the road and the pavement: a low patter under the hiss
   bed = loopNoise(noiseB, 'lowpass', 380, 0.4, A.bed.gain);
 }
 
@@ -151,7 +153,20 @@ export function updateAudio(dt) {
   eng.g.gain.setTargetAtTime(E.idle + (E.drive - E.idle) * Math.min(1, v / 12) * 0.6 + thr * (E.drive - E.idle) * 0.5, t, 0.08);
   const sp = Math.min(1, v / A.tyre.maxMs), slip = Math.min(1, Math.abs(st.turn) * v / 14);
   tyre.g.gain.setTargetAtTime(A.tyre.gain * (sp * sp * 0.8 + slip * 0.5), t, 0.1); tyre.f.frequency.setTargetAtTime(1200 + v * 70, t, 0.1);
-  rain.g.gain.setTargetAtTime(A.rain.gain * weather.wet * weather.wet, t, 0.4);
+  // rain2: rain on the open street = hiss (high noise) + patter on the road; under an awning, a deck or an eave the hiss is shut out and the roof drums instead (tin pings).
+  // Gusts push the whole thing up a little. All of it goes through master, so the menu sliders (MASTER, EFFECTS) apply.
+  if ((coverT -= dt) <= 0) { coverT = 0.25; cover = coverAt(st.x, -st.y); }
+  const wsq = weather.wet * weather.wet, gust = 1 + 0.35 * (weather.gust || 0);
+  rain.g.gain.setTargetAtTime(A.rain.gain * wsq * gust * (1 - 0.55 * cover), t, 0.4);
+  roadRain.g.gain.setTargetAtTime(A.rain.gain * 0.9 * wsq * (0.6 + Math.min(1, v / 14) * 0.7) * (1 - 0.3 * cover), t, 0.4);
+  if (weather.wet > 0.12 && (pingT -= dt) <= 0) {
+    pingT = 1 / ((9 + 36 * cover) * (0.4 + weather.wet) * (0.8 + 0.4 * Math.random()));
+    const g = node(c.createGain()), f = node(c.createBiquadFilter()), s = node(c.createBufferSource());
+    s.buffer = noiseW; f.type = 'bandpass'; f.frequency.value = 900 + Math.random() * 3200; f.Q.value = 7;
+    const vol = A.rain.gain * 0.45 * wsq * (0.18 + 1.5 * cover) * (0.5 + Math.random());
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.05 + 0.06 * Math.random());
+    s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random() * 1.8, 0.14);
+  }
   let near = 0; for (const r of rivals) if (r.e && Math.hypot(r.x - st.x, r.y - st.y) < A.bed.near) near++;
   bed.g.gain.setTargetAtTime(A.bed.gain + near * A.bed.perCar, t, 0.5);
   if (st.crashes !== lastCrashes) { if (st.crashes > lastCrashes) thump(); lastCrashes = st.crashes; }

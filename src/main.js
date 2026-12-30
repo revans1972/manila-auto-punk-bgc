@@ -11,6 +11,7 @@ import { loadSeated } from './seated.js';
 import { initDayCycle, updateDayCycle, state as time, setHour, lightsOn } from './daycycle.js';
 import { Q, onQuality, setQuality, qualityTick } from './quality.js';
 import { weather, initWeather, updateWeather } from './weather.js';
+import { initRainFx, updateRainFx, updateBeams, dbg as rainDbg } from './rainfx.js';
 import { initReflect, buildStreaks, updateReflect } from './reflect.js';
 import { ROAD } from './ground.js';
 import { preloadKit } from './streetkit.js';
@@ -55,7 +56,7 @@ document.body.appendChild(renderer.domElement);
 
 const scene = new T.Scene();
 initDayCycle(scene, camera);
-initWeather(scene, renderer); initReflect(scene, renderer); // sky, fog, sun/moon, lights: all driven by the clock (daycycle.js)
+initWeather(scene, renderer); initRainFx(scene); initReflect(scene, renderer); // sky, fog, sun/moon, lights: all driven by the clock (daycycle.js)
 
 await preloadKit(); // Blender street-kit pieces (shop fronts, balconies, roofs)
 await preloadPeople(); // 8 MPFB pedestrians (people.js)
@@ -99,11 +100,12 @@ function simFrame(dt, now) {
   if (!robotMode) step(dt, walker.on || race.frozen || workshop.open || workshop.busy ? NOKEYS : (autoKeys(dt, keys) || keys)); updateWalker(dt, keys); updateKnock(dt); updateDamage(dt, now); updateEconomy(dt); updateGarages(dt, now); updateTow(dt, now); updateUnstick(dt, keys); if (!robotMode) { updateTraffic(dt); updatePeople(dt); updateRides(dt, now); updateRoofAnimals(dt, now); }
 }
 let simNow = 0;
+window.__game.rain = rainDbg;
 window.__game.sim = (n, dt = 1 / 30, until) => { for (let i = 0; i < n; i++) { simNow += dt * 1000; simFrame(dt, simNow); updateNav(dt, simNow); updateMap(simNow); if (until && until()) return i + 1; } return n; };
 function loop(now) {
   const dt = Math.min(0.05, (now - prev) / 1000); prev = now; simNow = now;
   simFrame(dt, now); updateCamera(); updateMap(now); updateNav(dt, now); updateAutoUi(now); updateRace(dt, now); updateAudio(dt);
-  updateWeather(dt, camera, time.fogColor, time.lights); updateDayCycle(dt); qualityTick(now, weather.wet);
+  { const beam = updateBeams(time.lights); updateWeather(dt, camera, time.fogColor, time.lights, beam); updateRainFx(dt, camera, time.fogColor, time.lights); } updateDayCycle(dt); qualityTick(now, weather.wet);
   ROAD.u.uWet.value = weather.wet; ROAD.u.uTime.value += dt; ROAD.u.uSky.value.copy(time.fogColor).add(cityGlow.setRGB(0.3, 0.14, 0.22).multiplyScalar(time.lights));
   distanceCull(scene, camera); beginFrame(); updatePools(camera);
   updateReflect(camera, weather.wet, time.lights, ROAD.u, ROAD.u.uTime.value, ground(st.x, st.y));

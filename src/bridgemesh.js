@@ -11,6 +11,7 @@ import { ground, D, addHard, roadWidth } from './world.js';
 import { SETTINGS } from './settings.js';
 import { LV, prepareBridge, bridgeTopAt } from './levels.js';
 import { markShadows } from './shadows.js';
+import { addDrip } from './dripreg.js';
 
 const BS = SETTINGS.levels.bridge;
 const W = (x, y, h) => [x, h, -y];
@@ -167,6 +168,7 @@ function buildBridge(b, out, signs) {
     conc.box(wp(m, 0, h + 1.25), [0.2 * m.tx, 0, -0.2 * m.ty], [0, 1.25, 0], [-m.ty * (hw + 0.05), 0, -m.tx * (hw + 0.05)], CONd, 2);
     led.quad(wp(S(s + (i ? -0.22 : 0.22)), -hw + 0.3, h + 0.05), wp(S(s + (i ? -0.22 : 0.22)), hw - 0.3, h + 0.05), wp(S(s + (i ? -0.22 : 0.22)), hw - 0.3, h + 2.1), wp(S(s + (i ? -0.22 : 0.22)), -hw + 0.3, h + 2.1), [1, 0.82, 0.55]);
   }
+  for (let s = b.sA + 2; s < b.sB - 1; s += 4.5) for (const sd of [-1, 1]) { const m = S(s), q = wp(m, sd * hw, b.topAt(s) - th); addDrip(q[0], q[1], q[2], ground(m.x, m.y)); }   // rain2: drips off both deck edges
   levelStatsAdd(out, [[conc, 'conc'], [deck, 'deck'], [steel, 'steel'], [roof, 'roof'], [infill, 'infill'], [led, 'led'], [glow, 'glow'], [sign, 'sign']], b);
 }
 let MATS = null;
@@ -201,6 +203,7 @@ function buildCovered(c, out) {
     led.quad(mc(a, -0.15, H + rise - 0.1, ga), mc(b, -0.15, H + rise - 0.1, gb), mc(b, 0.15, H + rise - 0.1, gb), mc(a, 0.15, H + rise - 0.1, ga), [1, 0.95, 0.82]);
     if (i % 3 === 0) for (const sd of [-1, 1]) { steel.box(mc(a, sd * hw, H / 2, ga), [0.05, 0, 0], [0, H / 2, 0], [0, 0, 0.05], P.steel); bar(steel, mc(a, sd * hw, H - 0.05, ga), mc(a, 0, H + rise - 0.03, ga), 0.03, 0.04, P.steel); }
   }
+  for (let i = 0; i < pts.length; i += 3) { const q = pts[i]; for (const sd of [-1, 1]) { const o = sd * (hw + 0.3), x = q.x - q.ty * o, y = q.y + q.tx * o, g = ground(x, y); addDrip(x, g + H, -y, g); } }   // rain2: drips off the eaves of the arcade
   const MATS2 = levelMats(), grp = new T.Group(); grp.name = 'covered-' + c.idx; grp.userData.bridge = true;
   for (const [buf, n] of [[steel, 'steel'], [roof, 'roof'], [led, 'led']]) { const me = buf.mesh(MATS2[n], 'covered-' + c.idx + '-' + n); if (!me) continue; me.userData.noReflect = true; me.userData.bridge = true; me.userData.noShadow = true; me.frustumCulled = true; grp.add(me); bridgeStats.tris += buf.tris; bridgeStats.meshes++; }
   out.push(grp);

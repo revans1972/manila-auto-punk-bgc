@@ -10,6 +10,7 @@
 // Near the camera a cell gets the full Blender detail (baked on demand), further away a light version made from the same
 // pieces' bounding boxes (walls, window panes, shop glass, awning boxes, signs) - a few hundred triangles per bay.
 // Windows (about half) and shop glass light up with lightsOn(); signs glow at night. All numbers: settings.js.
+import { addDrip } from './dripreg.js';
 import * as T from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { SETTINGS } from './settings.js';
@@ -375,7 +376,7 @@ export function planKit(id, poly, h) {
       const add = (piece, y, extra) => { const it = { piece, x: wx, y, z: wz, c: cs, s: sn, gy, tint, up: upI, sh: shI, uo: uOff, wall: wallC, awn: awnC, seed: bs * 13 + Math.round(y * 10), neon: bayNeon, ...extra }; ch.items.push(it); return it; };
       const flick = u => hash01(bs, u) < NEO.flickerShare ? hash01(bs, u + 40) : 0;   // 0 = steady, else a flicker phase
       add('skirt', gy, { floor: -1 });
-      { const pn = rng() < KS.canopyShare ? 'canopy' : 'awning', si = Math.floor(rng() * SIGN_UV.length), it = add(pn, gy, { floor: -1, sign: si, shop: hash01(bs, 1) < KS.litShops, pal: shopPal(hash01(bs, 22)), flick: flick(9) }); shopIt = it;
+      { const pn = rng() < KS.canopyShare ? 'canopy' : 'awning', si = Math.floor(rng() * SIGN_UV.length), it = add(pn, gy, { floor: -1, sign: si, shop: hash01(bs, 1) < KS.litShops, pal: shopPal(hash01(bs, 22)), flick: flick(9) }); shopIt = it; { const L = signCentre(pn), lx = L.nx * 1.15, lz = L.nz * 1.15; addDrip(it.x + it.c * lx + it.s * lz, gy + KS.awnMinY + 0.1, it.z - it.s * lx + it.c * lz, gy); }   // rain2: rain drips off the outer edge of the awning / canopy
         bayNeon = neonAt(pn, it, wideK(si)); halo(bayNeon); }
       if (hash01(bs, 5) < KS.bladeShare) { const ri = Math.floor(hash01(bs, 6) * ROOF_UV.length), it = add('blade', gy + KS.bladeHeight, { floor: -1, sign: ri, roofSign: true, flick: flick(10), neon: null }); halo(neonAt('blade', it, roofK(ri))); }
       if (hash01(bs, 7) < KS.potShare) add('pots', gy, { floor: -1 });

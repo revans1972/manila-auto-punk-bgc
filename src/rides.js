@@ -114,16 +114,17 @@ function fareFor(o, veh, secs, dmg, crashes) {
 }
 
 // ------------------------------------------------------------------------------------------------ passengers (crew)
-const SEATS = {
+const SEATS = {   // look2b: body-local hip points on the modelled seats (tools/vehicles scripts: tricycle sidecar bench top 0.99, saddle 0.90; jeepney benches 1.08, front seat 1.12)
   tricycle: [
-    { p: [0.4, 0.52, -0.25], ry: Math.PI, pose: 'sit' }, { p: [0.4, 0.52, 0.4], ry: Math.PI, pose: 'sit' }, { p: [-0.55, 0.92, 0.25], ry: Math.PI, pose: 'sit' },
+    { p: [0.15, 0.99, 0.48], ry: Math.PI, pose: 'sit' }, { p: [0.47, 0.99, 0.48], ry: Math.PI, pose: 'sit' }, { p: [-0.62, 0.92, 0.56], ry: Math.PI, pose: 'sit' },
     { p: [0.15, 0.42, 1.12], ry: 0, pose: 'idle' }, { p: [1.02, 0.4, 0.35], ry: Math.PI / 2, pose: 'idle' },
-    { p: [0.4, 1.0, 0.08], ry: Math.PI, pose: 'sit', k: 0.72 }],   // m48: the sixth (a kid) sits ON the laps of the sidecar pair (stacked), small so the head stays under the roof
+    { p: [0.31, 1.20, 0.34], ry: Math.PI, pose: 'sit', k: 0.72 }],   // m48: the sixth (a kid) sits ON the laps of the sidecar pair (stacked), small so the head stays under the roof
   jeepney: [
-    { p: [-0.62, 0.6, 0.2], ry: Math.PI / 2, pose: 'sit' }, { p: [0.62, 0.6, 0.2], ry: -Math.PI / 2, pose: 'sit' },
-    { p: [-0.62, 0.6, 1.4], ry: Math.PI / 2, pose: 'sit' }, { p: [0.62, 0.6, 1.4], ry: -Math.PI / 2, pose: 'sit' },
-    { p: [-0.62, 0.6, 2.6], ry: Math.PI / 2, pose: 'sit' }, { p: [0.62, 0.6, 2.6], ry: -Math.PI / 2, pose: 'sit' },   // m49: rows 3-4 down the benches
-    { p: [-0.5, 0.42, 3.5], ry: 0, pose: 'idle' }, { p: [0.5, 0.42, 3.5], ry: 0, pose: 'idle' }],   // riders 7-8 stand on the rear step, hanging on (the classic jeepney sabit), where the player can see them
+    { p: [0.46, 1.12, -0.40], ry: Math.PI, pose: 'sit' },   // the front seat beside the driver
+    { p: [-0.62, 1.08, 0.40], ry: Math.PI / 2, pose: 'sit' }, { p: [0.62, 1.08, 0.40], ry: -Math.PI / 2, pose: 'sit' },
+    { p: [-0.62, 1.08, 1.30], ry: Math.PI / 2, pose: 'sit' }, { p: [0.62, 1.08, 1.30], ry: -Math.PI / 2, pose: 'sit' },
+    { p: [-0.62, 1.08, 2.20], ry: Math.PI / 2, pose: 'sit' }, { p: [0.62, 1.08, 2.20], ry: -Math.PI / 2, pose: 'sit' },   // rows down the benches
+    { p: [-0.5, 0.60, 3.30], ry: 0, pose: 'idle' }, { p: [0.5, 0.60, 3.30], ry: 0, pose: 'idle' }],   // riders 8-9 stand on the rear step, hanging on (the classic jeepney sabit), where the player can see them
 };
 const V3 = new T.Vector3();
 function spawnCrew(o) {
@@ -152,8 +153,11 @@ function startMove(dir) {
     const dx = m.to.x - m.from.x, dz = m.to.z - m.from.z; m.api.root.rotation.y = Math.atan2(dx, dz);
   });
 }
+/** look2b: the people already sitting in the modelled jeepney (vehicles.js 'crew_ambient') make room while a fare is aboard */
+const ambientCrew = (on) => { const g = car.getObjectByName('crew_ambient'); if (g) g.visible = on; };
 /** attach everybody to the vehicle body on their seat */
 function seatCrew() {
+  ambientCrew(false);
   const seats = seatsFor(vehicleNow());
   crew.forEach((m, i) => { const s = seats[i % seats.length], r = m.api.root; car.add(r); r.position.set(...s.p); r.rotation.set(0, s.ry, 0); r.scale.setScalar((vehicleNow().id === 'tricycle' ? 0.9 : 1) * (s.k || 1) * 0.93 / SETTINGS.vehicleScale); m.api.setPose(s.pose); m.state = 'seated'; });
 }
@@ -231,7 +235,7 @@ export function cancel() {
   if (ride.phase === 'trip') { for (const m of crew) { m.api.root.visible = false; } }
   endRide(); goIdle(10); return true;
 }
-function endRide() { clearCrew(); st.load = 0; st.crowd = 0; clearDestination(); ride.lastPts = null; for (const k in marks) marks[k].visible = false; dropMarkerMap(); nav = null; if (arrowMesh) { arrowMesh.visible = false; arrowN = 0; } }
+function endRide() { clearCrew(); ambientCrew(true); st.load = 0; st.crowd = 0; clearDestination(); ride.lastPts = null; for (const k in marks) marks[k].visible = false; dropMarkerMap(); nav = null; if (arrowMesh) { arrowMesh.visible = false; arrowN = 0; } }
 function dropMarkerMap() { if (mapMark) { const i = markers.indexOf(mapMark); if (i >= 0) markers.splice(i, 1); mapMark = null; } }
 function startNav() { navT = 0; }
 

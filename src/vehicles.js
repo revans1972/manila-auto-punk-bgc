@@ -10,16 +10,37 @@ import { mergeGeometries } from '../vendor/jsm/utils/BufferGeometryUtils.js';
 import { initSkyEnv } from './skyenv.js';
 import { onTick } from './daycycle.js';
 import { weather } from './weather.js';
-import { vehicleLook, LOOK_U } from './vehicleshader.js';   // look1: clear coat, dirt line, micro normal
+import { vehicleLook, LOOK_U } from './vehicleshader.js';
+import { seatedMesh, haveSeated, SEATED, BODY_SEATS } from './seated.js';   // look2b: real seated people (driver, rider, ambient passengers)   // look1: clear coat, dirt line, micro normal
 
 // ---------------------------------------------------------------- livery painting helpers (canvas pictures)
 function rng(seed) { let s = seed * 9301 + 49297; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 
 function fancy(g, text, x, y, size, fill, edge, maxW, italic = true) {
+  // look2b: sign-painter lettering - a stepped drop shadow (the extruded look), a dark outline, a light edge line and a top-lit gradient fill
   g.font = `${italic ? 'italic ' : ''}900 ${size}px Impact, "Arial Black", Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-  g.lineWidth = size * 0.26; g.strokeStyle = '#101014'; g.strokeText(text, x + size * 0.05, y + size * 0.06, maxW);
-  g.lineWidth = size * 0.16; g.strokeStyle = edge; g.strokeText(text, x, y, maxW); g.fillStyle = fill; g.fillText(text, x, y, maxW); }
+  g.fillStyle = '#101014'; g.strokeStyle = '#101014'; g.lineWidth = size * 0.2;
+  for (let k = 7; k >= 1; k--) { g.globalAlpha = 0.9 - k * 0.05; g.strokeText(text, x + size * 0.012 * k, y + size * 0.016 * k, maxW); g.fillText(text, x + size * 0.012 * k, y + size * 0.016 * k, maxW); }
+  g.globalAlpha = 1; g.lineWidth = size * 0.26; g.strokeStyle = '#101014'; g.strokeText(text, x, y, maxW);
+  g.lineWidth = size * 0.15; g.strokeStyle = edge; g.strokeText(text, x, y, maxW);
+  const gr = g.createLinearGradient(0, y - size * 0.5, 0, y + size * 0.5); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.18, fill); gr.addColorStop(1, fill);
+  g.fillStyle = fill.length === 7 && fill !== '#ffffff' ? gr : fill; g.fillText(text, x, y, maxW);
+  g.globalAlpha = 0.35; g.lineWidth = Math.max(1, size * 0.02); g.strokeStyle = '#ffffff'; g.strokeText(text, x - size * 0.01, y - size * 0.012, maxW); g.globalAlpha = 1; }
+/** look2b: airbrushed shading, pinstripes and curly flourishes over a painted panel (hand-painted jeepney look); R = seeded random */
+function paintFinish(g, x, y, w, h, o, R) {
+  g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+  const sh = g.createLinearGradient(0, y, 0, y + h); sh.addColorStop(0, 'rgba(255,255,255,0.22)'); sh.addColorStop(0.35, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(0,0,0,0.30)'); g.fillStyle = sh; g.fillRect(x, y, w, h);   // airbrush: bright upper edge, shaded belly
+  g.strokeStyle = hex(o.b); g.lineWidth = Math.max(1.5, h * 0.012); g.beginPath(); g.moveTo(x, y + h * 0.1); g.lineTo(x + w, y + h * 0.1); g.moveTo(x, y + h * 0.9); g.lineTo(x + w, y + h * 0.9); g.stroke();   // pinstripes
+  g.strokeStyle = '#ffffff'; g.lineWidth = Math.max(1, h * 0.006); g.beginPath(); g.moveTo(x, y + h * 0.13); g.lineTo(x + w, y + h * 0.13); g.moveTo(x, y + h * 0.87); g.lineTo(x + w, y + h * 0.87); g.stroke();
+  g.strokeStyle = hex(o.a); g.lineWidth = Math.max(2, h * 0.02); g.lineCap = 'round';
+  for (const sx of [x + w * 0.04, x + w * 0.96]) for (const sy of [1, -1]) { g.beginPath(); const cx = sx, cy = sy > 0 ? y + h * 0.3 : y + h * 0.7; g.moveTo(cx, cy); g.bezierCurveTo(cx + sy * h * 0.2, cy - sy * h * 0.1, cx + h * 0.22, cy + sy * h * 0.2, cx + h * 0.05, cy + sy * h * 0.12); g.stroke(); }   // flourishes
+  const gm = g.createLinearGradient(0, y + h * 0.5, 0, y + h); gm.addColorStop(0, 'rgba(70,52,34,0)'); gm.addColorStop(1, 'rgba(70,52,34,0.55)'); g.fillStyle = gm; g.fillRect(x, y, w, h);   // road grime climbs the panel from the sill
+  for (let i = 0; i < w / 38; i++) { const sx = x + R() * w, y0 = y + h * (0.05 + R() * 0.3), len = h * (0.25 + R() * 0.55), sg = g.createLinearGradient(0, y0, 0, y0 + len); sg.addColorStop(0, 'rgba(40,30,20,0)'); sg.addColorStop(1, 'rgba(40,30,20,0.30)'); g.fillStyle = sg; g.fillRect(sx, y0, 1.5 + R() * 3.5, len); }   // rain streaks
+  for (let i = 0; i < w / 55; i++) { g.fillStyle = `rgba(120,58,24,${0.3 + R() * 0.35})`; g.beginPath(); g.ellipse(x + R() * w, y + h * (0.9 + R() * 0.12), 4 + R() * 16, 2 + R() * 6, 0, 0, 7); g.fill(); }   // rust blooms along the bottom edge
+  g.globalAlpha = 0.06; g.fillStyle = '#000'; for (let i = 0; i < w * h / 700; i++) g.fillRect(x + R() * w, y + R() * h, 1 + R() * 2, 1 + R() * 14);   // brush strokes
+  g.globalAlpha = 0.12; g.fillStyle = '#e8e4dc'; for (let i = 0; i < w / 14; i++) g.fillRect(x + R() * w, y + h * (0.86 + R() * 0.14), 1 + R() * 3, 1 + R() * 3);   // chipped paint low down
+  g.restore(); }
 function star(g, x, y, r, col) { g.fillStyle = col; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); g.fill(); }
 function sun(g, x, y, r, col) { g.fillStyle = col; g.strokeStyle = col; g.lineWidth = r * 0.16; for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8; g.beginPath(); g.moveTo(x + Math.cos(a) * r * 1.2, y + Math.sin(a) * r * 1.2); g.lineTo(x + Math.cos(a) * r * 1.9, y + Math.sin(a) * r * 1.9); g.stroke(); } g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
 function pattern(g, x, y, w, h, o, R) { const [A, B, C] = [hex(o.base), hex(o.a), hex(o.b)];
@@ -38,7 +59,7 @@ export function drawJeepneyLivery(o) {
   const R = rng(o.seed || 1), W = 1024, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
   g.fillStyle = hex(o.base); g.fillRect(0, 0, W, H);
   // side panel 1024x160
-  pattern(g, 0, 0, 1024, 160, o, R); fancy(g, o.name, 512, 78, 96, '#ffffff', hex(o.b), 560); fancy(g, o.route, 150, 132, 22, '#ffd60a', '#101014', 260, false); fancy(g, 'No. ' + (100 + Math.floor(R() * 899)), 905, 132, 26, '#ffffff', '#101014', 150, false);
+  pattern(g, 0, 0, 1024, 160, o, R); paintFinish(g, 0, 0, 1024, 160, o, R); fancy(g, o.name, 512, 78, 96, '#ffffff', hex(o.b), 560); fancy(g, o.route, 150, 132, 22, '#ffd60a', '#101014', 260, false); fancy(g, 'No. ' + (100 + Math.floor(R() * 899)), 905, 132, 26, '#ffffff', '#101014', 150, false);
   // rear panels left / right 180x200
   [[0, o.a], [190, o.b]].forEach(([x, col], i) => { g.fillStyle = hex(col); g.fillRect(x, 170, 180, 200); g.fillStyle = hex(o.base); g.fillRect(x + 10, 180, 160, 180); sun(g, x + 90, 250, 26, '#ffd60a'); fancy(g, i ? 'PO' : 'INGAT', x + 90, 325, 44, '#ffffff', hex(col), 150); });
   // rear header slogan 640x90, visor 640x88, roof sign 640x137
@@ -51,6 +72,16 @@ export function drawJeepneyLivery(o) {
   return c;
 }
 
+/** look2b: hand-painted flank of the sidecar cab (atlas 1024x512: the flank is the top-left 512x220): the livery pattern, the driver's name in our own lettering, the TODA name, a number plate strip */
+export function drawTricycleLivery(o) {
+  const R = rng((o.seed || 1) * 7 + 3), c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d');
+  g.fillStyle = hex(o.base); g.fillRect(0, 0, 1024, 512);
+  pattern(g, 0, 0, 512, 220, { ...o, base: o.base }, R); paintFinish(g, 0, 0, 512, 220, o, R);
+  g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(0, 150, 512, 70);   // painted shadow band under the lettering
+  fancy(g, o.name, 256, 82, 74, '#ffffff', hex(o.a), 440); fancy(g, o.toda, 256, 186, 34, '#ffd60a', '#101014', 300, false);
+  fancy(g, 'No. ' + (100 + Math.floor(R() * 899)), 450, 30, 22, '#ffffff', '#101014', 100, false);
+  return c;
+}
 function drawTricycleSign(o) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 96; const x = c.getContext('2d');
   x.fillStyle = '#101018'; x.fillRect(0, 0, 512, 96); x.strokeStyle = hex(o.a); x.lineWidth = 8; x.strokeRect(4, 4, 504, 88);
@@ -60,9 +91,11 @@ function drawTricycleSign(o) {
 
 // ---------------------------------------------------------------- model loading
 const MODELS = {};          // 'jeepney' | 'jeepney-lo' | ... -> { parts: {category: BufferGeometry}, size: {length,width,height} }
-const FILES = ['jeepney', 'jeepney-lo', 'tricycle', 'tricycle-lo', 'car_saloon-lo', 'car_suv-lo', 'car_sports-lo'];   // the full-detail cars (car_*.glb) load on demand: loadFullCars()
-const MATTE = new Set(['dark', 'tyre', 'skin', 'cloth', 'denim', 'seat', 'steel']);   // merged, colour baked into vertices
-const catOf = (n) => n.startsWith('glow_') ? 'glow' : MATTE.has(n) ? 'matte' : n;      // paint_a/b/c, roof, livery, sign, chrome, glass keep their own mesh
+// look2b: every vehicle comes in three detail levels from ONE Blender script (tools/vehicles): -lo = traffic far (the old light model), -med = ~15k triangles (the player on a phone, the nearest traffic on a computer),
+// -full = 60-120k triangles with interior (the player's own vehicle on the computer tier, loaded on demand by loadFullVehicles()).
+const FILES = ['jeepney-med', 'jeepney-lo', 'tricycle-med', 'tricycle-lo', 'car_saloon-lo', 'car_suv-lo', 'car_sports-lo'];   // the full-detail cars (car_*.glb) load on demand: loadFullCars()
+const MATTE = new Set(['dark', 'tyre', 'skin', 'cloth', 'denim', 'seat']);   // merged, colour baked into vertices
+const catOf = (n) => n.startsWith('glow_') ? 'glow' : n === 'steel' ? 'metal' : MATTE.has(n) ? 'matte' : n;      // paint_a/b/c, roof, livery, sign, chrome, glass keep their own mesh
 
 function vertexColour(geo, hexColour) { const c = new T.Color(hexColour), n = geo.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } geo.setAttribute('color', new T.BufferAttribute(a, 3)); }
 
@@ -145,6 +178,11 @@ function prepare(gltf, isCar) {
 export async function preloadVehicles() {
   const loader = new GLTFLoader();
   await Promise.all(FILES.map(f => loader.loadAsync('models/' + f + '.glb').then(g => { MODELS[f] = prepare(g, f.startsWith('car_')); })));
+}
+/** look2b HIGH tier: the 60-120k-triangle player vehicles (about 3 MB each), fetched only when the computer tier is on. */
+export async function loadFullVehicles() {
+  const loader = new GLTFLoader();
+  await Promise.all(['jeepney-full', 'tricycle-full'].filter(f => !MODELS[f]).map(f => loader.loadAsync('models/' + f + '.glb').then(g => { MODELS[f] = prepare(g, false); }, () => { /* missing file: the medium model is used */ })));
 }
 /** Optional: load the 17k-triangle car models (for the garage / player vehicle). makeCar(o, false) uses them once loaded. */
 export async function loadFullCars() {
@@ -246,24 +284,28 @@ export function addHeadlightPool(grp) { const u = grp.userData || {}, m = new T.
 
 // ---------------------------------------------------------------- building one vehicle
 const CACHE = new Map();   // per livery: shared paint materials
-const paintMat = (color, rough = 0.32, metal = 0.25) => { const m = vehicleLook(new T.MeshPhysicalMaterial({ color, roughness: rough + 0.04, metalness: metal, clearcoat: 0.85, clearcoatRoughness: 0.07, envMap: ENV.tex, envMapIntensity: envK }), 'paint'); PAINTED.push(m); return m; };   // look1: painted metal under a clear coat
+const paintMat = (color, rough = 0.32, metal = 0.25) => { const m = vehicleLook(new T.MeshPhysicalMaterial({ color, roughness: rough + 0.04, metalness: metal, clearcoat: 0.85, clearcoatRoughness: 0.07, envMap: ENV.tex, envMapIntensity: envK }), 'paintworn'); PAINTED.push(m); return m; };   // look1: painted metal under a clear coat
 function texFrom(canvas, flip) { const t = new T.CanvasTexture(canvas); t.flipY = flip; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; }
 function boardMat(canvas) { const t = texFrom(canvas, false); const m = std({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.12, roughness: 0.45, metalness: 0.1, envMap: ENV.tex, envMapIntensity: envK }); LIVERY.push(m); return m; }
 
-function build(kind, o, lo) {
-  const M = MODELS[kind + (lo ? '-lo' : '')]; if (!M) throw new Error('vehicles: call await preloadVehicles() first');
-  const key = kind + (lo ? '-lo:' : ':') + (o.key || o.name + o.seed);
+function build(kind, o, lo, detail, ambient) {
+  // look2b: lo = traffic far (old light model); detail 'med' | 'full' forces a level; otherwise the player's vehicle is full on the computer tier and medium on a phone
+  const lvl = detail || (lo ? 'lo' : (Q.cfg.fullCars && MODELS[kind + '-full'] ? 'full' : 'med'));
+  const M = MODELS[kind + '-' + lvl] || MODELS[kind + '-med']; if (!M) throw new Error('vehicles: call await preloadVehicles() first');
+  lo = lvl === 'lo';
+  const key = kind + '-' + lvl + ':' + (o.key || o.name + o.seed);
   let mats = CACHE.get(key);
   if (!mats) {
     mats = { paint_a: paintMat(o.base), paint_b: paintMat(o.a), paint_c: paintMat(o.b), roof: paintMat(kind === 'jeepney' ? (o.roof ?? 0xf2f2ee) : (o.roof ?? 0xf0f0ea), 0.4, 0.1) };
-    if (kind === 'jeepney') mats.livery = boardMat(drawJeepneyLivery(o)); else mats.sign = boardMat(drawTricycleSign(o));
+    if (kind === 'jeepney') mats.livery = boardMat(drawJeepneyLivery(o)); else { mats.sign = boardMat(drawTricycleSign(o)); mats.livery = boardMat(drawTricycleLivery(o)); }
     CACHE.set(key, mats);
   }
   const grp = new T.Group();
   for (const k in M.parts) {
     const m = new T.Mesh(k === 'matte' && M.crew && lo ? M.crew.merged : M.parts[k], mats[k] || VM[k] || VM.matte); m.name = k; if (k === 'glass') m.renderOrder = 2; grp.add(m);
   }
-  if (M.crew && !lo) grp.userData.crewUpdate = addCrew(grp, M.crew);   // m38: rider and passenger as their own meshes (the player's tricycle, garage)
+  if (M.crew && !lo) grp.userData.crewUpdate = addCrew(grp, M.crew);   // m38: rider and passenger as their own meshes (the old baked tricycle people; the look2b models have none)
+  if (!lo && !M.crew) grp.userData.crewUpdate = addSeated(grp, kind, o, lvl, ambient);   // look2b: MPFB people on the seats
   const crewUpdate = grp.userData.crewUpdate;
   // soft contact shadow: a dark blob decal under the vehicle
   const { size, box } = M, sh = new T.Mesh(shadowGeo(M, M), SHADOW);
@@ -314,8 +356,40 @@ export function makeCar(o, lo = true) {
   grp.userData = { kind: 'car', model: o.kind, length: size.length, width: size.width, height: size.height, name: o.name || o.kind, setBrake: (b) => { if (b !== braking && tail) { braking = b; tail.material = b ? VM.tailBrake : VM.tail; } } };
   return grp;
 }
-export const makeJeepney = (o, lo = false) => build('jeepney', o, lo);
-export const makeTricycle = (o, lo = false) => build('tricycle', o, lo);
+export const makeJeepney = (o, lo = false, detail, ambient = false) => build('jeepney', o, lo, detail, ambient);
+export const makeTricycle = (o, lo = false, detail, ambient = false) => build('tricycle', o, lo, detail, ambient);
+
+/** look2b: the driver (jeepney) or rider (tricycle) in a seated pose on the model's own seat, and - for traffic (ambient) - passengers on the benches.
+ *  Level: full model -> near people (3.4k), medium model -> mid people (1.5k), ambient (traffic) -> light people (0.8k). Returns update(dt, v, turn) for the tricycle rider's lean and bob. */
+function addSeated(grp, kind, o, lvl, ambient) {
+  if (!haveSeated()) return null;
+  const sfx = ambient ? '-lo' : lvl === 'full' ? '' : '-mid', seed = o.seed || 0, S = BODY_SEATS[kind];
+  const put = (mesh, s) => { const g = new T.Group(); g.position.set(...s.p); mesh.rotation.y = s.ry; g.add(mesh); grp.add(g); return g; };
+  if (kind === 'tricycle') {
+    const m = seatedMesh(SEATED.ride[seed % 2], 'ride', sfx); if (!m) return null;
+    const g = put(m, S.rider); g.name = 'crew_rider';
+    const amb = new T.Group(); amb.name = 'crew_ambient';   // a passenger on the sidecar bench (hidden while a fare rides, rides.js); traffic: every other trike
+    if (!ambient || seed % 2 === 0) { const m2 = seatedMesh(SEATED.sit[seed % 2 ? 0 : 2], 'sit', sfx); if (m2) { const g2 = new T.Group(); g2.position.set(0.31, 0.99, 0.48); m2.rotation.y = Math.PI; g2.add(m2); amb.add(g2); } }
+    grp.add(amb);
+    let t = Math.random() * 20, lr = 0, kr = 0, vr = 0, v0 = 0; const y0 = g.position.y;
+    return (dt, v, turn) => {   // the rider leans into the bend and bobs over bumps (as the old baked rider did)
+      t += dt; const sp = Math.min(1, Math.abs(v) / 9), acc = (v - v0) / Math.max(dt, 1e-3); v0 = v;
+      const want = Math.max(-1, Math.min(1, turn * Math.abs(v) / 14)) * 0.14; lr += (want - lr) * Math.min(1, dt * 6);
+      if (Math.random() < dt * (0.5 + 4 * sp)) vr += (Math.random() - 0.3) * 0.5 * sp; vr += (-kr * 170 - vr * 9) * dt; kr += vr * dt;
+      g.position.y = y0 + kr * 0.05 + 0.004 * Math.sin(t * 5.1); g.rotation.z = lr + Math.sin(t * 1.7) * 0.01 * sp; g.rotation.x = Math.max(-0.06, Math.min(0.06, -acc * 0.006)) + kr * 0.15;
+    };
+  }
+  const d = seatedMesh(SEATED.drive[seed % 2], 'drive', sfx); if (d) put(d, S.driver);
+  // passengers: traffic carries about 60 % of the seats; the player's own jeepney 3 (front seat + one on each bench) until a fare boards (rides.js hides 'crew_ambient' then)
+  const amb = new T.Group(); amb.name = 'crew_ambient'; const keep = ambient ? null : [0, 1, 4];
+  S.ambient.forEach((s, i) => {
+    if (keep ? !keep.includes(i) : ((seed * 7 + i * 5) % 10) >= 6) return;
+    const m = seatedMesh(SEATED.sit[(seed + i * 3) % SEATED.sit.length], 'sit', sfx); if (!m) return;
+    const g = new T.Group(); g.position.set(...s.p); m.rotation.y = s.ry; g.add(m); amb.add(g);
+  });
+  grp.add(amb);
+  return null;
+}
 
 // ---------------------------------------------------------------- liveries (all names invented; add as many rows as you like)
 export const JEEPNEYS = [

@@ -28,7 +28,12 @@ export function spawnVehicle(kind, liveryIndex = 0) {
   if (kind === 'jeepney' || kind === 'tricycle') {
     const o = pick(kind === 'jeepney' ? JEEPNEYS : TRICYCLES), near = (kind === 'jeepney' ? makeJeepney : makeTricycle)(o, true), u = near.userData;
     const far = (kind === 'jeepney' ? makeFarJeepney : makeFarTricycle)(o, u.length, u.width, u.height);
-    near.scale.setScalar(VS); far.scale.setScalar(VS); w.add(near, far); vehicleProxy(w, near, far).scale.setScalar(VS); w.userData = { kind, length: u.length * VS, width: u.width * VS, name: u.name, setNear: (b) => { near.visible = b; far.visible = !b; } };
+    near.scale.setScalar(VS); far.scale.setScalar(VS); w.add(near, far); vehicleProxy(w, near, far).scale.setScalar(VS);
+    // look2b: on the computer tier the nearest few traffic vehicles swap the light model for the medium one (15k triangles + seated people); updateTraffic picks them
+    let med = null, isNear = true, isMed = false;
+    if (Q.cfg.fullCars) { med = (kind === 'jeepney' ? makeJeepney : makeTricycle)(o, false, 'med', true); med.scale.setScalar(VS); med.visible = false; w.add(med); }
+    const apply = () => { near.visible = isNear && !isMed; far.visible = !isNear; if (med) med.visible = isNear && isMed; };
+    w.userData = { kind, length: u.length * VS, width: u.width * VS, name: u.name, setNear: (b) => { isNear = b; apply(); }, setMed: med ? (b) => { isMed = b; apply(); } : null };
   } else {
     const m = makeCar(CARS[(liveryIndex * 4) % CARS.length], !Q.cfg.fullCars), u = m.userData;   // the modelled saloon / SUV / sports car (light copy); one model at every distance
     m.scale.setScalar(VS); w.add(m); vehicleProxy(w, m, makeFarCar(u.length, u.width, u.height)).scale.setScalar(VS);
@@ -276,6 +281,16 @@ export function updateTraffic(dt) {
   if (!started) { idle += dt; if (Math.abs(st.v) > 1 || idle > 40) started = true; else { for (const c of rivals) if (c.e) syncModel(c, 0); return; } } // the street is already full when the player pulls away
   clock += dt; keepTricycles(dt, false);
   for (const c of rivals) { if (!c.e) continue; if (c.cool > 0) c.cool -= dt; update(c, dt, clock); collide(c); syncModel(c, clock); }
+  pickMedium();
+}
+/** look2b: the MED_COUNT nearest jeepneys / tricycles to the camera (within MED_RANGE) use the medium model (computer tier only; setMed exists only there) */
+const MED_COUNT = 3, MED_RANGE = 45;
+function pickMedium() {
+  if (!Q.cfg.fullCars) return;
+  const list = [];
+  for (const c of rivals) { const u = c.v3 && c.v3.userData; if (!c.e || !u || !u.setMed) continue; list.push([Math.hypot(c.v3.position.x - camera.position.x, c.v3.position.z - camera.position.z), c]); }
+  list.sort((a, b) => a[0] - b[0]);
+  list.forEach(([d, c], i) => { const m = i < MED_COUNT && d < MED_RANGE; if (m !== c.med) { c.med = m; c.v3.userData.setMed(m); } });
 }
 
 /** debug / check hook: how many traffic vehicles are inside the camera view right now (and in front of the near plane) */

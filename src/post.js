@@ -10,6 +10,8 @@ import { UnrealBloomPass } from '../vendor/jsm/postprocessing/UnrealBloomPass.js
 import { ShaderPass } from '../vendor/jsm/postprocessing/ShaderPass.js';
 import { SETTINGS } from './settings.js';
 import { Q, onQuality } from './quality.js';
+import { inTunnel } from './levels.js';
+import { st } from './car.js';
 
 const G = SETTINGS.grade, B = SETTINGS.bloom;
 const GRADE = {
@@ -47,6 +49,7 @@ const OFF = new URLSearchParams(location.search).get('post') === '0';   // ?post
 export const tweak = { exp: 1 };
 const L = {};   // the live blended look
 const cur = { exposure: 1, sat: 1, contrast: 1, split: 1, vig: 0.3, shadow: [0, 0, 0], cool: [0, 0, 0], warm: [0, 0, 0] };
+let adapt = 1, adaptT = performance.now();
 const smooth = x => x * x * (3 - 2 * x);
 function look(hour, wet) {
   const K = G.keys; let i = 0; while (i < K.length - 2 && hour >= K[i + 1][0]) i++;
@@ -112,8 +115,11 @@ export function renderFrame(hour, wet, lights) {
     renderer.render(scene, camera);
     return;
   }
+  // look1 CAMERA: eye / sensor adaptation. Entering a tunnel the picture brightens over ~1.5 s (the lit tunnel is dimmer than the street), leaving it comes back in ~0.5 s.
+  const now = performance.now(), dtA = Math.min(0.1, (now - adaptT) / 1000); adaptT = now;
+  const tgt = inTunnel(st.x, st.y) ? 1.0 + 0.32 * (1 - lights * 0.5) : 1.0; adapt += (tgt - adapt) * (1 - Math.exp(-dtA / (tgt > adapt ? 1.5 : 0.5)));
   const u = gradePass.uniforms;
-  u.uExposure.value = c.exposure * tweak.exp; u.uSat.value = c.sat; u.uContrast.value = c.contrast; u.uVig.value = c.vig;
+  u.uExposure.value = c.exposure * tweak.exp * adapt; u.uSat.value = c.sat; u.uContrast.value = c.contrast; u.uVig.value = c.vig;
   u.uShadow.value.set(...c.shadow).multiplyScalar(c.split); u.uCool.value.set(...c.cool).multiplyScalar(c.split); u.uWarm.value.set(...c.warm).multiplyScalar(c.split);
   u.uSeed.value = (u.uSeed.value + 1.7) % 97;
   if (bloom) {

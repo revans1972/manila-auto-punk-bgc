@@ -99,6 +99,7 @@ export const STRINGS = {
     ws_short: 'You are {n} credits short',
     ws_afford: 'All you can afford right now',
     ws_afford_btn: 'REPAIR WHAT I CAN AFFORD', ws_afford_sub: 'Fixes {n}% of the damage with all your credits',
+    menu_gfx_high: 'GRAPHICS: HIGH', menu_gfx_phone: 'GRAPHICS: PHONE', menu_gfx_wait: 'RELOADING...',
     menu_again: 'START AGAIN', menu_again_sure: 'TAP AGAIN: WIPE SAVE',
     ws_patch: 'FREE PATCH-UP to {n}%',
     ws_patch_sub: 'Slow ({s} s) and free - you are never stuck',
@@ -227,6 +228,7 @@ export const STRINGS = {
     ws_afford: 'Lahat ng kaya mo ngayon',   // jen?
     ws_afford_btn: 'AYUSIN ANG KAYA KO',   // jen?
     ws_afford_sub: 'Aayusin ang {n}% ng pinsala gamit ang lahat ng credits mo',   // jen?
+    menu_gfx_high: 'GRAPHICS: HIGH', menu_gfx_phone: 'GRAPHICS: PHONE', menu_gfx_wait: 'NAGLO-LOAD...',   // jen?
     menu_again: 'ULITIN MULA UMPISA',   // jen?
     menu_again_sure: 'PINDUTIN ULIT: BURAHIN',   // jen?
     ws_patch: 'LIBRENG PANSAMANTALANG AYOS hanggang {n}%',   // jen?

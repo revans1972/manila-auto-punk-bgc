@@ -3,12 +3,21 @@
 // frame rate stays too low (the planar reflection is the expensive part).
 import { SETTINGS } from './settings.js';
 
-const LV = ['high', 'medium', 'low'];
+const LV = ['ultra', 'high', 'medium', 'low'];   // look1: ultra = the HIGH tier (menu name GRAPHICS: HIGH); high / medium / low = the PHONE tier and its fall-backs
 const qs = new URLSearchParams(location.search);
 const want = (qs.get('q') || '').toLowerCase();
+// look1: the HIGH tier is chosen by itself only on a desktop-class chip with a mouse (never on a phone or a coarse-pointer screen)
+function strongDesktop() {
+  try {
+    if (matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 600) return false;
+    const gl = document.createElement('canvas').getContext('webgl'), x = gl && gl.getExtension('WEBGL_debug_renderer_info'), r = x ? String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) : '';
+    return /RTX|GTX 1[0-9]{3}|Radeon (RX|Pro)|Apple M[0-9]|Arc A|Quadro|NVIDIA (GeForce )?(RTX|GTX)/i.test(r);
+  } catch (e) { return false; }
+}
+const saved = (() => { try { return localStorage.getItem('manila-gfx'); } catch (e) { return null; } })();   // menu choice: 'high' (HIGH tier) | 'phone'
 export const Q = {
-  level: LV.includes(want) ? want : 'high',
-  pinned: LV.includes(want),
+  level: LV.includes(want) ? want : saved === 'phone' ? 'high' : saved === 'high' ? 'ultra' : strongDesktop() ? 'ultra' : 'high',
+  pinned: LV.includes(want) || !!saved,
   cfg: null,
   measured: {},          // fps measured at each level during the auto test
   autoDone: false,

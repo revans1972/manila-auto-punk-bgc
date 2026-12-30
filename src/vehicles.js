@@ -7,9 +7,10 @@ import { Q } from './quality.js';
 import * as T from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from '../vendor/jsm/utils/BufferGeometryUtils.js';
-import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
+import { initSkyEnv } from './skyenv.js';
 import { onTick } from './daycycle.js';
 import { weather } from './weather.js';
+import { vehicleLook, LOOK_U } from './vehicleshader.js';   // look1: clear coat, dirt line, micro normal
 
 // ---------------------------------------------------------------- livery painting helpers (canvas pictures)
 function rng(seed) { let s = seed * 9301 + 49297; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
@@ -115,7 +116,7 @@ function prepare(gltf, isCar) {
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
     if (!g.attributes.uv) g.setAttribute('uv', new T.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
     if (cat === 'glow' || cat === 'tail') vertexColour(g, src.emissive.getHex() ? src.emissive : src.color); else if (cat === 'matte' || cat === 'metal') vertexColour(g, src.color);
-    if (!isCar && CREW.has(src.name)) { vertexColour(g, src.color); (crewGeos ||= []).push([src.name, g]); return; }   // m38: people are split off the body so they can lean and bob on their own
+    if (!isCar && CREW.has(src.name)) { vertexColour(g, src.name === 'skin' ? 0x8f5f3e : src.name === 'cloth' ? 0x39506b : src.color); (crewGeos ||= []).push([src.name, g]); return; }   // m38: people are split off the body so they can lean and bob on their own
     (lists[cat] ||= []).push(g);
   });
   const parts = {};
@@ -153,10 +154,13 @@ export async function loadFullCars() {
 
 // ---------------------------------------------------------------- shared materials and the day cycle
 const std = (o) => new T.MeshStandardMaterial(o);
-export const VM = {
+function glassMat() {   // look1 MATERIAL glass: green-blue tinted laminated glass reflecting the sky map. (A fresnel shader patch was tried: it made a separate shader program that compiled mid-drive and cost a 50 ms frame, so it is a plain standard material.)
+  return new T.MeshStandardMaterial({ color: 0x14242c, roughness: 0.04, metalness: 0.35, transparent: true, opacity: 0.5, depthWrite: false });
+}
+export const VM = {   // look1: matte / metal / chrome carry the shared dirt and smudge patch (vehicleshader.js) after this object
   matte: std({ vertexColors: true, roughness: 0.7, metalness: 0.05 }),
   chrome: std({ color: 0xdde3e8, roughness: 0.18, metalness: 1.0 }),
-  glass: std({ color: 0x1c2a36, roughness: 0.05, metalness: 0.5, transparent: true, opacity: 0.5, depthWrite: false }),
+  glass: glassMat(),   // look1: tinted automotive glass, mirror-like at grazing angles (fresnel), reflects the sky map
   glow: new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),               // lamps: dull by day, bright at night
   metal: std({ vertexColors: true, roughness: 0.2, metalness: 0.9 }),                      // car chrome + alloy wheels + lens
   tail: new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),               // car tail lamps (night glow)
@@ -171,13 +175,13 @@ export const ENV = { tex: null };
 
 /** Call once with the renderer: builds the reflection environment used by vehicle materials, and hooks the day cycle. */
 export function initVehicleLook(renderer) {
-  const pm = new T.PMREMGenerator(renderer);
-  ENV.tex = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
+  ENV.tex = initSkyEnv(renderer, Q.cfg.envSize || 128);   // look1: the reflection map is the real sky (skyenv.js), redrawn as the day moves; the old studio-room map is gone
   for (const m of [VM.matte, VM.chrome, VM.glass, VM.metal]) m.envMap = ENV.tex;
   setEnv(0.8); onTick(tickVehicles);
 }
 function setEnv(k) { for (const m of [VM.matte, VM.chrome, VM.glass, VM.metal, ...PAINTED, ...LIVERY]) { m.envMap = ENV.tex; m.envMapIntensity = k * (m === VM.chrome ? 1.3 : 1); } }
 
+vehicleLook(VM.matte, 'matte'); vehicleLook(VM.metal, 'metal'); vehicleLook(VM.chrome, 'metal');
 // ---- headlight light pool (m43). LIGHT: two halogen/LED lamps, warm white ~3200 K = rgb(255,214,160), additive on the asphalt so it adds light
 // instead of laying a grey decal. SURFACE: worn asphalt (dry = soft diffuse patch) / rain film (wet = a long stretched streak of reflection).
 // CAMERA it is judged from: chase cam ~5 m behind, fov 60. One atlas texture (128x256): lower half = elliptical gaussian-like falloff pool
@@ -229,7 +233,7 @@ function shadowGeo(M, key) {
 }
 let envK = 0.8;
 function tickVehicles(d) {
-  const L = d.lights;
+  const L = d.lights; LOOK_U.uWet.value = weather.wet;
   VM.glow.color.setScalar(0.3 + 0.7 * L);
   VM.tail.color.setScalar(0.28 + 0.8 * L); VM.tailBrake.color.setScalar(1.7 + 0.8 * L);   // tail lamps: dim by day, glowing at night; brake lamps always bright                         // lamps: dull by day, full at night
   for (const m of LIVERY) m.emissiveIntensity = 0.12 + 0.55 * L;  // painted boards: faintly lit by day, glowing at night
@@ -242,7 +246,7 @@ export function addHeadlightPool(grp) { const u = grp.userData || {}, m = new T.
 
 // ---------------------------------------------------------------- building one vehicle
 const CACHE = new Map();   // per livery: shared paint materials
-const paintMat = (color, rough = 0.32, metal = 0.25) => { const m = std({ color, roughness: rough, metalness: metal, envMap: ENV.tex, envMapIntensity: envK }); PAINTED.push(m); return m; };
+const paintMat = (color, rough = 0.32, metal = 0.25) => { const m = vehicleLook(new T.MeshPhysicalMaterial({ color, roughness: rough + 0.04, metalness: metal, clearcoat: 0.85, clearcoatRoughness: 0.07, envMap: ENV.tex, envMapIntensity: envK }), 'paint'); PAINTED.push(m); return m; };   // look1: painted metal under a clear coat
 function texFrom(canvas, flip) { const t = new T.CanvasTexture(canvas); t.flipY = flip; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; }
 function boardMat(canvas) { const t = texFrom(canvas, false); const m = std({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.12, roughness: 0.45, metalness: 0.1, envMap: ENV.tex, envMapIntensity: envK }); LIVERY.push(m); return m; }
 
@@ -296,7 +300,7 @@ export const CAR_PAINTS = [   // deep red, black, pearl white, navy, gold, silve
 export const CAR_KINDS = ['saloon', 'suv', 'sports'];
 export const CARS = Array.from({ length: 21 }, (_, k) => ({ kind: CAR_KINDS[k % 3], paint: k % 7 }));   // 21 distinct kind + paint pairs
 const CAR_PAINT_MATS = [];
-const carPaint = (i) => CAR_PAINT_MATS[i] ||= (() => { const P = CAR_PAINTS[i], m = new T.MeshPhysicalMaterial({ color: P.color, roughness: 0.3, metalness: 0.55, clearcoat: 1, clearcoatRoughness: 0.06, envMap: ENV.tex, envMapIntensity: envK }); PAINTED.push(m); return m; })();
+const carPaint = (i) => CAR_PAINT_MATS[i] ||= (() => { const P = CAR_PAINTS[i], m = new T.MeshPhysicalMaterial({ color: P.color, roughness: 0.3, metalness: 0.55, clearcoat: 1, clearcoatRoughness: 0.06, envMap: ENV.tex, envMapIntensity: envK }); vehicleLook(m, 'paint'); PAINTED.push(m); return m; })();
 /** makeCar({ kind: 'saloon' | 'suv' | 'sports', paint: 0..6 (CAR_PAINTS) }, lo = true) -> THREE.Group. lo = the light model (traffic). userData.setBrake(bool) lights the brake lamps. */
 export function makeCar(o, lo = true) {
   const name = 'car_' + o.kind, M = (!lo && MODELS[name]) || MODELS[name + '-lo']; if (!M) throw new Error('vehicles: call await preloadVehicles() first');

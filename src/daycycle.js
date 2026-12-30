@@ -2,6 +2,7 @@
 // Other files must not hard-code night: read lightsOn() / state, or register a material with registerLight().
 import * as T from '../vendor/three.module.min.js';
 import { addSky } from './sky.js';
+import { updateSkyEnv } from './skyenv.js';
 import * as night from './palette/night.js';
 import * as day from './palette/day.js';
 import * as sunrise from './palette/sunrise.js';
@@ -68,7 +69,7 @@ export function initDayCycle(scene, camera) {
 
 export function setHour(h) { state.hour = ((h % 24) + 24) % 24; updateDayCycle(0); }
 
-let lastMin = -1;
+let lastMin = -1, firstEnv = true;
 export function updateDayCycle(dt) {
   if (!pinned) state.hour = (state.hour + dt * 24 / (dayMinutes * 60)) % 24;
   const h = state.hour;
@@ -106,6 +107,7 @@ export function updateDayCycle(dt) {
   tintSun.copy(cur.discColor);
   sky.update(camRef, cur.skyTop, cur.skyMid, cur.horizonGlow, state.sunDir, state.moonDir, cur.stars, tintSun, MOON_TINT);
 
+  updateSkyEnv(cur.skyTop, cur.skyMid, cur.horizonGlow, state.sunDir, state.moonDir, tintSun, cur.fogColor, state.lights, wt, firstEnv); firstEnv = false;   // look1: sky-derived reflection map
   for (const [m, base] of tints) m.color.copy(base).multiply(state.worldShade);
   for (const [m, base] of lightMats) m.emissiveIntensity = base * state.lights;
   for (const fn of ticks) fn(state);

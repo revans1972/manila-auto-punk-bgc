@@ -91,7 +91,8 @@ export const SETTINGS = {
     autoWindow: 1.0,          // seconds measured per level (3 levels = 3 s at most)
     guardFps: 26,             // while raining: sustained fps below this drops a level
     levels: {
-      high:   { planar: true,  pixelRatio: 2,   rain: 3000, reflectScale: 0.5, streaks: false, post: true, bloom: true, bloomScale: 0.5,  msaa: 4, shadowMap: 2048, cones: 90, sprites: 220, headCones: true },
+      ultra:  { planar: true,  pixelRatio: 2,   rain: 5000, reflectScale: 0.75, streaks: false, post: true, bloom: true, bloomScale: 0.5,  msaa: 4, shadowMap: 4096, cones: 140, sprites: 320, headCones: true, fullCars: true, envSize: 256, tier: 'high' },   // look1 HIGH tier (menu: GRAPHICS HIGH; auto on a strong desktop graphics chip): bigger shadows, 3/4-size reflections, full-detail cars, 256 px sky reflections. Budget in check.py --tier high
+      high:   { planar: true,  pixelRatio: 2,   rain: 3000, reflectScale: 0.5, streaks: false, post: true, bloom: true, bloomScale: 0.5,  msaa: 4, shadowMap: 2048, cones: 90, sprites: 220, headCones: true, envSize: 128, tier: 'phone' },
       medium: { planar: true,  pixelRatio: 1.5, rain: 1200, reflectScale: 0.4, streaks: false,                    post: true, bloom: true, bloomScale: 0.25, msaa: 2, shadowMap: 2048, cones: 48, sprites: 140, headCones: true },
       low:    { planar: false, pixelRatio: 1,   rain: 500,  streaks: true,                    post: true,  bloom: false,                  msaa: 2, shadowMap: 0, cones: 0,   sprites: 70,  headCones: false },
     },
@@ -265,15 +266,15 @@ export const SETTINGS = {
     // fog colour = the palette's sky-horizon colour pulled toward fogTint (richer, more neon than the grey-brown mix), distances scaled by nearK/farK,
     // plus a low ground mist (thin shells round the camera, 0..mistH metres high, additive) that picks up neon colour at dusk and night. Wraps at 24.
     hazeTable: [
-      [0,    0x4a2a9a, 0.60, 1.00, 1.00, 0xc030ff, 0.55],   // night: violet haze, magenta-violet mist
-      [4.5,  0x4a2a9a, 0.60, 1.00, 1.00, 0xc030ff, 0.55],
+      [0,    0x1c2744, 0.50, 1.00, 1.00, 0x5a4a78, 0.22],   // night: violet haze, magenta-violet mist
+      [4.5,  0x1c2744, 0.50, 1.00, 1.00, 0x5a4a78, 0.22],
       [6,    0xff9ab4, 0.45, 1.00, 1.10, 0xffb0a0, 0.30],   // dawn: rosy peach, pale mist in the street
       [8,    0xb4d4f0, 0.35, 1.00, 1.25, 0xdfeaf2, 0.00],   // morning: clean blue-white, no mist
       [16,   0xb4d4f0, 0.35, 1.00, 1.25, 0xdfeaf2, 0.00],
-      [18,   0xff5a9a, 0.45, 1.10, 1.10, 0xff6a50, 0.40],   // sunset: hot pink-orange
-      [19.5, 0xd0307a, 0.55, 1.10, 1.05, 0xff2a9a, 0.55],   // dusk: magenta
-      [21,   0x4a2a9a, 0.60, 1.00, 1.00, 0xc030ff, 0.55],
-      [24,   0x4a2a9a, 0.60, 1.00, 1.00, 0xc030ff, 0.55],
+      [18,   0xf0906a, 0.40, 1.10, 1.10, 0xff8a60, 0.30],   // sunset: hot pink-orange
+      [19.5, 0x9a4a6a, 0.50, 1.10, 1.05, 0xc05a60, 0.32],   // dusk: magenta
+      [21,   0x1c2744, 0.50, 1.00, 1.00, 0x5a4a78, 0.22],
+      [24,   0x1c2744, 0.50, 1.00, 1.00, 0x5a4a78, 0.22],
     ],
     mistH: 7.0, mistR: [60, 130],       // mist height (m), shell radii (m)
     hazeWarmK: 0.45,                            // share of the old orange sunset haze kept (it made the mid-ground muddy)
@@ -286,11 +287,11 @@ export const SETTINGS = {
     // highlight tints (cool = the blue-ish brights, warm = the orange-ish brights), split = strength of both tints, vig = vignette strength
     keys: [[0, 'night'], [4.5, 'night'], [6, 'sunrise'], [8, 'day'], [16, 'day'], [18, 'sunset'], [19.5, 'dusk'], [21, 'night'], [24, 'night']],
     looks: {
-      night:   { exposure: 1.25, sat: 1.12, contrast: 1.12, shadow: [0.015, 0.0, 0.09], cool: [0.0, 0.11, 0.17], warm: [0.2, 0.0, 0.12], split: 1.0, vig: 0.42 },
-      dusk:    { exposure: 1.35, sat: 1.12, contrast: 1.1, shadow: [0.05, 0.0, 0.07], cool: [0.0, 0.05, 0.1], warm: [0.16, 0.06, 0.0], split: 1.0, vig: 0.36 },
-      sunset:  { exposure: 1.15, sat: 1.04, contrast: 1.05, shadow: [0.03, 0.01, 0.045], cool: [0.0, 0.02, 0.04], warm: [0.09, 0.04, -0.02], split: 1.0, vig: 0.3 },
-      sunrise: { exposure: 1.1, sat: 1.05, contrast: 1.06, shadow: [0.03, 0.0, 0.05], cool: [0.0, 0.03, 0.05], warm: [0.1, 0.05, 0.0], split: 1.0, vig: 0.3 },
-      day:     { exposure: 1.1, sat: 0.94, contrast: 1.07, shadow: [0.012, 0.012, 0.03], cool: [0.0, 0.0, 0.0], warm: [0.025, 0.015, -0.01], split: 1.0, vig: 0.22 },
+      night:   { exposure: 1.25, sat: 1.05, contrast: 1.12, shadow: [0.015, 0.0, 0.09], cool: [0.0, 0.11, 0.17], warm: [0.2, 0.0, 0.12], split: 1.0, vig: 0.04 },
+      dusk:    { exposure: 1.35, sat: 1.04, contrast: 1.1, shadow: [0.05, 0.0, 0.07], cool: [0.0, 0.05, 0.1], warm: [0.16, 0.06, 0.0], split: 1.0, vig: 0.04 },
+      sunset:  { exposure: 1.15, sat: 1.04, contrast: 1.05, shadow: [0.03, 0.01, 0.045], cool: [0.0, 0.02, 0.04], warm: [0.09, 0.04, -0.02], split: 1.0, vig: 0.03 },
+      sunrise: { exposure: 1.1, sat: 1.05, contrast: 1.06, shadow: [0.03, 0.0, 0.05], cool: [0.0, 0.03, 0.05], warm: [0.1, 0.05, 0.0], split: 1.0, vig: 0.03 },
+      day:     { exposure: 1.1, sat: 0.94, contrast: 1.07, shadow: [0.012, 0.012, 0.03], cool: [0.0, 0.0, 0.0], warm: [0.025, 0.015, -0.01], split: 1.0, vig: 0.02 },
     },
     wetSat: 0.12, wetCool: 0.012,              // rain: less colour, a cooler cast
   },
@@ -326,7 +327,7 @@ export const SETTINGS = {
     damagePerMs: 0.56,              // kept for old readers; the live curve is dmgFree/dmgSlope above
     shakeMax: 0.9, shakeDecay: 2.6, shakeMetres: 0.55, // camera shake: strength 0-1, decay per second, offset at strength 1
     cam: { dist: 11.5, high: 4.6, look: 1.7, follow: 7, pullBack: 0.07, fovBase: 58, fovPerMs: 0.45, fovMax: 20, fovBoost: 9, lean: 0.06, turnFollow: 4.5, lookAhead: 2.2, lookMax: 1.8, lookFollow: 3 },
-    camLand: { dist: 10.2, high: 3.6, look: 1.3, fovBase: 42 },   // phone held sideways (wide view): closer, lower, narrower lens = more street, less sky and roof
+    camLand: { dist: 10.2, high: 3.6, look: 1.3, fovBase: 36 },   // phone held sideways (wide view): closer, lower, narrower lens = more street, less sky and roof
   },
   // ---- traffic (card m08): moving vehicles on the OSM road graph; everything tunable here ----
   traffic: {

@@ -1,6 +1,7 @@
 // Moving traffic: 18 vehicles drive the OSM road graph on the right-hand side, slow for the vehicle ahead (and the player),
 // take random turns at junctions, and are recycled out of sight. Bumping one bounces both and raises the player's damage.
 import { vehicleProxy } from './shadows.js';
+import { Q } from './quality.js';
 import * as T from '../vendor/three.module.min.js';
 import { makeJeepney, makeTricycle, makeCar, CARS, JEEPNEYS, TRICYCLES, addHeadlightPool } from './vehicles.js';
 import { makeFarCar, makeFarJeepney, makeFarTricycle } from './trafficmodels.js';
@@ -29,7 +30,7 @@ export function spawnVehicle(kind, liveryIndex = 0) {
     const far = (kind === 'jeepney' ? makeFarJeepney : makeFarTricycle)(o, u.length, u.width, u.height);
     near.scale.setScalar(VS); far.scale.setScalar(VS); w.add(near, far); vehicleProxy(w, near, far).scale.setScalar(VS); w.userData = { kind, length: u.length * VS, width: u.width * VS, name: u.name, setNear: (b) => { near.visible = b; far.visible = !b; } };
   } else {
-    const m = makeCar(CARS[(liveryIndex * 4) % CARS.length], true), u = m.userData;   // the modelled saloon / SUV / sports car (light copy); one model at every distance
+    const m = makeCar(CARS[(liveryIndex * 4) % CARS.length], !Q.cfg.fullCars), u = m.userData;   // the modelled saloon / SUV / sports car (light copy); one model at every distance
     m.scale.setScalar(VS); w.add(m); vehicleProxy(w, m, makeFarCar(u.length, u.width, u.height)).scale.setScalar(VS);
     w.userData = { kind, length: u.length * VS, width: u.width * VS, name: u.name, setNear: (b) => { const mm = m.getObjectByName('metal'); if (mm) mm.visible = b; }, setBrake: u.setBrake };   // far: drop the chrome / wheel mesh (one draw call fewer)
   }

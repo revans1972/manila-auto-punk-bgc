@@ -7,6 +7,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { st, car, SIZE } from './car.js';
 import { VM, trackMat, untrackMat } from './vehicles.js';
+import { vehicleLookShader } from './vehicleshader.js';   // look1
 import { SETTINGS } from './settings.js';
 import { state as day } from './daycycle.js';
 import { data, commit } from './save.js';
@@ -70,7 +71,7 @@ class Wreck {
       const g0 = m.geometry, mat0 = m.material, paint = !LIGHTMATS.has(mat0) && mat0.isMeshStandardMaterial && !mat0.transparent;
       const geo = g0.clone(), n = geo.attributes.position.count; let col = geo.attributes.color || null, col0 = null;
       let mat = mat0;
-      if (paint) { mat = mat0.clone(); trackMat(mat, !!mat0.emissiveMap); mat.onBeforeCompile = sh => paintShader(sh, this.U); mat.customProgramCacheKey = () => 'wreckpaint'; }
+      if (paint) { mat = mat0.clone(); trackMat(mat, !!mat0.emissiveMap); mat.onBeforeCompile = sh => { paintShader(sh, this.U); vehicleLookShader(sh, 'paint'); }; mat.customProgramCacheKey = () => 'wreckpaint-look1'; }
       if (col) col0 = col.array.slice();
       m.geometry = geo; m.material = mat;
       this.recs.push({ mesh: m, g0, mat0, mat: paint ? mat : null, pos0: geo.attributes.position.array.slice(), col0, hasCol: !!col && !paint, paint, name: m.name });

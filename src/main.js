@@ -6,7 +6,7 @@ import { createTraffic, updateTraffic, trafficDbg, graphNow } from './traffic.js
 import { initRobot, robotMode } from './robot.js';
 import { keys, initControls } from './controls.js';
 import { camera, initCamera, updateCamera } from './camera.js';
-import { initVehicleLook, preloadVehicles, ENV } from './vehicles.js';
+import { initVehicleLook, preloadVehicles, loadFullCars, ENV } from './vehicles.js';
 import { initDayCycle, updateDayCycle, state as time, setHour, lightsOn } from './daycycle.js';
 import { Q, onQuality, setQuality, qualityTick } from './quality.js';
 import { weather, initWeather, updateWeather } from './weather.js';
@@ -55,7 +55,7 @@ initWeather(scene, renderer); initReflect(scene, renderer); // sky, fog, sun/moo
 
 await preloadKit(); // Blender street-kit pieces (shop fronts, balconies, roofs)
 await preloadPeople(); // 8 MPFB pedestrians (people.js)
-await preloadVehicles(); // the Blender models are loaded once, before anything is built
+await preloadVehicles(); if (Q.cfg.fullCars) await loadFullCars(); // look1 HIGH tier: the 17k-triangle cars (1.5 MB) are fetched only here; the Blender models are loaded once, before anything is built
 initVehicleLook(renderer); scene.environment = ENV.tex; // chrome environment + lamp/board day cycle for every vehicle
 const worldFrom = scene.children.length;   // road_clear.py: scene children from here to worldTo are the static world (no vehicles, people, effects)
 buildWorld(scene);

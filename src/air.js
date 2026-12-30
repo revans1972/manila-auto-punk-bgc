@@ -58,20 +58,20 @@ export function initAir(scene, camera, car) {
   const cm = new T.ShaderMaterial({
     transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false, side: T.DoubleSide, uniforms: uni,
     vertexShader: `
-      attribute vec4 aTint; uniform float uLights, uWet, uCone, uConeWet; varying float vT; varying float vRim; varying vec4 vTint;
+      attribute vec4 aTint; uniform float uLights, uWet, uCone, uConeWet; varying float vT; varying float vRim; varying float vD; varying vec4 vTint;
       void main() {
         vec4 wp = modelMatrix * instanceMatrix * vec4( position, 1.0 );
         vec3 n = normalize( mat3( modelMatrix * instanceMatrix ) * normal );
         vec3 v = normalize( cameraPosition - wp.xyz );
         vRim = clamp( abs( dot( n, v ) ), 0.0, 1.0 );        // edge of the cone fades: it reads as a soft volume, not a solid
-        vT = uv.y; vTint = aTint;
+        vT = uv.y; vTint = aTint; vD = length( cameraPosition - wp.xyz );
         gl_Position = projectionMatrix * viewMatrix * wp;
       }`,
     fragmentShader: `
-      uniform float uLights, uWet, uCone, uConeWet; varying float vT; varying float vRim; varying vec4 vTint;
+      uniform float uLights, uWet, uCone, uConeWet; varying float vT; varying float vRim; varying float vD; varying vec4 vTint;
       void main() {
         float t = clamp( vT, 0.0, 1.0 );
-        float a = t * sqrt( t ) * smoothstep( 0.0, 0.12, 1.0 - t ) * clamp( vRim, 0.0, 1.0 ) * sqrt( clamp( vRim, 0.0, 1.0 ) );     // bright at the lamp, gone before the ground
+        float a = t * sqrt( t ) * smoothstep( 0.0, 0.12, 1.0 - t ) * pow( clamp( vRim, 0.0, 1.0 ), 2.2 ) * smoothstep( 5.0, 20.0, vD );   // look1: squared rim + fade out near the camera: a cone beside the lens was a hard-edged peach band     // bright at the lamp, gone before the ground
         float k = uCone * ( 1.0 + uConeWet * uWet ) * vTint.a;
         gl_FragColor = vec4( vTint.rgb * a * k, 1.0 );
       }`,
@@ -219,3 +219,4 @@ export function tickHaze(fog, time, wet) {
   fog.near *= L(a[3], b[3]) * (1 - (1 - A.fogNightNear) * time.lights); fog.far *= L(a[4], b[4]);
   mistC.set(a[5]).lerp(mistB.set(b[5]), s); mistK = L(a[6], b[6]) * 0.9;
 }
+window.__airParts = () => ({ shafts, mist, cones, sprites });   // look1: debug hook (hide one part to find a visual fault)

@@ -9,6 +9,7 @@ import { applyVolume } from './audio.js';
 import { free, setFree } from './career.js';
 import { setArrows, ride } from './rides.js';
 import { t, getLang, setLang, translateDom } from './i18n.js';
+import { Q } from './quality.js';   // look1: graphics tier button
 const d = document, $ = id => d.getElementById(id);
 const FS_MSG = t('fs_msg');
 
@@ -158,6 +159,8 @@ function build() {
   onVoiceReady(ok => { vb.style.display = ok ? '' : 'none'; vp.voiceRow.style.display = ok ? '' : 'none'; });
   const rr = mk('div', 'racerb', t('menu_race_route'), menu, 'mb'); tap(rr, () => { window.__game.map.setDestination(window.__game.race.gate.x, window.__game.race.gate.y, 'race'); setMenu(false); });
   const sa = mk('div', 'againb', t('menu_again'), menu, 'mb'); let saT = 0; tap(sa, () => { if (!saT) { sa.textContent = t('menu_again_sure'); saT = setTimeout(() => { saT = 0; sa.textContent = t('menu_again'); }, 3500); } else { clearTimeout(saT); try { sessionStorage.removeItem('manila-ng'); } catch (x) { /* ignore */ } resetSave(); location.reload(); } });
+  const gq = mk('div', 'gfxb', t(Q.level === 'ultra' ? 'menu_gfx_high' : 'menu_gfx_phone'), menu, 'mb');   // look1: two graphics tiers; the choice is kept on the phone and the page reloads to rebuild the heavy parts
+  tap(gq, () => { try { localStorage.setItem('manila-gfx', Q.level === 'ultra' ? 'phone' : 'high'); } catch (x) { /* ignore */ } gq.textContent = t('menu_gfx_wait'); setTimeout(() => location.reload(), 120); });
   const fm = mk('div', 'fsmenu', t('menu_full'), menu, 'mb fs2'); const cp = mk('div', 'statcopy', t('menu_copy'), menu, 'mb');
   mk('div', 'hudstat', '', menu); // readout after its copy button
   cp.classList.add('wide');

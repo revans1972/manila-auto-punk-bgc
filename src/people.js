@@ -20,6 +20,7 @@ import { SETTINGS } from './settings.js';
 import { mulberry32 } from './geom.js';
 import { weather } from './weather.js';
 import { Q } from './quality.js';
+import { LV, bridgeTopAt, prepareBridge } from './levels.js';
 
 const S = SETTINGS.people;
 const HI = Q.cfg && Q.cfg.tier === 'high', CNT = HI ? Math.round(S.count * 1.75) : S.count, STAND = HI ? Math.round(S.standers * 2) : S.standers;   // look2c: the computer tier has more people (pavements read as busy); phone keeps its count
@@ -91,7 +92,7 @@ function sampleRun(run, s) {
   const p = run.pts; let lo = 0, hi = p.length - 1;
   while (hi - lo > 1) { const m = (lo + hi) >> 1; if (p[m].s <= s) lo = m; else hi = m; }
   const a = p[lo], b = p[hi], t = b.s > a.s ? Math.max(0, Math.min(1, (s - a.s) / (b.s - a.s))) : 0;
-  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, nx: a.nx + (b.nx - a.nx) * t, ny: a.ny + (b.ny - a.ny) * t, hx: b.x - a.x, hy: b.y - a.y };
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, nx: a.nx + (b.nx - a.nx) * t, ny: a.ny + (b.ny - a.ny) * t, hx: b.x - a.x, hy: b.y - a.y, z: a.z === undefined ? undefined : a.z + (b.z - a.z) * t };
 }
 
 // ------------------------------------------------------------------------------------------------ instances
@@ -149,6 +150,7 @@ export function initPeople(scene) {
   blobMesh = new T.InstancedMesh(geo, mat, CNT + 4); blobMesh.count = 0; blobMesh.frustumCulled = false; blobMesh.renderOrder = 2; blobMesh.userData.noReflect = true; blobMesh.userData.noShadow = true; scene.add(blobMesh);
   softBlockers.push(softWall);
   people.blob = blobMesh;
+  addBridgeWalkers(rng);
   makeProps();
 }
 
@@ -194,14 +196,14 @@ function mkWalker(i, run, rng, standing) {
   if (standing) { const q = sampleRun(run, w.s); w.face = Math.atan2(q.ny, q.nx); w.lat = 0; }   // shop stander: face the buildings (away from the road)
   w.yaw = standing ? w.face : Math.atan2(sampleRun(run, w.s).hy * dir, sampleRun(run, w.s).hx * dir);
   people.walkers.push(w);
-  place(w, 0);
+  place(w, 0); return w;
 }
 
 function place(w, dt) {
   const q = sampleRun(w.run, w.s);
   const lat = w.lat;
   w.x = q.x + q.nx * lat; w.y = q.y + q.ny * lat;
-  w.hx = q.hx; w.hy = q.hy;
+  w.hx = q.hx; w.hy = q.hy; w.z = q.z;   // bridges2: z is the deck / stair height for a walker on a footbridge (undefined = the ground)
 }
 
 // ------------------------------------------------------------------------------------------------ the car cannot hit anyone
@@ -228,7 +230,7 @@ export function updatePeople(dt) {
     w.cool -= dt;
     if (w.state === 'walk' && !w.fixed) {
       // traffic1: never walk into the player's vehicle - wait at its side until it moves (a parked car on the pavement is an obstacle, not a doorway)
-      { const q = sampleRun(w.run, Math.max(0, Math.min(w.run.len, w.s + w.dir * 0.8))), px = q.x + q.nx * w.lat - carx, py = q.y + q.ny * w.lat - cary;
+      if (!w.bridge) { const q = sampleRun(w.run, Math.max(0, Math.min(w.run.len, w.s + w.dir * 0.8))), px = q.x + q.nx * w.lat - carx, py = q.y + q.ny * w.lat - cary;
         if (Math.abs(px * ca + py * sa) < SIZE.length / 2 + 0.5 && Math.abs(-px * sa + py * ca) < SIZE.width / 2 + 0.5) { place(w, dt); w.d = Math.hypot(w.x - cx, w.y - cy); if (w.d < 14) near2.push([w.x, w.y]); w.cool -= 0; continue; } }
       w.s += w.dir * w.speed * (1 + (w.hurry - 1) * Math.min(1, weather.wet * 2)) * dt;   // m38: in the rain some hurry, some dawdle
       if (w.s <= 0 || w.s >= w.run.len) { w.s = Math.max(0, Math.min(w.run.len, w.s)); w.state = 'idle'; w.wait = S.pauseEnd[0] + Math.random() * (S.pauseEnd[1] - S.pauseEnd[0]); w.dir = -w.dir; w.atEnd = true; }   // stops at the kerb, then turns round
@@ -236,7 +238,8 @@ export function updatePeople(dt) {
     } else if (w.state === 'idle' && !w.standing) { w.wait -= dt; if (w.wait <= 0) w.state = 'walk'; }
     // a car coming at me: step back from the road, shout once in a while
     const dx = w.x - carx, dy = w.y - cary, dist = Math.hypot(dx, dy), ahead = dx * ca + dy * sa;
-    if (dist < S.flee.range && st.v > 2 && ahead > -1) {
+    if (w.bridge) { w.lat = -0.42 * w.dir; w.latTarget = w.lat; }   // bridges2: on a footbridge nobody steps back from a car (it is 6 m below); keep to one side, the side changes with the walking direction
+    else if (dist < S.flee.range && st.v > 2 && ahead > -1) {
       const aim = Math.abs(-dx * sa + dy * ca);   // sideways distance to the car's line
       if (aim < SIZE.width / 2 + 3.5) {
         w.latTarget = S.flee.stepBack;
@@ -250,9 +253,9 @@ export function updatePeople(dt) {
     }
     place(w, dt);
     // shop standers shuffle to face the street sometimes - no: keep facing the shop
-    if (dist < 14) near2.push([w.x, w.y]);
+    if (dist < 14 && !w.bridge) near2.push([w.x, w.y]);
     // push out of the car body if it is on top of someone (e.g. the car was driven onto the pavement)
-    if (dist < 5) { const l = (w.x - carx) * ca + (w.y - cary) * sa, wd = -(w.x - carx) * sa + (w.y - cary) * ca, hl = SIZE.length / 2 + 0.3, hw = SIZE.width / 2 + 0.3;
+    if (dist < 5 && !w.bridge) { const l = (w.x - carx) * ca + (w.y - cary) * sa, wd = -(w.x - carx) * sa + (w.y - cary) * ca, hl = SIZE.length / 2 + 0.3, hw = SIZE.width / 2 + 0.3;
       if (Math.abs(l) < hl && Math.abs(wd) < hw) {   // traffic1: step out of the body - away from the road if that spot is free (not a wall, not the carriageway), else towards the kerb, else along the pavement
         const q = sampleRun(w.run, w.s), free = (nl) => { const tx = q.x + q.nx * nl, ty = q.y + q.ny * nl; return !hitsBuilding(tx, ty) && surfaceAt(tx, ty) !== 2; };
         if (w.lat < 2.5 && free(w.lat + 0.12)) { w.lat += 0.12; w.latTarget = Math.max(w.latTarget, w.lat); }
@@ -261,7 +264,7 @@ export function updatePeople(dt) {
         else { const sg = ((w.x - carx) * q.hx + (w.y - cary) * q.hy) >= 0 ? 1 : -1; w.s = Math.max(0, Math.min(w.run.len, w.s + sg * 0.2)); }
         place(w, dt); } }
     // traffic1: nobody stands inside a building footprint (a wall that grew, a wide-road shave, a push): come back to the pavement line, else slide along the run to the nearest free spot
-    if ((frame + w.id) % 10 === 0 && w.kind !== 'shop' && hitsBuilding(w.x, w.y)) {
+    if ((frame + w.id) % 10 === 0 && w.kind !== 'shop' && !w.bridge && hitsBuilding(w.x, w.y)) {
       w.lat = 0; w.latTarget = 0; place(w, dt); const s0 = w.s;
       for (let k = 1; hitsBuilding(w.x, w.y) && k <= w.run.len; k++) for (const sg of [1, -1]) { w.s = Math.max(0, Math.min(w.run.len, s0 + sg * k)); place(w, dt); if (!hitsBuilding(w.x, w.y)) break; }
     }
@@ -282,7 +285,7 @@ export function updatePeople(dt) {
     if (w.state === 'idle' && !w.standing && !w.fixed && w.atEnd) want = w.yaw;   // while waiting at a kerb: stay as turned
     let dy_ = want - w.yaw; dy_ = Math.atan2(Math.sin(dy_), Math.cos(dy_)); w.yaw += dy_ * Math.min(1, dt * 7);
     const th = Math.atan2(Math.cos(w.yaw), -Math.sin(w.yaw));   // model faces +z; world forward (cos a, 0, -sin a)
-    inst.root.position.set(w.x, ground(w.x, w.y), -w.y); inst.root.rotation.y = th;
+    const gy0 = w.z !== undefined ? w.z : ground(w.x, w.y); inst.root.position.set(w.x, gy0, -w.y); inst.root.rotation.y = th;
     const clip = w.state === 'walk' ? 'walk' : 'idle';
     if (inst.clip !== clip || w.sync) { setClip(inst, clip, lod === 'near' ? 0.25 : 0); w.sync = false; inst.acts[clip].time = (w.offs * 0.37 % 1) * inst.acts[clip].getClip().duration; }
     const ts = clip === 'walk' ? w.speed * (1 + (w.hurry - 1) * Math.min(1, weather.wet * 2)) * (SETTINGS.people.walkClip) / (S.stride * w.strideK) : 0.85 + 0.3 * ((w.offs * 7) % 1);
@@ -290,7 +293,7 @@ export function updatePeople(dt) {
     if (lod === 'near') inst.mixer.update(dt);
     else { inst.lastDt += dt; if ((frame + w.id) % S.farFrame === 0) { inst.mixer.update(inst.lastDt); inst.lastDt = 0; } }
     // contact shadow
-    V3.set(w.x, ground(w.x, w.y) + 0.09, -w.y); SC.set(S.blob.r * 2.6, 1, S.blob.r * 2.6); Q4.identity(); M4.compose(V3, Q4, SC); blobMesh.setMatrixAt(nb++, M4);
+    V3.set(w.x, (w.z !== undefined ? w.z : ground(w.x, w.y)) + 0.09, -w.y); SC.set(S.blob.r * 2.6, 1, S.blob.r * 2.6); Q4.identity(); M4.compose(V3, Q4, SC); blobMesh.setMatrixAt(nb++, M4);
   }
   blobMesh.count = nb; blobMesh.instanceMatrix.needsUpdate = true;
   // m38: umbrellas up while it rains, bags on the hip
@@ -320,3 +323,28 @@ export function makePassenger(model = 0, pose = 'wave', lod = 'near') {
 /** turn a root so the person faces world heading `yaw` (game angle: x east, y north) */
 export const faceYaw = (root, yaw) => { root.rotation.y = Math.atan2(Math.cos(yaw), -Math.sin(yaw)); };
 export const peopleDbg = { people, makePassenger, update: updatePeople, models: MODELS };
+
+// ------------------------------------------------------------------------------------------------ people on the footbridges (card bridges2)
+// The slice walkers keep to pavement runs near the spawn, so nobody would ever use a bridge. Each bridge gets its own walkers on a run that follows the deck and the stairs
+// at their real height (z), one per 25 m of bridge (1..6). They walk end to end, wait at the stair feet like the others, keep to one side, and never react to a car (it is below them).
+function bridgeRun(b) {
+  prepareBridge(b); const pts = []; let len = 0;
+  for (let s = b.e0; s <= b.e1 + 1e-6; s += 1) {
+    const q = b.at(s), top = bridgeTopAt(b, s); if (top === null) continue;
+    const p = { x: q[0], y: q[1], nx: -q[3], ny: q[2], z: top, s: 0 }; if (pts.length) { len += Math.hypot(p.x - pts[pts.length - 1].x, p.y - pts[pts.length - 1].y); } p.s = len; pts.push(p);
+  }
+  // nobody walks into a tower: keep the longest stretch of the deck whose points are clear of every building footprint (a skywalk runs into the wall at its ends)
+  const ok = pts.map(p => !(hitsBuilding(p.x, p.y) || hitsBuilding(p.x + 0.6, p.y) || hitsBuilding(p.x - 0.6, p.y) || hitsBuilding(p.x, p.y + 0.6) || hitsBuilding(p.x, p.y - 0.6)));
+  let best = [0, 0], i = 0; while (i < pts.length) { if (!ok[i]) { i++; continue; } let j = i; while (j < pts.length && ok[j]) j++; if (j - i > best[1] - best[0]) best = [i, j]; i = j; }
+  const cut = pts.slice(best[0], best[1]); if (cut.length < 4) return null;
+  const base = cut[0].s; for (const p of cut) p.s -= base; return { pts: cut, len: cut[cut.length - 1].s };
+}
+function addBridgeWalkers(rng) {
+  let n = 0;
+  for (const b of LV.bridges) {
+    const run = bridgeRun(b); if (!run) continue;
+    const k = Math.max(1, Math.min(6, Math.round(run.len / 25)));
+    for (let i = 0; i < k; i++) { const w = mkWalker(people.walkers.length, run, rng, false); w.bridge = true; w.s = run.len * (i + rng() * 0.8) / k; place(w, 0); n++; }
+  }
+  people.onBridges = n;
+}

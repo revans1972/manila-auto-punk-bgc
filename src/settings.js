@@ -484,6 +484,6 @@ export const SETTINGS = {
   levels: {
     tunnel: { hw: 3.2, depth: 5.9, ramp: 60, clear: 5.0, slab: 0.45, wall: 0.4, cover: 5.35, light: 1.35, lightGap: 6 },
     // Footbridge (OSM bridge=yes on a footway/pedestrian way that crosses a carriageway): painted steel deck on concrete piers.
-    bridge: { clear: 6.05, thick: 0.32, hw: 1.35, rise: 0.17, run: 0.31, rail: 1.05, pierGap: 15, margin: 1.2, lampGap: 14 },
+    bridge: { drawRange: 240, clear: 6.4, walkClear: 3.4, roofH: 2.55, roofMinLen: 35, thick: 0.32, hw: 1.35, rise: 0.17, run: 0.31, rail: 1.05, pierGap: 15, margin: 1.2, lampGap: 14 },
   },
 };

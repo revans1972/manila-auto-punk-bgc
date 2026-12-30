@@ -27,7 +27,7 @@ import { buildWalker, updateWalker, walker, exitCar, enterCar, doorDist } from '
 import { initRace, updateRace, race, raceMap } from './race.js';
 import { SIZE } from './car.js';
 import { SETTINGS } from './settings.js';
-import { driveY } from './levels.js';
+import { driveY, LV } from './levels.js';
 import { initGarage, garage, applyGarage } from './garage.js';
 import { initAudio, updateAudio, audioDbg } from './audio.js';
 import { initDamage, updateDamage, setDamage, dmgInfo, playerHit, trafficHit } from './damage.js';
@@ -88,7 +88,7 @@ Object.defineProperty(window.__game, 'time', { get: () => time.hour, enumerable:
 
 const NOKEYS = { up: false, down: false, left: false, right: false, gas: false, brake: false, boost: false };
 window.__game.trafficHit = trafficHit; window.__game.setDamage = setDamage; window.__game.hit = playerHit; window.__game.dmg = dmgInfo; window.__game.workshop = workshop; window.__game.garages = garagesInfo; window.__game.nearestGarage = nearestGarage; window.__game.fare = fare; window.__game.knock = knockInfo; window.__game.wallet = walletApi; window.__game.goal = { showPayout, buyGoal, nextGoal }; window.__game.save = saveData;
-window.__game.updateCamera = updateCamera; window.__game.raceMap = raceMap; window.__game.SIZE = SIZE; window.__game.settings = SETTINGS; window.__game.driveY = driveY;   // robot2 (check/playtester.py): read-only hooks for the play-tester
+window.__game.updateCamera = updateCamera; window.__game.raceMap = raceMap; window.__game.SIZE = SIZE; window.__game.settings = SETTINGS; window.__game.driveY = driveY; window.__game.LV = LV;   // robot2 (check/playtester.py): read-only hooks for the play-tester
 window.__game.roof = roofDbg; window.__game.people = peopleDbg; window.__game.rides = ridesDbg; window.__game.car = car; window.__game.garage = garage; window.__game.applyGarage = applyGarage; window.__game.race = race; window.__game.walker = walker; window.__game.exitCar = exitCar; window.__game.enterCar = enterCar; window.__game.doorDist = doorDist;
 if (robotMode) window.__robot = initRobot(graphNow());   // ?robot=1: check/robot_driver.py steers the vehicle and reads its state (robot.js); traffic, people and rides are off
 const PX = new Uint8Array(4);

@@ -7,6 +7,7 @@ export const STRINGS = {
     nav_left: 'LEFT', nav_right: 'RIGHT', nav_uturn: 'U-TURN', nav_straight: 'STRAIGHT ON', nav_arrive: 'ARRIVE', nav_then: 'then {dir} onto {street}', nav_then_nost: 'then {dir}', nav_togo: '{d} to go', nav_nostreet: 'the road ahead',
     nav_k_pick: 'PICK-UP', nav_k_drop: 'DROP-OFF', nav_k_garage: 'GARAGE', nav_k_race: 'RACE START', nav_k_other: 'DESTINATION',
     nav_w_left: 'left', nav_w_right: 'right', say_in: 'In {n} metres, turn {dir} onto {street}', say_in_nost: 'In {n} metres, turn {dir}', say_turn: 'Turn {dir}', say_uturn_in: 'In {n} metres, make a U-turn', say_uturn: 'Make a U-turn', say_arrive: 'You have arrived',
+    sign_clearance: 'CLEARANCE', sign_exit: 'EXIT', sign_underpass: 'UNDERPASS', sign_pedestrian: 'PEDESTRIAN', sign_passage: 'PASSAGE', sign_walkway: 'WALKWAY', sign_footbridge: 'FOOTBRIDGE', sign_headroom: 'HEADROOM',
     menu_race_route: 'ROUTE: RACE START',
     menu_voice: 'VOICE', menu_vol: 'VOLUME', vol_master: 'MASTER', vol_fx: 'ENGINE + EFFECTS', vol_voice: 'VOICE',
     app: 'Pasada Pro', looking: 'Looking for riders...', ride_request: 'Ride request', accept: 'ACCEPT', skip: 'SKIP', cancel: 'CANCEL',
@@ -168,6 +169,7 @@ export const STRINGS = {
     tow_coming: 'PAPUNTA NA ANG TOW TRUCK', tow_name: 'Salba Tow', tow_why: 'Hila + ayos', tow_done: 'Ayos na ayos na - umalis ka na!', tow_warn: 'PUMUNTA SA GARAHE - mataas ang pinsala', tow_owed: 'Utang sa garahe: {n} cr', tow_cut: 'kinuha ng garahe ang kalahati',   // jen?
     auto_noroad: 'Walang daan mula rito - dadalhin ka sa garahe',   // jen?
     auto_go: 'TODO-JEN', auto_cancel: 'TODO-JEN', auto_driving: 'TODO-JEN', auto_tap: 'TODO-JEN', auto_limp: 'TODO-JEN', auto_none: 'TODO-JEN',
+    sign_clearance: 'TODO-JEN', sign_exit: 'TODO-JEN', sign_underpass: 'TODO-JEN', sign_pedestrian: 'TODO-JEN', sign_passage: 'TODO-JEN', sign_walkway: 'TODO-JEN', sign_footbridge: 'TULAY', sign_headroom: 'TODO-JEN',
     save_warn: 'TODO-JEN', unstick: 'TODO-JEN', unstick_wait: 'TODO-JEN', unstick_done: 'TODO-JEN', unstick_offer: 'TODO-JEN', save_copy: 'TODO-JEN', save_paste: 'TODO-JEN', save_copied: 'TODO-JEN', save_copy_failed: 'TODO-JEN', save_prompt: 'TODO-JEN', save_loaded: 'TODO-JEN', save_bad: 'TODO-JEN',
     menu_map: 'MAPA',   // jen?
     start_sub: 'BGC, buong 24 oras. Pindutin para maglaro.',   // jen?

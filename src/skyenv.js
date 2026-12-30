@@ -7,16 +7,20 @@
 import * as T from '../vendor/three.module.min.js';
 
 const R = 50;
-let rend = null, pm = null, rt = null, scene = null, dome = null, sunM = null, moonM = null, ground = null, col = null, hs = null;
+// veh2 STREET BAND: the lower part of the map is no longer a plain gradient: around the horizon it holds a blurred city (blocks of dark and sunlit facades of different heights,
+// lit windows and neon at night) and below it the street with lane paint and lamp pools, so chrome bumpers, horns, mirrors and glass show light and dark bands that
+// belong to a street. Same 6-face cube, same cost (a few thousand vertices recoloured when the sky moves); no new shader, no per-frame work.
+const hash = (a, b = 0) => { let x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
+let rend = null, pm = null, rt = null, scene = null, dome = null, sunM = null, moonM = null, ground = null, col = null, hs = null, azs = null;
 let lastKey = '', lastT = -1e9;
 export const skyEnv = { tex: null, updates: 0, ms: 0 };
 
 export function initSkyEnv(renderer, size = 128) {
   rend = renderer; pm = new T.PMREMGenerator(renderer);
   scene = new T.Scene();
-  const geo = new T.SphereGeometry(R, 24, 16), pos = geo.attributes.position, n = pos.count;
-  hs = new Float32Array(n); col = new Float32Array(n * 3);
-  for (let k = 0; k < n; k++) hs[k] = pos.getY(k) / R;    // -1 nadir .. 0 horizon .. 1 zenith
+  const geo = new T.SphereGeometry(R, 96, 32), pos = geo.attributes.position, n = pos.count;
+  hs = new Float32Array(n); azs = new Float32Array(n); col = new Float32Array(n * 3);
+  for (let k = 0; k < n; k++) { hs[k] = pos.getY(k) / R; azs[k] = Math.atan2(pos.getZ(k), pos.getX(k)); }    // -1 nadir .. 0 horizon .. 1 zenith
   geo.setAttribute('color', new T.BufferAttribute(col, 3));
   dome = new T.Mesh(geo, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false, toneMapped: false })); scene.add(dome);
   const disc = (r) => new T.Mesh(new T.SphereGeometry(r, 12, 8), new T.MeshBasicMaterial({ color: 0xffffff, fog: false, toneMapped: false }));
@@ -31,6 +35,26 @@ export function initSkyEnv(renderer, size = 128) {
 }
 
 const tmp = new T.Color(), t2 = new T.Color();
+/** veh2: paint the street band into tmp for vertex k (tmp already holds the plain sky / ground colour). */
+function street(k, h, lights, wet, fog, hor) {
+  const az = azs[k], blk = Math.floor((az + 3.2) / 0.16), r1 = hash(blk), r2 = hash(blk, 7), r3 = hash(blk, 13);   // 0.16 rad (about 9 degrees) wide blocks
+  const bh = 0.05 + 0.34 * r1 * r1 + (r3 > 0.8 ? 0.15 : 0);                       // facade height as a fraction of the horizon-to-zenith sweep; some gaps show the sky
+  if (h >= 0) {
+    if (h > bh || r2 < 0.12) return;                                              // above the roof line (or a gap between buildings): the sky stays
+    const lit = 0.18 + 0.95 * r2, win = hash(Math.floor(az * 70), Math.floor(h * 90));
+    t2.copy(fog).multiplyScalar(0.55 * lit * (1 - lights * 0.8)); t2.r *= 1.05; t2.b *= 0.92;       // facade: dark in shade, bright in sun, never as bright as the sky
+    if (lights > 0.05) {                                                           // night: lit windows, and a neon sign band on some blocks
+      if (win > 0.8) t2.r += 1.1 * lights * (0.4 + r3), t2.g += 0.75 * lights * (0.4 + r3), t2.b += (r3 > 0.5 ? 0.3 : 0.8) * lights * 0.6;
+      if (r3 > 0.78 && h > 0.04 && h < 0.10) { const m = Math.floor(r3 * 50) % 3; t2.setRGB(m === 0 ? 2.4 : 0.3, m === 1 ? 2.0 : 0.5, m === 2 ? 2.6 : 1.4).multiplyScalar(lights); }
+    } else if (win > 0.9) t2.multiplyScalar(1.5);
+    tmp.lerp(t2, Math.min(1, (bh - h) * 40 + 0.0 + 0.6));                           // soft top edge so it reads as a blurred skyline
+  } else {
+    const d = -h;                                                                  // street: lane paint dashes and, at night, lamp pools reflected in the wet
+    const lane = hash(Math.floor((az + 3.2) / 0.5), 3) > 0.6 ? 1 : 0;
+    if (lane && d < 0.16 && d > 0.02) tmp.multiplyScalar(1.0 + 1.4 * (1 - lights * 0.4));
+    if (lights > 0.05 && hash(Math.floor((az + 3.2) / 0.42), 5) > 0.55 && d < 0.2 && d > 0.015) { t2.setRGB(2.2, 1.55, 0.85).multiplyScalar(lights * (0.5 + wet * 0.8) * Math.max(0, 1 - d * 6)); tmp.add(t2); }
+    if (d < 0.5) tmp.lerp(fog, 0.0); }
+}
 /** top / mid / hor: T.Color (linear) = the dome colours; sunDir/moonDir unit vectors; sunTint T.Color; fog T.Color; lights 0..1; wet 0..1. Throttled: redraws only when something visible changed. */
 export function updateSkyEnv(top, mid, hor, sunDir, moonDir, sunTint, fog, lights, wet, force = false) {
   if (!rt) return; const renderer = rend;
@@ -46,6 +70,7 @@ export function updateSkyEnv(top, mid, hor, sunDir, moonDir, sunTint, fog, light
       ground.copy(fog).multiplyScalar(0.28 + 0.1 * (1 - lights)); ground.r *= 1.06; ground.b *= 0.94;
       tmp.copy(hor).lerp(ground, Math.min(1, -h * 6));
     }
+    if (h > -0.5 && h < 0.5) street(k, h, lights, wet, fog, hor);
     col[k * 3] = tmp.r; col[k * 3 + 1] = tmp.g; col[k * 3 + 2] = tmp.b;
   }
   dome.geometry.attributes.color.needsUpdate = true;

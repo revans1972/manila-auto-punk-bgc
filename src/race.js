@@ -96,7 +96,7 @@ function bannerTexture() {
   x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
   const fit = (txt, px, w) => { let f = px; do { x.font = '800 ' + f + 'px sans-serif'; f -= 2; } while (x.measureText(txt).width > w && f > 12); };
   fit(tr('race_sponsor_line'), 34, 960); x.shadowColor = '#00f0ff'; x.shadowBlur = 14; x.fillStyle = '#b8fcff'; x.fillText(tr('race_sponsor_line'), 512, 44);
-  const nm = sponsorName(); fit(nm, 96, 940); x.shadowColor = '#ff3df2'; x.shadowBlur = 30; x.fillStyle = '#ffffff'; x.fillText(nm, 512, 104); x.shadowBlur = 12; x.strokeStyle = '#ff3df2'; x.lineWidth = 4; x.strokeText(nm, 512, 104);
+  const nm = sponsorName(); fit(nm, 96, 940); x.shadowColor = '#ff7af5'; x.shadowBlur = 30; x.fillStyle = '#ffffff'; x.fillText(nm, 512, 104); x.shadowBlur = 12; x.strokeStyle = '#ff7af5'; x.lineWidth = 4; x.strokeText(nm, 512, 104);
   fit(tr('race_startfinish'), 30, 600); x.shadowColor = '#00f0ff'; x.shadowBlur = 10; x.fillStyle = '#9ffcff'; x.fillText(tr('race_startfinish'), 512, 160);
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
 }

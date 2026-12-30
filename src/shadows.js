@@ -83,6 +83,7 @@ const PROXY_MAT = new T.MeshBasicMaterial({ side: T.DoubleSide });
 export function vehicleProxy(group, near, far) {
   near.userData.noCast = true; near.traverse(o => { if (o.isMesh) o.castShadow = false; });
   const pos = [];
+  if (far.userData.proxy) { const a = far.userData.proxy.attributes.position; for (let i = 0; i < a.count; i++) pos.push(a.getX(i), a.getY(i), a.getZ(i)); } else   // veh2: the far model names its big shell boxes (wheels, posts and lamps do not cast)
   far.traverse(o => { if (!o.isMesh || o.name === 'shadow' || o.name === 'pool') return; const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, a = g.attributes.position; for (let i = 0; i < a.count; i++) pos.push(a.getX(i), a.getY(i), a.getZ(i)); });
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.computeBoundingSphere();
   const p = makeShadowProxy(g); group.add(p); return p;

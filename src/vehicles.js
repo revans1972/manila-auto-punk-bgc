@@ -41,6 +41,19 @@ function paintFinish(g, x, y, w, h, o, R) {
   g.globalAlpha = 0.06; g.fillStyle = '#000'; for (let i = 0; i < w * h / 700; i++) g.fillRect(x + R() * w, y + R() * h, 1 + R() * 2, 1 + R() * 14);   // brush strokes
   g.globalAlpha = 0.12; g.fillStyle = '#e8e4dc'; for (let i = 0; i < w / 14; i++) g.fillRect(x + R() * w, y + h * (0.86 + R() * 0.14), 1 + R() * 3, 1 + R() * 3);   // chipped paint low down
   g.restore(); }
+/** veh2 WEAR that reads at 900x350: one door / quarter panel was replaced in a slightly different paint (visible seam, hue and brightness off), a dent shadow, and a few of our own stickers
+ *  (a round badge, a star, a small slogan strip). Hand-painted jeepneys are never one even colour. x, y, w, h = the side panel; R = seeded random. */
+function shade(n, f) { const r = (n >> 16) & 255, gg = (n >> 8) & 255, b = n & 255, m = (v) => Math.max(0, Math.min(255, Math.round(f > 0 ? v + (255 - v) * f : v * (1 + f)))); return `rgb(${m(r)},${m(gg)},${m(b)})`; }
+function wearPanel(g, x, y, w, h, o, R) {
+  g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+  const px = x + w * (R() < 0.5 ? 0.04 + R() * 0.08 : 0.80 - R() * 0.08), pw = w * (0.10 + R() * 0.05), f = R() < 0.5 ? 0.2 : -0.22;
+  g.fillStyle = shade(o.base, f); g.fillRect(px, y + h * 0.07, pw, h * 0.86);                                            // the replacement panel: another batch of paint
+  g.strokeStyle = 'rgba(20,16,12,0.55)'; g.lineWidth = Math.max(2, h * 0.014); g.strokeRect(px, y + h * 0.07, pw, h * 0.86);   // its seam
+  const dg = g.createRadialGradient(px + pw * 0.5, y + h * 0.62, 2, px + pw * 0.5, y + h * 0.62, pw * 0.5); dg.addColorStop(0, 'rgba(0,0,0,0.34)'); dg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = dg; g.fillRect(px, y, pw, h);   // a dent
+  const sx = x + w * (0.10 + R() * 0.7);   // stickers
+  g.fillStyle = '#f4f1e6'; g.beginPath(); g.arc(sx, y + h * 0.80, h * 0.085, 0, 7); g.fill(); g.strokeStyle = '#d61f26'; g.lineWidth = 3; g.stroke(); star(g, sx, y + h * 0.80, h * 0.055, '#1746c9');
+  g.fillStyle = '#ffd60a'; g.fillRect(sx + h * 0.15, y + h * 0.74, h * 0.34, h * 0.12); g.fillStyle = '#101014'; g.font = `900 ${Math.round(h * 0.08)}px Arial Black, Arial`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(o.slogan ? o.slogan.split(' ').slice(0, 2).join(' ') : o.toda, sx + h * 0.17, y + h * 0.80, h * 0.30);
+  g.restore(); }
 function star(g, x, y, r, col) { g.fillStyle = col; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); g.fill(); }
 function sun(g, x, y, r, col) { g.fillStyle = col; g.strokeStyle = col; g.lineWidth = r * 0.16; for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8; g.beginPath(); g.moveTo(x + Math.cos(a) * r * 1.2, y + Math.sin(a) * r * 1.2); g.lineTo(x + Math.cos(a) * r * 1.9, y + Math.sin(a) * r * 1.9); g.stroke(); } g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
 function pattern(g, x, y, w, h, o, R) { const [A, B, C] = [hex(o.base), hex(o.a), hex(o.b)];
@@ -59,7 +72,7 @@ export function drawJeepneyLivery(o) {
   const R = rng(o.seed || 1), W = 1024, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
   g.fillStyle = hex(o.base); g.fillRect(0, 0, W, H);
   // side panel 1024x160
-  pattern(g, 0, 0, 1024, 160, o, R); paintFinish(g, 0, 0, 1024, 160, o, R); fancy(g, o.name, 512, 78, 96, '#ffffff', hex(o.b), 560); fancy(g, o.route, 150, 132, 22, '#ffd60a', '#101014', 260, false); fancy(g, 'No. ' + (100 + Math.floor(R() * 899)), 905, 132, 26, '#ffffff', '#101014', 150, false);
+  pattern(g, 0, 0, 1024, 160, o, R); paintFinish(g, 0, 0, 1024, 160, o, R); wearPanel(g, 0, 0, 1024, 160, o, R); fancy(g, o.name, 512, 78, 96, '#ffffff', hex(o.b), 560); fancy(g, o.route, 150, 132, 22, '#ffd60a', '#101014', 260, false); fancy(g, 'No. ' + (100 + Math.floor(R() * 899)), 905, 132, 26, '#ffffff', '#101014', 150, false);
   // rear panels left / right 180x200
   [[0, o.a], [190, o.b]].forEach(([x, col], i) => { g.fillStyle = hex(col); g.fillRect(x, 170, 180, 200); g.fillStyle = hex(o.base); g.fillRect(x + 10, 180, 160, 180); sun(g, x + 90, 250, 26, '#ffd60a'); fancy(g, i ? 'PO' : 'INGAT', x + 90, 325, 44, '#ffffff', hex(col), 150); });
   // rear header slogan 640x90, visor 640x88, roof sign 640x137
@@ -76,7 +89,7 @@ export function drawJeepneyLivery(o) {
 export function drawTricycleLivery(o) {
   const R = rng((o.seed || 1) * 7 + 3), c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d');
   g.fillStyle = hex(o.base); g.fillRect(0, 0, 1024, 512);
-  pattern(g, 0, 0, 512, 220, { ...o, base: o.base }, R); paintFinish(g, 0, 0, 512, 220, o, R);
+  pattern(g, 0, 0, 512, 220, { ...o, base: o.base }, R); paintFinish(g, 0, 0, 512, 220, o, R); wearPanel(g, 0, 0, 512, 220, o, R);
   g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(0, 150, 512, 70);   // painted shadow band under the lettering
   fancy(g, o.name, 256, 82, 74, '#ffffff', hex(o.a), 440); fancy(g, o.toda, 256, 186, 34, '#ffd60a', '#101014', 300, false);
   fancy(g, 'No. ' + (100 + Math.floor(R() * 899)), 450, 30, 22, '#ffffff', '#101014', 100, false);
@@ -139,7 +152,7 @@ function splitCrew(list) {
   return out;
 }
 window.__crewDbg = () => Object.entries(MODELS).map(([k, m]) => [k, m.size, m.crew && m.crew.map(p => [p.mat, p.c, p.s])]);
-function prepare(gltf, isCar) {
+function prepare(gltf, isCar, fname = '') {
   let crewGeos = null;
   gltf.scene.updateMatrixWorld(true);
   const lists = {};
@@ -159,6 +172,9 @@ function prepare(gltf, isCar) {
     // m38: rider (left of the bike axis, x < 0) and passenger (x > 0) become two separate rigid meshes, each pivoting at its own hips.
     // The baked passenger had legs and a head but NO body between them (the 'merges into the rider' look): a torso with sleeves is added in a
     // contrasting teal cotton blouse, and the whole passenger is turned about 30 degrees outboard (side-saddle: knees to the kerb side).
+    if (fname.startsWith('jeepney')) {   // veh2: the traffic jeepney's baked people stay exactly where they sit (no tricycle pivots, no extra torso)
+      crew = { merged: mergeGeometries([parts.matte.index ? parts.matte.toNonIndexed() : parts.matte, ...crewGeos.map(([, g]) => g.index ? g.toNonIndexed() : g)], false) };
+    } else {
     const pieces = splitCrew(crewGeos), R = CREW_LAYOUT;
     const riderG = [], passG = [];
     for (const q of pieces) (q.c[0] < 0 ? riderG : passG).push(q.geo);
@@ -168,6 +184,7 @@ function prepare(gltf, isCar) {
     // lo (traffic) copy: the merged crew sits in the matte mesh at the SAME pose as the animated one at rest
     const sitG = passG.map(g => g.clone().translate(-R.passPivot.x, -R.passPivot.y, -R.passPivot.z).rotateY(R.passYaw).translate(R.passPivot.x, R.passPivot.y, R.passPivot.z));
     crew.merged = mergeGeometries([parts.matte.index ? parts.matte.toNonIndexed() : parts.matte, ...riderG, ...sitG], false);
+    }
   }
   const box = new T.Box3(); for (const k in parts) { parts[k].computeBoundingBox(); box.union(parts[k].boundingBox); }
   const s = box.getSize(new T.Vector3());
@@ -177,7 +194,7 @@ function prepare(gltf, isCar) {
 /** Load all four models once. await this before the first makeJeepney / makeTricycle call. */
 export async function preloadVehicles() {
   const loader = new GLTFLoader();
-  await Promise.all(FILES.map(f => loader.loadAsync('models/' + f + '.glb').then(g => { MODELS[f] = prepare(g, f.startsWith('car_')); })));
+  await Promise.all(FILES.map(f => loader.loadAsync('models/' + f + '.glb').then(g => { MODELS[f] = prepare(g, f.startsWith('car_'), f); })));
 }
 /** look2b HIGH tier: the 60-120k-triangle player vehicles (about 3 MB each), fetched only when the computer tier is on. */
 export async function loadFullVehicles() {
@@ -192,15 +209,19 @@ export async function loadFullCars() {
 
 // ---------------------------------------------------------------- shared materials and the day cycle
 const std = (o) => new T.MeshStandardMaterial(o);
-function glassMat() {   // look1 MATERIAL glass: green-blue tinted laminated glass reflecting the sky map. (A fresnel shader patch was tried: it made a separate shader program that compiled mid-drive and cost a 50 ms frame, so it is a plain standard material.)
-  return new T.MeshStandardMaterial({ color: 0x14242c, roughness: 0.04, metalness: 0.35, transparent: true, opacity: 0.5, depthWrite: false });
+function glassMat() {   // veh2 GLASS: a laminated pane you can see through (opacity 0.34 - the seated people and the benches show through it) that turns into a mirror of the sky and street band at grazing angles:
+  // the patch below raises the alpha with a fresnel term, so a window seen edge-on is nearly opaque and bright (it carries the sky map), seen face-on it is clear and dark.
+  // It is ONE program shared by every vehicle's glass; warmup.js draws one of each vehicle before the loading cover lifts, so nothing compiles while driving (perf2).
+  const m = new T.MeshStandardMaterial({ color: 0x0f1a20, roughness: 0.03, metalness: 0.1, transparent: true, opacity: 0.34, depthWrite: false });
+  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'float gF = pow( 1.0 - clamp( abs( dot( normalize( vNormal ), normalize( vViewPosition ) ) ), 0.0, 1.0 ), 2.6 );\n  diffuseColor.a = mix( diffuseColor.a, 0.97, gF );\n  outgoingLight += gF * 0.25 * vec3( 0.55, 0.65, 0.8 ) * 0.3;\n#include <opaque_fragment>'); };
+  m.customProgramCacheKey = () => 'veh2glass'; return m;
 }
 export const VM = {   // look1: matte / metal / chrome carry the shared dirt and smudge patch (vehicleshader.js) after this object
   matte: std({ vertexColors: true, roughness: 0.7, metalness: 0.05 }),
-  chrome: std({ color: 0xdde3e8, roughness: 0.18, metalness: 1.0 }),
+  chrome: std({ color: 0xdde3e8, roughness: 0.09, metalness: 1.0 }),   // veh2: tighter highlight so the street band shows as bands
   glass: glassMat(),   // look1: tinted automotive glass, mirror-like at grazing angles (fresnel), reflects the sky map
   glow: new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),               // lamps: dull by day, bright at night
-  metal: std({ vertexColors: true, roughness: 0.2, metalness: 0.9 }),                      // car chrome + alloy wheels + lens
+  metal: std({ vertexColors: true, roughness: 0.12, metalness: 0.9 }),                      // car chrome + alloy wheels + lens
   tail: new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),               // car tail lamps (night glow)
   tailBrake: new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),          // car tail lamps while braking
 };
@@ -217,7 +238,7 @@ export function initVehicleLook(renderer) {
   for (const m of [VM.matte, VM.chrome, VM.glass, VM.metal]) m.envMap = ENV.tex;
   setEnv(0.8); onTick(tickVehicles);
 }
-function setEnv(k) { for (const m of [VM.matte, VM.chrome, VM.glass, VM.metal, ...PAINTED, ...LIVERY]) { m.envMap = ENV.tex; m.envMapIntensity = k * (m === VM.chrome ? 1.3 : 1); } }
+function setEnv(k) { for (const m of [VM.matte, VM.chrome, VM.glass, VM.metal, ...PAINTED, ...LIVERY]) { m.envMap = ENV.tex; m.envMapIntensity = k * (m === VM.chrome ? 1.5 : m === VM.glass ? 2.2 : m === VM.metal ? 1.25 : 1); } }   // veh2: chrome and glass show more of the street band
 
 vehicleLook(VM.matte, 'matte'); vehicleLook(VM.metal, 'metal'); vehicleLook(VM.chrome, 'metal');
 // ---- headlight light pool (m43). LIGHT: two halogen/LED lamps, warm white ~3200 K = rgb(255,214,160), additive on the asphalt so it adds light

@@ -3,7 +3,7 @@
 // MAP / RACE / GARAGE / SOUND / EXIT / FULL SCREEN / quality readout. The round mini-map is a small disc in the top-right corner under MENU
 // (never on the road); tap it to fold it to a small chip, tap the chip to bring it back (remembered).
 // Self-tests (used by check/check.py): window.__hudOverlaps(), __hudSmall(), __hudCovered().
-import { resetSave, data as saveData, commit as saveCommit } from './save.js';
+import { resetSave, data as saveData, commit as saveCommit, exportSave, importSave } from './save.js';
 import { setVoice, navPrefs, onVoiceReady } from './nav.js';
 import { applyVolume } from './audio.js';
 import { free, setFree } from './career.js';
@@ -150,6 +150,10 @@ function build() {
   const fr = mk('div', 'freeb', free ? t('menu_career') : t('menu_free'), menu, 'mb'), ar = mk('div', 'arrowb', t('menu_arrows') + (ride.arrows ? ' ' + t('on') : ' ' + t('off')), menu, 'mb'), lg = mk('div', 'langb', t('menu_wika'), menu, 'mb');
   tap(fr, () => setFree(!free)); tap(ar, () => { setArrows(!ride.arrows); ar.textContent = t('menu_arrows') + (ride.arrows ? ' ' + t('on') : ' ' + t('off')); }); tap(lg, () => { setLang(getLang() === 'en' ? 'tl' : 'en'); location.reload(); });
   const gg = mk('div', 'gogarb', t('auto_go'), menu, 'mb'); tap(gg, () => { window.__game.auto.menu(); setMenu(false); });
+  const us = mk('div', 'unstickm', t('unstick'), menu, 'mb'); tap(us, () => { window.__game.unstick.run(); setMenu(false); });   // save2: free UNSTICK, always there
+  const sc = mk('div', 'savecopy', t('save_copy'), menu, 'mb'), sp = mk('div', 'savepaste', t('save_paste'), menu, 'mb');   // save2: the save as a line of text, out and back in
+  tap(sc, async () => { const txt = exportSave(); let ok = false; try { await navigator.clipboard.writeText(txt); ok = true; } catch (x) { /* fall back */ } if (!ok) { try { const ta = d.createElement('textarea'); ta.value = txt; ta.style.cssText = 'position:fixed;left:-999px;top:0'; d.body.appendChild(ta); ta.select(); ok = d.execCommand('copy'); ta.remove(); } catch (x) { /* ignore */ } } if (!ok) { window.prompt(t('save_copy_failed'), txt); ok = true; } sc.textContent = t('save_copied'); setTimeout(() => { sc.textContent = t('save_copy'); }, 1500); });
+  tap(sp, () => { const txt = window.prompt(t('save_prompt'), ''); if (txt == null || !txt.trim()) return; if (importSave(txt)) { sp.textContent = t('save_loaded'); setTimeout(() => location.reload(), 600); } else { sp.textContent = t('save_bad'); setTimeout(() => { sp.textContent = t('save_paste'); }, 2000); } });
   // VOICE (spoken directions, default OFF; hidden when the browser has no speech voices) + VOLUME sliders (MASTER, ENGINE + EFFECTS, VOICE), all saved in save.js
   const vb = mk('div', 'voiceb', '', menu, 'mb'); const vlab = () => { vb.textContent = t('menu_voice') + ' ' + (navPrefs.voice ? t('on') : t('off')); }; vlab(); tap(vb, () => { setVoice(!navPrefs.voice); vlab(); });
   const vp = mk('div', 'volp', '', menu); vp.innerHTML = '<b>' + t('menu_vol') + '</b>';

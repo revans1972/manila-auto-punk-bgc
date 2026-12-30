@@ -203,11 +203,13 @@ export function startRace() {
 
 function say(txt, cls) { elCd.textContent = txt; elCd.className = 'on ' + (cls || ''); elCd.style.animation = 'none'; void elCd.offsetWidth; elCd.style.animation = ''; }
 
+race.dbgFinish = now => finish(now);   // check/audit1_saves.py finishes laps without driving them
 function finish(now) {
   race.phase = 'done'; raceMap.on = false; race.t = now - race.t0;
   const nb = !race.best || race.t < race.best.t; if (nb) { race.best = { t: race.t, splits: race.splits.slice() }; saveBest(race.best); }
   data.times.push({ t: race.t, at: Date.now() }); data.times.sort((a, b) => a.t - b.t); data.times.length = Math.min(data.times.length, 20); data.stats.races++; commit();
-  const CR = SETTINGS.credits.race, par = LOOP_LEN / CR.parSpeed, pay = Math.round(Math.min(CR.max, CR.base + CR.perSecUnderPar * Math.max(0, par - race.t / 1000)) + (nb ? CR.newBest : 0)); race.lastPay = earn(pay, nb ? tr('race_newbest_lap') : tr('race_finished'));
+  const CR = SETTINGS.credits.race, par = LOOP_LEN / CR.parSpeed, rf = data.raceFull || (data.raceFull = { small: 0, wide: 0 }), nowMs = Date.now(), full = nb || nowMs - (rf[race.loop] || 0) >= CR.fullEverySec * 1000 || nowMs < (rf[race.loop] || 0);   // save2: full pay only for a new personal best or once per 10 min
+  const pay = full ? Math.round(Math.min(CR.max, CR.base + CR.perSecUnderPar * Math.max(0, par - race.t / 1000)) + (nb ? CR.newBest : 0)) : CR.repeatPay; if (full) { rf[race.loop] = nowMs; commit(); } race.lastPay = earn(pay, nb ? tr('race_newbest_lap') : tr('race_finished'));
   elTime.textContent = fmt(race.t); elTime.className = 'fin'; showBest(); elBtn.textContent = tr('ui_race');
   say((nb ? tr('race_new_best', { t: fmt(race.t) }) : tr('race_finish', { t: fmt(race.t) })) + '  +' + pay + ' ' + tr('credits'), nb ? 'best' : 'fin'); cdHideAt = now + 4200; race.lastNewBest = nb;
   for (const m of rings) m.visible = false; chev.visible = false;

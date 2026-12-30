@@ -35,6 +35,7 @@ export const STRINGS = {
     tow_coming: 'TOW TRUCK ON THE WAY', tow_name: 'Salba Tow', tow_why: 'Tow + repair', tow_done: 'Fully repaired - drive out!', tow_warn: 'GET TO A GARAGE - damage is high', tow_owed: 'Owed to garage: {n} cr', tow_cut: 'garage took its half',
     auto_noroad: 'No road from here - taking you to the garage',
     auto_go: 'GO TO GARAGE', auto_cancel: 'CANCEL', auto_driving: 'Driving to garage...', auto_tap: 'tap to cancel', auto_limp: 'Limping to the garage...', auto_none: 'No garage found',
+    save_warn: 'Progress is not being saved', unstick: 'UNSTICK', unstick_wait: 'UNSTICK again in {n} s', unstick_done: 'Back on the road', unstick_offer: 'STUCK? TAP', save_copy: 'COPY MY SAVE', save_paste: 'PASTE A SAVE', save_copied: 'Save copied', save_copy_failed: 'Copy failed - select the text and copy it', save_prompt: 'Paste your saved text here', save_loaded: 'Save loaded', save_bad: 'That is not a save from this game',
     menu_map: 'MAP',
     start_sub: 'BGC, all 24 hours. Tap to play.',
     start_play: 'PLAY',
@@ -163,6 +164,7 @@ export const STRINGS = {
     tow_coming: 'PAPUNTA NA ANG TOW TRUCK', tow_name: 'Salba Tow', tow_why: 'Hila + ayos', tow_done: 'Ayos na ayos na - umalis ka na!', tow_warn: 'PUMUNTA SA GARAHE - mataas ang pinsala', tow_owed: 'Utang sa garahe: {n} cr', tow_cut: 'kinuha ng garahe ang kalahati',   // jen?
     auto_noroad: 'Walang daan mula rito - dadalhin ka sa garahe',   // jen?
     auto_go: 'TODO-JEN', auto_cancel: 'TODO-JEN', auto_driving: 'TODO-JEN', auto_tap: 'TODO-JEN', auto_limp: 'TODO-JEN', auto_none: 'TODO-JEN',
+    save_warn: 'TODO-JEN', unstick: 'TODO-JEN', unstick_wait: 'TODO-JEN', unstick_done: 'TODO-JEN', unstick_offer: 'TODO-JEN', save_copy: 'TODO-JEN', save_paste: 'TODO-JEN', save_copied: 'TODO-JEN', save_copy_failed: 'TODO-JEN', save_prompt: 'TODO-JEN', save_loaded: 'TODO-JEN', save_bad: 'TODO-JEN',
     menu_map: 'MAPA',   // jen?
     start_sub: 'BGC, buong 24 oras. Pindutin para maglaro.',   // jen?
     start_play: 'LARO',   // jen?

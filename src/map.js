@@ -96,6 +96,8 @@ export function planRoute(ax, ay, bx, by, a) {
   if (!r) return null;   // (a === 'any': either way along the road under the vehicle - the GO TO GARAGE autopilot may turn round)
   return { pts: r.pts, len: r.len, x: graph.nodes[b].x, y: graph.nodes[b].y, nr: r };
 }
+/** save2 UNSTICK: the nearest drivable road piece to (x, y) heading a (null = any): { x, y (point on its centre line), dx, dy (unit direction), lat } or null */
+export function snapRoad(x, y, a) { ensureGraph(); const r = NR.snap(x, y, a, null, 40); return r ? { x: r.x, y: r.y, dx: r.e.dx, dy: r.e.dy, lat: r.lat } : null; }
 /** nearest road-graph point to (x, y): { x, y, d } or null */
 export function snapToGraph(x, y) { ensureGraph(); const n = NR.nearestNode(x, y); return n < 0 ? null : { x: graph.nodes[n].x, y: graph.nodes[n].y, d: Math.hypot(graph.nodes[n].x - x, graph.nodes[n].y - y), node: n }; }
 /** the painted city (one canvas) and its frame, for the phone GPS: { img, x0, y1, S } */

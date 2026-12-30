@@ -40,6 +40,7 @@ import { updateKnock, knockInfo } from './knock.js';
 import * as walletApi from './wallet.js';
 import { data as saveData } from './save.js';
 import { preloadPeople, initPeople, updatePeople, peopleDbg } from './people.js';
+import { initUnstick, updateUnstick, unstickDbg } from './unstick.js';
 import { initAutoGarage, autoKeys, updateAutoUi, autoDbg } from './autogarage.js';
 import { initTow, updateTow, towDbg } from './tow.js';
 import { say as navSay, initNav, updateNav, navDbg, navState, navTick, lineAhead, setVoice, navPrefs, voiceAvailable } from './nav.js';
@@ -64,7 +65,7 @@ initGarages(scene, spawn); initFares(scene); const worldTo = scene.children.leng
 createCar(scene, spawn); buildWalker(scene); initEconomyUi(); initGoal(); initWorkshop(); initDamage(scene);
 createTraffic(scene, spawn); initPeople(scene); initRides(scene);
 buildStreaks(scene); // fake wet-road light streaks (medium/low), after every light source is registered
-initControls(); initMap(); initAutoGarage(); initTow(scene); initNav(scene); // big map + mini-map + route (map.js)
+initControls(); initMap(); initAutoGarage(); initUnstick(); initTow(scene); initNav(scene); // big map + mini-map + route (map.js)
 initCamera();
 initShadows(renderer, time.sunLight, scene); markShadows(scene);
 initAir(scene, camera, car); initPost(renderer, scene, camera); initRace(scene); initGarage(); initAudio(); await import('./hud.js'); // race gate, rings and trail are added after the shadow pass is set up (no shadow casting) // light in the air, then bloom + grading (quality-gated)
@@ -79,7 +80,7 @@ if (signCam) { window.__game.signPos = signCam.pos; window.__game.signTarget = s
 Object.defineProperty(window.__game, 'wet', { get: () => weather.wet, set: v => { weather.wet = Math.max(0, Math.min(1, +v || 0)); weather.pinned = true; }, enumerable: true });
 Object.defineProperty(window.__game, 'quality', { get: () => Q.level, set: v => { Q.pinned = true; setQuality(v); }, enumerable: true });
 window.__game.renderOnce = () => { renderFrame(time.hour, weather.wet, time.lights); const gl = renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, PX); }; // check scripts: time one frame
-window.__game.nav = { say: navSay, dbg: navDbg, state: navState, tick: navTick, line: lineAhead, setVoice, prefs: navPrefs, voiceAvailable }; window.__game.auto = autoDbg; window.__game.tow = towDbg; window.__game.audio = audioDbg; window.__game.map = { planRoute, info: mapInfo, refresh: refreshRoute, clear: clearDestination, setDestination, openMap, closeMap }; window.__game.traffic = trafficDbg; window.__game.qualityInfo = Q; window.__game.post = postDbg.dbg; window.__game.air = airDbg.dbg;
+window.__game.nav = { say: navSay, dbg: navDbg, state: navState, tick: navTick, line: lineAhead, setVoice, prefs: navPrefs, voiceAvailable }; window.__game.auto = autoDbg; window.__game.unstick = unstickDbg; window.__game.tow = towDbg; window.__game.audio = audioDbg; window.__game.map = { planRoute, info: mapInfo, refresh: refreshRoute, clear: clearDestination, setDestination, openMap, closeMap }; window.__game.traffic = trafficDbg; window.__game.qualityInfo = Q; window.__game.post = postDbg.dbg; window.__game.air = airDbg.dbg;
 Object.defineProperty(window.__game, 'time', { get: () => time.hour, enumerable: true }); // 0-24 h
 
 const NOKEYS = { up: false, down: false, left: false, right: false, gas: false, brake: false, boost: false };
@@ -92,7 +93,7 @@ const cityGlow = new T.Color();
 let prev = performance.now();
 /** the simulation part of one frame (no drawing): the loop calls it, and check scripts call it many times to play minutes of the game in a second (window.__game.sim) */
 function simFrame(dt, now) {
-  if (!robotMode) step(dt, walker.on || race.frozen || workshop.open || workshop.busy ? NOKEYS : (autoKeys(dt, keys) || keys)); updateWalker(dt, keys); updateKnock(dt); updateDamage(dt, now); updateEconomy(dt); updateGarages(dt, now); updateTow(dt, now); if (!robotMode) { updateTraffic(dt); updatePeople(dt); updateRides(dt, now); updateRoofAnimals(dt, now); }
+  if (!robotMode) step(dt, walker.on || race.frozen || workshop.open || workshop.busy ? NOKEYS : (autoKeys(dt, keys) || keys)); updateWalker(dt, keys); updateKnock(dt); updateDamage(dt, now); updateEconomy(dt); updateGarages(dt, now); updateTow(dt, now); updateUnstick(dt, keys); if (!robotMode) { updateTraffic(dt); updatePeople(dt); updateRides(dt, now); updateRoofAnimals(dt, now); }
 }
 let simNow = 0;
 window.__game.sim = (n, dt = 1 / 30, until) => { for (let i = 0; i < n; i++) { simNow += dt * 1000; simFrame(dt, simNow); updateNav(dt, simNow); updateMap(simNow); if (until && until()) return i + 1; } return n; };

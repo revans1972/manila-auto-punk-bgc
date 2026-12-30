@@ -383,13 +383,16 @@ export const SETTINGS = {
     hazard: { blink: 1.5, colour: 0xff9a1f, size: 0.2 },   // traffic vehicles you hit flash their four corner lamps (Hz)
     wreckMax: 10,                     // most traffic vehicles with their own dented copy at once
   },
+  // ---- UNSTICK (card save2): free, always in the MENU ----
+  unstick: { cooldown: 10, offerAfter: 8, moveM: 2 },   // seconds between uses; the STUCK? button is offered after offerAfter seconds of gas held and less than moveM metres moved
   // ---- credits (the only money in the game; no real money, no ads, no purchases). Prices and rates are ALL here. ----
   credits: {
     start: 150,                       // career start (the tricycle repairs at repairK x the price; the free patch-up means nobody is stuck)
     repairPerPct: 8,                  // credits per 1 % of damage repaired (full repair = 800)
     repairTime: 3,                    // seconds the mechanic takes (paid)
     patchTo: 50, patchTime: 22,       // free patch-up: damage goes down to this %, takes this many seconds
-    race: { base: 150, perSecUnderPar: 8, max: 600, parSpeed: 11, newBest: 100 },   // finishing the loop: par time = loop length / parSpeed
+    race: { base: 150, perSecUnderPar: 8, max: 600, parSpeed: 11, newBest: 100, repeatPay: 30, fullEverySec: 600 },   // save2: a lap pays the full amount for a new personal best (per circuit) or once per fullEverySec (10 min); any other lap pays repeatPay, so fares stay the main income
+       // finishing the loop: par time = loop length / parSpeed
     clean: { metres: 250, pay: 15 },  // clean driving: paid per this many metres since the last damaging hit
     fare: { base: 30, perMetre: 0.22, stopRadius: 9, stopSpeed: 1.6, dwell: 1.0, minTrip: 110, maxTrip: 650, cooldown: 25 },   // passenger at a marked stop
     saveKey: 'manila-save-v1',

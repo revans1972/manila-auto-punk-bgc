@@ -4,7 +4,7 @@
 // fluorescent tubes and the window panes switch on (day-cycle driven, like the shop signs) and the neon board glows. CAMERA: judged from the
 // chase camera 9-12 m back and 3-4 m up, and from the street at 1.7 m. Drive in and stop in the bay to open the workshop screen (workshop.js).
 import * as T from '../vendor/three.module.min.js';
-import { D, ground, roadWidth, roadDist, hitsBuilding, solids, insidePoly, bboxOf } from './world.js';
+import { D, ground, roadWidth, roadWidthOld, roadDist, hitsBuilding, solids, insidePoly, bboxOf } from './world.js';
 import { st } from './car.js';
 import { SETTINGS } from './settings.js';
 import { tr } from './i18n.js';
@@ -43,6 +43,15 @@ function findSites(spawn) {
         for (const side of [-1, 1]) {
           const vx = -uy * side, vy = ux * side, lx = -vy, ly = vx, off = hw + 3.2, Fx = cx + vx * off, Fy = cy + vy * off;
           let ok = true;
+          // wide1: the garages stay where they stood before the streets were widened (the route planner, the repair stop and the proofs were built round those frontages):
+          // a site must also have been a free plot at the OLD kerb (old street width, old half width + 3.2 m), and only then is the frontage moved out to the new kerb
+          const offO = roadWidthOld(r) / 2 + 3.2, FxO = cx + vx * offO, FyO = cy + vy * offO;
+          for (let zz = -A - 1.2; zz <= Dp + 0.8 && ok; zz += 1.6) for (let xx = -W / 2 - 0.9; xx <= W / 2 + 0.9 && ok; xx += 1.5) {
+            const px = FxO + lx * xx + vx * zz, py = FyO + ly * xx + vy * zz;
+            if (zz < -A) { if (roadDist(px, py, false, true) > 0.2 && Math.abs(xx) < W / 2) ok = false; continue; }
+            if (zz >= 0 && (roadDist(px, py, false, true) < 1.4 || inPark(px, py) || near(px, py, 1.7))) ok = false;
+            else if (zz < 0 && roadDist(px, py, false, true) < 0.05) ok = false;
+          }
           for (let zz = -A - 1.2; zz <= Dp + 0.8 && ok; zz += 1.6) for (let xx = -W / 2 - 0.9; xx <= W / 2 + 0.9 && ok; xx += 1.5) {
             const px = Fx + lx * xx + vx * zz, py = Fy + ly * xx + vy * zz;
             if (zz < -A) { if (roadDist(px, py) > 0.2 && Math.abs(xx) < W / 2) ok = false; continue; }   // the street must be right in front of the apron
@@ -57,11 +66,13 @@ function findSites(spawn) {
   }
   return out;
 }
+const SKIPG = /footway|path|steps|pedestrian|cycleway|bridleway|corridor|service|track/;   // the road graph skips these (roadgraph.js)
+function nodeDist(x, y) { let b = 1e9; for (const r of D.R) { if (SKIPG.test(r.t)) continue; for (const q of r.p) { const d = Math.hypot(q[0] - x, q[1] - y); if (d < b) b = d; } } return b; }
 function choose(sites) {
   const picks = [];
   for (let gi = 0; gi < GS.count; gi++) {
     const aim = GS.aim[gi] ?? GS.aim[GS.aim.length - 1]; let best = null, bs = 1e9;
-    for (const c of sites) { if (picks.some(p => Math.hypot(p.Fx - c.Fx, p.Fy - c.Fy) < GS.minApart)) continue; const sc = Math.abs(c.dsp - aim); if (sc < bs) { bs = sc; best = c; } }
+    for (const c of sites) { if (picks.some(p => Math.hypot(p.Fx - c.Fx, p.Fy - c.Fy) < GS.minApart)) continue; const sc = Math.abs(c.dsp - aim) + 3 * Math.max(0, nodeDist(c.Fx, c.Fy) - GS.nodeNear); if (sc < bs) { bs = sc; best = c; } }   // wide1: a frontage far from the nearest road-graph node makes the auto-drive loop round (a U-turn at the node): prefer frontages within nodeNear of one
     if (best) picks.push(best);
   }
   return picks;

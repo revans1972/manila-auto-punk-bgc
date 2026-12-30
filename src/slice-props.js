@@ -26,7 +26,7 @@ export function addSliceProps(scene, ctx) {
   const nearJ = (x, y, r) => junctions.some(j => Math.hypot(j.x - x, j.y - y) < r);
 
   const place = (list, x, y, rotY, sc = 1, lift = 0.05) => { dummy.position.set(x, ground(x, y) + lift, -y); dummy.rotation.set(0, rotY, 0); dummy.scale.set(sc, sc, sc); dummy.updateMatrix(); list.push(dummy.matrix.clone()); };
-  const roads = D.R.filter(r => !WALK.test(r.t) && roadWidth(r) >= 5);
+  const roads = D.R.filter(r => !WALK.test(r.t) && roadWidth(r) >= 5 && !/service/.test(r.t));   // wide1: a service alley widened to 6 m keeps no benches or planters
 
   // ---- manhole covers: on the carriageway between the wheel tracks, and a few smaller ones on the pavement ----
   const holes = [];

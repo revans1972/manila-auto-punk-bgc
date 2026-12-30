@@ -156,6 +156,21 @@ export const SETTINGS = {
     photoFloor: 0.2, photoTint: [0.62, 0.78, 1.2],   // photo walls never go darker than this at night; moonlit blue cast
     glowLo: 0.18, glowHi: 0.7, glowGain: 0.55,       // light-map mask: window patches below Lo stay dark, above Hi glow fully; gain of the glow
   },
+  // ---- wide1 (Rod 29 Dec 22:12: "the road is still quite narrow ... Makati roads are a bit wider"): road widths BY RULE (roadwidth.js). ONE place to ask for 'a bit wider'. ----
+  // The map stays at true metres; vehicles, people and buildings keep their size. Width = lanes x laneW (+ breath on named through streets),
+  // never narrower than before, as far as the buildings and the neighbouring carriageway of a dual road allow (the lane COUNT drops before a lane goes under laneMin).
+  wide: {
+    laneW: 3.6,          // m per lane we build to (real lanes are 3.0-3.5; a chase camera + thumb steering needs more). 'A bit wider' = raise this one number (3.8, 4.0)
+    laneMin: 3.4,        // no drivable lane is ever narrower than this: the lane count drops first
+    breath: 2.0,         // m: extra strip on named through streets (secondary, tertiary, primary, unclassified, residential with 2+ lanes) = 1 m each side of two vehicles abreast
+    pave: 2.5,           // m of pavement kept between the kerb and a building face (was 3.0): surplus pavement is the first room taken
+    paveService: 0.3,    // service alleys keep no pavement, buildings only stand off the tarmac
+    shaveMin: 0.6,       // a footprint may be shaved to this share of its size (world.js trimBuildings goes to 0.5) to make room; below that the building is dropped
+    serviceTarget: 6.0,  // m: service roads (4.0 before) where the buildings allow ...
+    serviceMin: 5.0,     // ... and never a service road between 4 and 5 m: it stays 4.0 and is not used by traffic or rides (they skip service roads)
+    roomPct: 0,          // 0 = the tightest kept building sets the limit; 0.1 = ignore the tightest 10 % (they get shaved or dropped)
+    gateMax: 9.0,        // m: the race gate spans the road up to this half width
+  },
   // ---- parked tricycles: [metres ahead of the spawn, metres right of the road centre (negative = left kerb), livery, extra turn in radians] ----
   parked: { list: [[34, 4.85, 1, 0.06], [58, 4.9, 4, -0.05], [86, -4.85, 7, 0.04]] },   // play1: side = metres right of the road centre; the 8 m street's kerb is at 4.0, so the 1.72 m bodies now stand on the pavement edge, clear of the carriageway
   // ---- wall and cloth surfaces (card t_0ad6b800): textures drawn in code, sampled by world position ----
@@ -390,7 +405,7 @@ export const SETTINGS = {
   },
   // ---- the two garages: open workshop fronts in the slice. Placed by search (garages.js) on free pavement-side plots ----
   garages: {
-    count: 2, w: 12, d: 9.5, apron: 3.4, wallH: 4.3, minApart: 90,
+    count: 2, nodeNear: 8, w: 12, d: 9.5, apron: 3.4, wallH: 4.3, minApart: 90,
     aim: [60, 170],                   // wanted distance of each garage from the spawn (m)
     colours: { wall: 0xd9d3c4, trim: 0x1f6f66, roof: 0x9aa3a8, floor: 0x5b5d63, drum: [0xd05a34, 0x2a5fb5, 0x3f8a58], rubber: 0x16161a, hazard: 0xf2b705 },
     names: ['KAPITAN AUTO', 'BAYANI GARAGE'],       // sign text comes from data/signs.js (kind 'garage')

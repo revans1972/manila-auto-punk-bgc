@@ -111,7 +111,7 @@ function buildRaster() {
   // pass A2: wheel tracks only, cleared inside junction mouths so no ghost lines cross a junction
   x = mkCtx();
   roads.forEach(r => {
-    const w = roadWidth(r); if (isWalk(r) || w < 5) return;
+    const w = roadWidth(r); if (isWalk(r) || w < 5 || /service/.test(r.t)) return;   // wide1: a service alley widened to 6 m stays an alley (no wheel tracks, no junction mouth)
     const lanes = laneCount(r, w), lw = w / lanes, pts = resample(r.p);
     for (let k = 0; k < lanes; k++) {
       const c = (k + 0.5) * lw - w / 2;
@@ -525,7 +525,7 @@ function addPaint(scene) {
   junc.forEach(n => {
     if (n.arms.length !== 2 || n.arms[0].o === n.arms[1].o) return;
     n.arms.forEach((a, k) => {
-      const b = n.arms[1 - k]; if (a.o.w < 5 || b.o.w < 5) return;
+      const b = n.arms[1 - k]; if (a.o.w < 5 || b.o.w < 5 || /service/.test(a.o.r.t) || /service/.test(b.o.r.t)) return;
       const ua = outward(a), ub = outward(b), t = unit(ub[0] - ua[0], ub[1] - ua[1]), isEnd = a.i === a.o.p.length - 1;
       a.o.tan[a.i] = isEnd ? t : [-t[0], -t[1]];
     });
@@ -551,7 +551,7 @@ function addPaint(scene) {
   // junction records: which arms are cut back and how far, which get a crossing
   const cut = new Map(), J = [], X = [];   // J: junction boxes, X: crossings to draw
   junc.forEach(n => {
-    const main = n.arms.filter(a => a.o.w >= 5); if (main.length < 3) return;
+    const main = n.arms.filter(a => a.o.w >= 5 && !/service/.test(a.o.r.t)); if (main.length < 3) return;
     const Rj = Math.max(...main.map(a => a.o.w)) / 2 + 2.5; J.push({ n, Rj });
     const big = main.filter(a => a.o.w >= 7), outs = big.map(outward);
     main.forEach(a => {
@@ -568,7 +568,7 @@ function addPaint(scene) {
   };
   const EDGE_W = 0.30, LANE_W = 0.35, CENTRE_W = 0.35, EDGE_IN = 0.2;
   road.forEach(o => {
-    const w = o.w; if (w < 6) return;
+    const w = o.w; if (w < 6 || /service/.test(o.r.t)) return;   // wide1: a service alley widened to 6 m still gets no paint
     const lanes = laneCount(o.r, w), lw = w / lanes;
     runs(o).forEach(([s0, s1]) => {
       if (w >= 8) { line(o, s0, s1, w / 2 - EDGE_IN, EDGE_W, WHITE); line(o, s0, s1, -w / 2 + EDGE_IN, EDGE_W, WHITE); }

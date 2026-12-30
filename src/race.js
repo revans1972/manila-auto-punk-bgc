@@ -3,7 +3,7 @@
 // trail on the road toward the next checkpoint. Traffic keeps running. All numbers: SETTINGS.race.
 import * as T from '../vendor/three.module.min.js';
 import { st } from './car.js';
-import { ground, addHard } from './world.js';
+import { ground, addHard, roadHalfAt } from './world.js';
 import { walker, doorPos, enterCar } from './walker.js';
 import { SETTINGS } from './settings.js';
 import { data, commit } from './save.js';
@@ -56,7 +56,7 @@ function saveBest(b) { if (race.loop === 'wide') data.bestWide = b; else data.be
 export function setLoop(name) {
   if (!LOOPS[name] || race.loop === name) return;
   P = LOOPS[name]; race.loop = name; layout(); raceMap.pts = P; race.len = LOOP_LEN; race.best = loadBest();
-  const g = grp.userData.gate; if (g) place(g, gate); rings.forEach(m => place(m, cps[m.userData.k], R.ringRadius + 0.15));
+  for (const k in gates) gates[k].visible = k === name; const g = gates[name]; if (g) { place(g, gate); grp.userData.gate = g; } rings.forEach(m => place(m, cps[m.userData.k], R.ringRadius + 0.15));
   if (elBest) showBest();
 }
 race.best = loadBest();
@@ -106,15 +106,16 @@ function stripTexture() {   // white/black road paint, two rows, worn
   for (let k = 0; k < 900; k++) { x.fillStyle = 'rgba(' + (k % 3 ? '60,58,54' : '200,196,186') + ',' + (0.05 + 0.1 * ((k * 7) % 10) / 10) + ')'; x.fillRect((k * 97) % 512, (k * 53) % 128, 2 + k % 5, 1 + k % 3); }
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = T.ClampToEdgeWrapping; return t;
 }
+const gates = {}, gateHalf = {};
 let lamps = [];   // [{ mat, i }] the three start-light domes, left to right
 /** start lights: mode 'off' | 'red' (n lamps lit red: 3, 2, 1) | 'go' (all green) */
 export function setLamps(mode, n) {
-  const L = R.lamp; lamps.forEach((l, i) => {
-    const on = mode === 'go' || (mode === 'red' && i < n), c = mode === 'go' ? L.green : on ? L.red : L.off; l.color.setRGB(c[0], c[1], c[2]);
+  const L = R.lamp; lamps.forEach((l, j) => {
+    const i = j % 3, on = mode === 'go' || (mode === 'red' && i < n), c = mode === 'go' ? L.green : on ? L.red : L.off; l.color.setRGB(c[0], c[1], c[2]);
   });
 }
-function buildGate() {
-  const H = R.gateHalf, h = R.gateHeight, g = new T.Group(), L = R.lamp;
+function buildGate(H) {   // wide1: H = half the span between the pylons: 6.9 m, or the road's half width + 1.1 m on a widened street
+  const h = R.gateHeight, g = new T.Group(), L = R.lamp;
   const steel = [], hazard = [], trim = [];
   for (const sx of [-1, 1]) {
     steel.push({ geo: new T.CylinderGeometry(0.28, 0.34, h, 10), pos: [sx * H, h / 2, 0] }, { geo: new T.CylinderGeometry(0.58, 0.66, 0.16, 12), pos: [sx * H, 0.08, 0] }, { geo: new T.SphereGeometry(0.4, 10, 7), pos: [sx * H, h, 0] });
@@ -143,14 +144,13 @@ function buildGate() {
   const bmat = new T.MeshStandardMaterial({ map: bannerTexture(), roughness: 0.8, metalness: 0, emissive: 0xffffff, side: T.FrontSide }); bmat.emissiveMap = bmat.map; registerLight(bmat, 1.15);
   const mBan = new T.Mesh(bake([{ geo: new T.PlaneGeometry(bw, bh), pos: [0, by, 0.05] }, { geo: new T.PlaneGeometry(bw, bh), pos: [0, by, -0.05], rot: [0, Math.PI, 0] }]), bmat);
   g.userData.banner = mBan;
-  lamps = [];
   for (let i = 0; i < 3; i++) {
     const mat = new T.MeshBasicMaterial({ color: new T.Color(...L.off), toneMapped: false, fog: false }), geo = new T.SphereGeometry(L.r, 12, 8); geo.scale(1, 1, 0.45);
     const m = new T.Mesh(geo, mat); m.position.set((i - 1) * L.gap, hy, 0.24); m.frustumCulled = false; g.add(m); lamps.push(mat);
   }
   for (const m of [mSteel, mHaz, mBody, mTrim, mBan]) { m.frustumCulled = false; g.add(m); }
   // chequered strip across the carriageway, laid on the asphalt (not part of the arch, so it keeps flat on the road)
-  const sw = R.stripW, sd = R.stripD, sm = new T.MeshStandardMaterial({ map: stripTexture(), roughness: 0.85, metalness: 0, polygonOffset: true, polygonOffsetFactor: -10, polygonOffsetUnits: -10 });
+  const sw = Math.max(R.stripW, 2 * (H - 1.1)), sd = R.stripD, sm = new T.MeshStandardMaterial({ map: stripTexture(), roughness: 0.85, metalness: 0, polygonOffset: true, polygonOffsetFactor: -10, polygonOffsetUnits: -10 });
   registerTint(sm, 0xffffff);
   const sg = new T.PlaneGeometry(sw, sd); sg.rotateX(-Math.PI / 2); const strip = new T.Mesh(sg, sm); strip.position.set(0, 0.07, 0); strip.userData.noReflect = true; strip.frustumCulled = false; strip.receiveShadow = true; g.add(strip);
   g.userData.noShadow = true; setLamps('off'); return g;
@@ -167,8 +167,12 @@ function buildChevrons() {
 }
 
 export function initRace(scene) {
-  for (const nm of ['wide', 'small']) { setLoop(nm); for (const sx of [-1, 1]) addHard(gate.x + sx * R.gateHalf * Math.sin(gate.a), gate.y - sx * R.gateHalf * Math.cos(gate.a), 0.7, 'gate'); }   // the two steel pylons of each circuit's gate stand beside the road
-  const g = buildGate(); place(g, gate); grp.add(g); grp.userData.gate = g;
+  for (const nm of ['wide', 'small']) {   // the two steel pylons of each circuit's gate stand beside the road (wide1: beside the WIDENED road)
+    setLoop(nm); const H = Math.min(Math.max(R.gateHalf, roadHalfAt(gate.x, gate.y) + 1.1), (SETTINGS.wide.gateMax || 9) + 1.1); gateHalf[nm] = H;
+    for (const sx of [-1, 1]) addHard(gate.x + sx * H * Math.sin(gate.a), gate.y - sx * H * Math.cos(gate.a), 0.7, 'gate');
+    const gg = buildGate(H); place(gg, gate); gg.visible = nm === 'small'; grp.add(gg); gates[nm] = gg;
+  }
+  grp.userData.gate = gates[race.loop];
   const rg = new T.TorusGeometry(R.ringRadius, R.ringTube, 10, 44);
   for (let k = 0; k < cps.length; k++) {
     const m = new T.Mesh(rg, new T.MeshBasicMaterial({ color: new T.Color(...CO.next), toneMapped: false, fog: false })); m.frustumCulled = false; m.visible = false;

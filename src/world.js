@@ -1,6 +1,7 @@
 // World: ground, parks, roads, pavements, buildings, collision. Data comes from window.BGC (data/*.js).
 import * as T from '../vendor/three.module.min.js';
-import { setGround } from './levels.js';
+import { setGround, setWidth } from './levels.js';
+import { computeWidths, WIDE, oldBase } from './roadwidth.js';
 import { addBuildings } from './buildings.js';
 import { registerTint } from './daycycle.js';
 import { buildGround } from './ground.js';
@@ -22,74 +23,33 @@ export function ground(x, y) { // x east, y north, metres from centre; bilinear 
 
 setGround(ground);   // bridges1: levels.js needs the terrain height
 
-// carriageway width in metres by OSM class. A lane must fit a 2.6 m jeepney with a
-// small clearance, so if `lanes` is tagged we grow the width until every lane is at
-// least 2.9 m wide.
-function baseWidth(r) {
-  const base = (() => {
-    if (r.t.match(/motorway|trunk|primary/)) return 14;
-    if (r.t.match(/secondary/)) return 11;
-    if (r.t.match(/tertiary/)) return 10;
-    if (r.t.match(/service|track|path|footway|pedestrian|steps/)) return 4;
-    return 8; // residential, unclassified, living_street
-  })();
-  if (r.ln) {
-    const need = Math.max(1, parseInt(r.ln, 10) || 2) * 2.9;
-    return Math.max(base, need);
-  }
-  return base;
-}
-// Road width (the one number the surface, kerbs, paint, traffic and props all read). Where two OSM ways of the same street join at a
-// plain 2-way node (no side road) and differ by <= 3 m, both take the wider width, so a carriageway never steps sideways in mid-street.
-let WH = null;
+// Road widths (wide1, Rod 29 Dec 22:12): BY RULE in roadwidth.js, numbers in settings.js `wide` (laneW 3.6 m, breath 2 m, service 6 m ...).
+// The old rule (class width, lanes x 2.9 m) left 3-4 lanes in 7-11 m. Now: lanes x 3.6 m (+ a 2 m breathing strip on named through
+// streets), as far as the buildings and the neighbouring carriageway allow; the lane COUNT drops before a lane goes under 3.4 m.
+// One number per street: the ways of one street that meet at a plain 2-way node share it, so a carriageway never steps sideways.
+let WH = null, WI = null;
+const WS = () => Object.assign({}, WIDE, SETTINGS.wide || {});
 function harmonise() {
-  WH = new Map();
-  const road = D.R.filter(r => r.p.length >= 2 && !/footway|path|steps|pedestrian|cycleway|corridor|track/.test(r.t));
-  const par = new Map(road.map(r => [r, r])), find = (r) => { while (par.get(r) !== r) { par.set(r, par.get(par.get(r))); r = par.get(r); } return r; };
-  const nodes = new Map();
-  road.forEach(r => { const last = r.p.length - 1; r.p.forEach((q, i) => { const k = q[0] + ',' + q[1]; let n = nodes.get(k); if (!n) nodes.set(k, n = { ends: [], mid: 0 }); if (i === 0 || i === last) n.ends.push(r); else n.mid++; }); });
-  nodes.forEach(n => {
-    if (n.mid || n.ends.length !== 2) return; const [a, b] = n.ends; if (a === b) return;
-    const wa = baseWidth(a), wb = baseWidth(b); if (wa < 5 || wb < 5 || Math.abs(wa - wb) > 3) return;
-    if (a.n && b.n && a.n !== b.n) return;
-    par.set(find(a), find(b));
-  });
-  const best = new Map(); road.forEach(r => { const f = find(r), w = baseWidth(r); if (!(best.get(f) >= w)) best.set(f, w); });
-  // dual carriageways: two one-way ways of one street run side by side; their carriageways must not overlap (paint and kerbs of one would sit in the other)
-  const cap = new Map();
-  const ow = road.filter(r => r.ow === 'yes' || r.ow === '-1'), dirOf = (r, i) => { const a = r.p[i], b = r.p[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, k = r.ow === '-1' ? -1 : 1; return [k * (b[0] - a[0]) / L, k * (b[1] - a[1]) / L]; };
-  const bb = new Map(ow.map(r => [r, [Math.min(...r.p.map(q => q[0])) - 24, Math.min(...r.p.map(q => q[1])) - 24, Math.max(...r.p.map(q => q[0])) + 24, Math.max(...r.p.map(q => q[1])) + 24]]));
-  ow.forEach(a => {
-    if (baseWidth(a) < 5) return; const A = bb.get(a);
-    for (let i = 0; i < a.p.length - 1; i++) {
-      const p0 = a.p[i], p1 = a.p[i + 1], L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), da = dirOf(a, i), n = Math.max(1, Math.ceil(L / 5));
-      for (let k = 0; k <= n; k++) {
-        const x = p0[0] + (p1[0] - p0[0]) * k / n, y = p0[1] + (p1[1] - p0[1]) * k / n;
-        for (const b of ow) {
-          if (b === a || baseWidth(b) < 5) continue; const B = bb.get(b); if (x < B[0] || x > B[2] || y < B[1] || y > B[3]) continue;
-          for (let j = 0; j < b.p.length - 1; j++) {
-            const q0 = b.p[j], q1 = b.p[j + 1], dx = q1[0] - q0[0], dy = q1[1] - q0[1], LL = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - q0[0]) * dx + (y - q0[1]) * dy) / LL));
-            const d = Math.hypot(x - q0[0] - dx * t, y - q0[1] - dy * t); if (d > 20 || t <= 0 || t >= 1) continue;   // only a true side-by-side neighbour (foot of the perpendicular inside the segment)
-            const db = dirOf(b, j); if (da[0] * db[0] + da[1] * db[1] > -0.7) continue;
-            cap.set(a, Math.min(cap.get(a) || 99, Math.max(7, d - 0.8)));
-          }
-        }
-      }
-    }
-  });
-  road.forEach(r => { const f = find(r); let w = best.get(f); WH.set(r, w); });
-  const gcap = new Map(); road.forEach(r => { if (cap.has(r)) { const f = find(r); gcap.set(f, Math.min(gcap.get(f) || 99, cap.get(r))); } });
-  road.forEach(r => { const c = gcap.get(find(r)); if (c !== undefined && c < WH.get(r)) WH.set(r, c); });
+  const o = computeWidths(D.R, D.B, WS()); WH = o.width; WI = o.info;
+  console.log(`[world] road widths by rule: ${WH.size} roads`);
 }
 export function roadWidth(r) {
   if (!WH) harmonise();
-  const w = WH.get(r); return w === undefined ? baseWidth(r) : w;
+  const w = WH.get(r); return w === undefined ? oldBase(r) : w;
 }
+roadWidth.lanes = (r, w) => laneCount(r, w === undefined ? roadWidth(r) : w);   // roadgraph.js reads the lane count through the width function
+/** wide1: how the width of a road came about {lanes, old, want, room, w, why} */
+/** wide1: the width this road had before the rule (class width, lanes x 2.9 m): placement searches that must stay where they were (garages) test it too */
+export function roadWidthOld(r) { if (!WH) harmonise(); const i = WI.get(r); return i ? i.oldW : oldBase(r); }
+export function roadInfo(r) { if (!WH) harmonise(); return WI.get(r) || null; }
 
 export function laneCount(r, w) {
+  if (!WH) harmonise();
+  const i = WI.get(r); if (i) return i.lanes;
   if (r.ln) return Math.max(1, Math.min(parseInt(r.ln, 10) || 2, Math.floor(w / 2.7)));
   return w >= 11 ? 4 : 2;
 }
+setWidth(roadWidth);   // levels.js (underpass, footbridge) measures carriageways with the same function
 
 // ---- collision (2D footprints) ----
 export function bboxOf(poly) { return bbox(poly); }
@@ -124,27 +84,29 @@ export function hitsBuilding(x, y) {
 
 // ---- distance to the nearest drivable road edge (grid of segments, 40 m cells) ----
 const isWalk = r => /footway|path|steps|pedestrian/.test(r.t);
-let RG = null; const CELL = 40;
-function roadGrid() {
-  RG = new Map();
+let RG = null, RGO = null; const CELL = 40;
+function roadGrid(old) {
+  const G = new Map(), ow = old ? computeWidths(D.R, D.B, WS(), true).width : null;   // old: the widths before wide1
   for (const r of D.R) {
     if (isWalk(r)) continue;
-    const hw = roadWidth(r) / 2;
+    const hw = (old ? (ow.get(r) !== undefined ? ow.get(r) : oldBase(r)) : roadWidth(r)) / 2;
     for (let i = 0; i < r.p.length - 1; i++) {
       const a = r.p[i], b = r.p[i + 1], seg = [a[0], a[1], b[0], b[1], hw, hw >= 3.5 ? 1 : 0];
       const c0 = Math.floor(Math.min(a[0], b[0]) / CELL), c1 = Math.floor(Math.max(a[0], b[0]) / CELL);
       const d0 = Math.floor(Math.min(a[1], b[1]) / CELL), d1 = Math.floor(Math.max(a[1], b[1]) / CELL);
-      for (let cx = c0; cx <= c1; cx++) for (let cy = d0; cy <= d1; cy++) { const k = cx * 100003 + cy; (RG.get(k) || RG.set(k, []).get(k)).push(seg); }
+      for (let cx = c0; cx <= c1; cx++) for (let cy = d0; cy <= d1; cy++) { const k = cx * 100003 + cy; (G.get(k) || G.set(k, []).get(k)).push(seg); }
     }
   }
+  return G;
 }
 // metres from (x,y) to the nearest carriageway edge (negative = on the road); only roads within ~40 m are seen.
 // minHalf: ignore narrow lanes (service alleys) when 1.
-export function roadDist(x, y, skipNarrow = false) {
-  if (!RG) roadGrid();
+export function roadDist(x, y, skipNarrow = false, old = false) {   // old = the street widths before wide1 (lots.js keeps each empty block's kind)
+  let G;
+  if (old) G = RGO || (RGO = roadGrid(true)); else G = RG || (RG = roadGrid(false));
   const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL); let best = 99;
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
-    const l = RG.get((cx + i) * 100003 + cy + j); if (!l) continue;
+    const l = G.get((cx + i) * 100003 + cy + j); if (!l) continue;
     for (const s of l) {
       if (skipNarrow && !s[5]) continue;
       const dx = s[2] - s[0], dy = s[3] - s[1], L2 = dx * dx + dy * dy || 1;
@@ -156,22 +118,29 @@ export function roadDist(x, y, skipNarrow = false) {
   return best;
 }
 
-// No footprint may sit closer than the pavement edge (3 m) to a street (service alleys: just off the tarmac).
+// No footprint may sit closer than the pavement edge (wide1: 2.5 m) to a street (service alleys: just off the tarmac).
 // Offending footprints are shrunk toward their centre (down to 50 %), or dropped if they still do not clear.
-const PAVE = 3;
+const PAVE = () => (SETTINGS.wide && SETTINGS.wide.pave) || 3;   // wide1: 2.5 m of pavement is kept (was 3); the room goes to the carriageway
 export function footprintClearance(p) {
   let m = 99; const n = p.length;
   for (let i = 0; i < n; i++) {
     const a = p[i], b = p[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(1, Math.ceil(L / 2.5));
     for (let j = 0; j < k; j++) {
       const x = a[0] + (b[0] - a[0]) * j / k, y = a[1] + (b[1] - a[1]) * j / k;
-      const d = Math.min(roadDist(x, y, true) - PAVE, roadDist(x, y, false));
+      const d = Math.min(roadDist(x, y, true) - PAVE(), roadDist(x, y, false));
       if (d < m) m = d;
     }
   }
   return m;
 }
 export const trimStats = { shrunk: 0, dropped: 0 };
+/** wide1: half width (m) of the nearest drivable road to x,y - street furniture and parked vehicles that were placed 'at the kerb of an 8 m street' follow the widened kerb */
+export function roadHalfAt(x, y) {
+  let best = 1e9, hw = 4;
+  for (const r of D.R) { if (isWalk(r) || r.p.length < 2) continue;
+    for (let i = 0; i < r.p.length - 1; i++) { const a = r.p[i], b = r.p[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1; let t = ((x - a[0]) * dx + (y - a[1]) * dy) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t; const d = Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t); if (d < best) { best = d; hw = roadWidth(r) / 2; } } }
+  return hw;
+}
 function trimBuildings() {
   const keep = [];
   for (const b of D.B) {

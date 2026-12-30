@@ -37,6 +37,12 @@ function plan(g) {
   let base = [[st.x, st.y]];
   if (r) { const lp = lanePath(r.nr, STEP); base = base.concat(lp.map(q => [q[0], q[1]])); }
   const bay = [g.x, g.y], pre = [g.fx - g.vx * 0.5, g.fy - g.vy * 0.5];
+  { // wide1: the route ends at the road-graph NODE nearest the garage front, which on a long straight piece can lie 15 m past the door. The lane line is then cut where it passes
+    // the door (the nearest point to it), and the vehicle turns in from there, instead of driving on to the node and doubling back along the frontage.
+    let k = -1, dk = 1e9; for (let i = 1; i < base.length; i++) { const d = Math.hypot(base[i][0] - pre[0], base[i][1] - pre[1]); if (d < dk) { dk = d; k = i; } }
+    const last = base[base.length - 1], dl = Math.hypot(last[0] - pre[0], last[1] - pre[1]);
+    if (k > 0 && k < base.length - 1 && dl - dk > 6) base = base.slice(0, k + 1);
+  }
   base.push(pre, bay);
   pts = densify(base, STEP); idx = 0; detourEnd = -1; planned = !!r;
   vlim = pts.map((q, i) => { if (i + 8 >= pts.length) return 99; const h1 = Math.atan2(pts[i + 3][1] - q[1], pts[i + 3][0] - q[0]), h2 = Math.atan2(pts[i + 6][1] - pts[i + 3][1], pts[i + 6][0] - pts[i + 3][0]); return Math.max(A.bendMin, A.speed * 1.5 - 22 * Math.abs(wrap(h2 - h1))); });

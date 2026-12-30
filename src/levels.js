@@ -11,7 +11,8 @@ import { SETTINGS } from './settings.js';
 const D = window.BGC.city;
 const LS = SETTINGS.levels, TS = LS.tunnel, BS = LS.bridge;
 const WALK = /footway|path|steps|pedestrian|cycleway/;
-const CARRIAGE_W = r => /motorway|trunk|primary/.test(r.t) ? 14 : /secondary/.test(r.t) ? 11 : /tertiary/.test(r.t) ? 10 : /service|track/.test(r.t) ? 4 : 8;   // same classes as world.js baseWidth
+let WIDTH = null; export function setWidth(f) { WIDTH = f; }   // wide1: world.js hands over roadWidth, so the underpass and footbridge piers follow the widened carriageways
+const CARRIAGE_W = r => WIDTH ? WIDTH(r) : /motorway|trunk|primary/.test(r.t) ? 14 : /secondary/.test(r.t) ? 11 : /tertiary/.test(r.t) ? 10 : /service|track/.test(r.t) ? 4 : 8;
 
 let gnd = (x, y) => 0;
 export const setGround = fn => { gnd = fn; };

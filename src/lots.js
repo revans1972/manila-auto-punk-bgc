@@ -15,7 +15,7 @@ import { mergeGeometries, mulberry32 } from './geom.js';
 const CELL = 4, MIN_AREA = 1500, MIN_SIDE = 22;
 export const lotStats = { found: 0, park: 0, plaza: 0, site: 0, area: 0 };
 
-export function findLots() {
+function detectLots(old) {   // wide1: old = measure the blocks against the OLD (pre-widening) street widths, so each block keeps the kind (park / plaza / site) it had
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
   for (const b of D.B) for (const q of b.p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
   x0 = Math.floor((x0 - 60) / CELL) * CELL; y0 = Math.floor((y0 - 60) / CELL) * CELL;
@@ -27,7 +27,7 @@ export function findLots() {
   // dilate buildings and parks by 2 cells (8 m)
   const dil = new Uint8Array(blocked); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (blocked[j * W + i]) for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { const a = i + di, b = j + dj; if (a >= 0 && b >= 0 && a < W && b < H) dil[b * W + a] = 1; }
   // streets: carriageway + pavement + 4 m
-  const q = []; for (let i = 0; i < N; i++) if (roadDist(cx(i), cy(i), false) < 7) { dil[i] = 1; near[i] = 0; q.push(i); }
+  const q = []; for (let i = 0; i < N; i++) if (roadDist(cx(i), cy(i), false, old) < 7) { dil[i] = 1; near[i] = 0; q.push(i); }
   for (let h = 0; h < q.length; h++) { const i = q[h], d = near[i]; if (d >= 16) continue; for (const k of [i - 1, i + 1, i - W, i + W]) if (k >= 0 && k < N && near[k] < 0 && Math.abs((k % W) - (i % W)) <= 1) { near[k] = d + 1; q.push(k); } }
   const free = new Uint8Array(N); for (let i = 0; i < N; i++) free[i] = !dil[i] && near[i] >= 0 ? 1 : 0;   // enclosed by streets (within 64 m of one), clear of buildings and parks
   // components -> rectangles (largest empty rectangle by histogram, up to 3 per component)
@@ -51,9 +51,14 @@ export function findLots() {
       lots.push({ x0: X0, x1: X1, y0: Y0, y1: Y1, poly: [[X0, Y0], [X1, Y0], [X1, Y1], [X0, Y1]], area: (X1 - X0) * (Y1 - Y0) });
     }
   }
+  return lots;
+}
+export function findLots() {
+  const lots = detectLots(false), was = detectLots(true);   // wide1: widening the streets moved every block edge by a few metres and the place-hash flipped park / plaza / site at random; a block now takes the hash of the block it grew from
+  for (const l of lots) { let best = null, bd = 1e9; const cx = (l.x0 + l.x1) / 2, cy = (l.y0 + l.y1) / 2; for (const o of was) { const d = Math.hypot((o.x0 + o.x1) / 2 - cx, (o.y0 + o.y1) / 2 - cy); if (d < bd) { bd = d; best = o; } } l.src = best && bd < 30 ? best : l; }
   D.L = []; D.paths = [];
   for (const l of lots) {
-    const roll = mulberry32(Math.imul(Math.floor(l.x0 * 7 + l.y0 * 13) | 0, 2654435761) ^ 0x10751)(), small = l.area < 2600;
+    const h = l.src, roll = mulberry32(Math.imul(Math.floor(h.x0 * 7 + h.y0 * 13) | 0, 2654435761) ^ 0x10751)(), small = h.area < 2600;
     l.kind = roll < 0.4 ? 'park' : roll < (small ? 1.01 : 0.66) ? 'plaza' : 'site';
     D.L.push(l); lotStats[l.kind]++; lotStats.area += l.area;
     if (l.kind === 'park') {

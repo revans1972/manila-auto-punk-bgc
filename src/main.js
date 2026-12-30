@@ -1,6 +1,6 @@
 // Entry point: renderer, scene, lights, then builds the world and runs the loop.
 import * as T from '../vendor/three.module.min.js';
-import { buildWorld, findSpawn, ground, D as CITY, roadWidth, hitsBuilding, solids, HARD } from './world.js';
+import { buildWorld, findSpawn, ground, D as CITY, roadWidth, laneCount, roadInfo, trimStats, hitsBuilding, solids, HARD } from './world.js';
 import { st, createCar, step } from './car.js';
 import { createTraffic, updateTraffic, trafficDbg, graphNow } from './traffic.js';
 import { initRobot, robotMode } from './robot.js';
@@ -74,7 +74,7 @@ addEventListener('resize', fit); addEventListener('orientationchange', () => { s
 
 const build = document.querySelector('meta[name=build]')?.content || 'dev';
 const signCam = window.__signCam || window.__streetCam || null;
-window.__game = { world: { from: worldFrom, to: worldTo,  D: CITY, roadWidth, hitsBuilding, solids, HARD }, ground, st, keys, renderer, scene, camera, build, setHour, lightsOn, dayState: time, signShot: !!signCam, ROAD };
+window.__game = { world: { from: worldFrom, to: worldTo,  D: CITY, roadWidth, laneCount, roadInfo, trimStats, hitsBuilding, solids, HARD }, ground, st, keys, renderer, scene, camera, build, setHour, lightsOn, dayState: time, signShot: !!signCam, ROAD };
 if (signCam) { window.__game.signPos = signCam.pos; window.__game.signTarget = signCam.target; }
 Object.defineProperty(window.__game, 'wet', { get: () => weather.wet, set: v => { weather.wet = Math.max(0, Math.min(1, +v || 0)); weather.pinned = true; }, enumerable: true });
 Object.defineProperty(window.__game, 'quality', { get: () => Q.level, set: v => { Q.pinned = true; setQuality(v); }, enumerable: true });

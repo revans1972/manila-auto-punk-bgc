@@ -341,6 +341,9 @@ export const SETTINGS = {
     spawnMin: 85, spawnMax: 150,   // respawn out of sight: this far from the player (m) and outside the camera view
     despawn: 175, minEdge: 9,       // recycle a vehicle beyond this distance (m); ignore road pieces shorter than this
     hitCool: 0.5, bump: 0.6,        // seconds between hits on one vehicle; knock-back speed per m/s of impact
+    comfort: 4.5,                   // traffic1: braking a vehicle plans for (m/s2), below the 7 it can do, so it stops in time for anything it sees
+    gapPlayer: 6.0,                 // traffic1: bumper-to-bumper gap kept to the player (m)
+    sideMargin: 0.25,               // traffic1: extra half-width (m) of the box a vehicle keeps clear ahead of it
     waitGhost: 6,                   // after waiting this long (s) a vehicle ignores whatever blocks it (breaks gridlock)
   },
   // ---- timed loop race (card m15): one lap round the slice blocks; everything tunable here ----

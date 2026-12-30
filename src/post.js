@@ -36,6 +36,9 @@ const GRADE = {
       c *= 1.0 - uVig * smoothstep( 0.28, 0.82, length( q ) );               // vignette
       float n = fract( sin( dot( gl_FragCoord.xy + uSeed, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
       c += ( n - 0.5 ) / 255.0;                                              // dither against banding in the dark blues
+      // traffic1: highlight shoulder. Anything that would clip to flat 255 (low sun in rain haze, a lit neon face at full emissive) rolls off towards 97.5 % keeping its hue,
+      // so a big bright area still shows its gradient instead of a dead flat white / hot-pink slab.
+      float mx = max( c.r, max( c.g, c.b ) ); if ( mx > 0.9 ) c *= ( 0.9 + 0.075 * ( 1.0 - exp( -( mx - 0.9 ) / 0.075 ) ) ) / mx;
       gl_FragColor = vec4( clamp( c, 0.0, 1.0 ), 1.0 );
     }`,
 };

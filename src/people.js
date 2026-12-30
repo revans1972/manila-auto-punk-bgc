@@ -225,6 +225,9 @@ export function updatePeople(dt) {
     // ---- logic (all walkers, cheap) ----
     w.cool -= dt;
     if (w.state === 'walk' && !w.fixed) {
+      // traffic1: never walk into the player's vehicle - wait at its side until it moves (a parked car on the pavement is an obstacle, not a doorway)
+      { const q = sampleRun(w.run, Math.max(0, Math.min(w.run.len, w.s + w.dir * 0.8))), px = q.x + q.nx * w.lat - carx, py = q.y + q.ny * w.lat - cary;
+        if (Math.abs(px * ca + py * sa) < SIZE.length / 2 + 0.5 && Math.abs(-px * sa + py * ca) < SIZE.width / 2 + 0.5) { place(w, dt); w.d = Math.hypot(w.x - cx, w.y - cy); if (w.d < 14) near2.push([w.x, w.y]); w.cool -= 0; continue; } }
       w.s += w.dir * w.speed * (1 + (w.hurry - 1) * Math.min(1, weather.wet * 2)) * dt;   // m38: in the rain some hurry, some dawdle
       if (w.s <= 0 || w.s >= w.run.len) { w.s = Math.max(0, Math.min(w.run.len, w.s)); w.state = 'idle'; w.wait = S.pauseEnd[0] + Math.random() * (S.pauseEnd[1] - S.pauseEnd[0]); w.dir = -w.dir; w.atEnd = true; }   // stops at the kerb, then turns round
       else if (Math.random() < S.pauseMid[0] * dt) { w.state = 'idle'; w.wait = S.pauseMid[1] + Math.random() * (S.pauseMid[2] - S.pauseMid[1]); w.atEnd = false; }
@@ -248,7 +251,18 @@ export function updatePeople(dt) {
     if (dist < 14) near2.push([w.x, w.y]);
     // push out of the car body if it is on top of someone (e.g. the car was driven onto the pavement)
     if (dist < 5) { const l = (w.x - carx) * ca + (w.y - cary) * sa, wd = -(w.x - carx) * sa + (w.y - cary) * ca, hl = SIZE.length / 2 + 0.3, hw = SIZE.width / 2 + 0.3;
-      if (Math.abs(l) < hl && Math.abs(wd) < hw) { const out = (hw - Math.abs(wd)) < (hl - Math.abs(l)); w.lat = Math.min(w.lat + 0.12, 2.5); w.latTarget = Math.max(w.latTarget, w.lat); void out; } }
+      if (Math.abs(l) < hl && Math.abs(wd) < hw) {   // traffic1: step out of the body - away from the road if that spot is free (not a wall, not the carriageway), else towards the kerb, else along the pavement
+        const q = sampleRun(w.run, w.s), free = (nl) => { const tx = q.x + q.nx * nl, ty = q.y + q.ny * nl; return !hitsBuilding(tx, ty) && surfaceAt(tx, ty) !== 2; };
+        if (w.lat < 2.5 && free(w.lat + 0.12)) { w.lat += 0.12; w.latTarget = Math.max(w.latTarget, w.lat); }
+        else if (w.lat > -1.5 && free(w.lat - 0.12)) { w.lat -= 0.12; w.latTarget = Math.min(w.latTarget, w.lat); }
+        else if (w.lat > -3) { w.lat -= 0.12; w.latTarget = Math.min(w.latTarget, w.lat); }   // boxed in (wall behind, kerb ahead): onto the road edge rather than inside the car
+        else { const sg = ((w.x - carx) * q.hx + (w.y - cary) * q.hy) >= 0 ? 1 : -1; w.s = Math.max(0, Math.min(w.run.len, w.s + sg * 0.2)); }
+        place(w, dt); } }
+    // traffic1: nobody stands inside a building footprint (a wall that grew, a wide-road shave, a push): come back to the pavement line, else slide along the run to the nearest free spot
+    if ((frame + w.id) % 10 === 0 && w.kind !== 'shop' && hitsBuilding(w.x, w.y)) {
+      w.lat = 0; w.latTarget = 0; place(w, dt); const s0 = w.s;
+      for (let k = 1; hitsBuilding(w.x, w.y) && k <= w.run.len; k++) for (const sg of [1, -1]) { w.s = Math.max(0, Math.min(w.run.len, s0 + sg * k)); place(w, dt); if (!hitsBuilding(w.x, w.y)) break; }
+    }
     w.d = Math.hypot(w.x - cx, w.y - cy);
   }
   // ---- LOD: nearest few get the skinned copy, the rest within farRange the light copy ----

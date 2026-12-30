@@ -1,4 +1,4 @@
-// The tow truck (card nav2, Rod 29 Dec 14:05): our own simple wrecker, made-up company "HATAK EXPRESS" ("hatak" = to tow, Tagalog).
+// The tow truck (card nav2, Rod 29 Dec 14:05): our own simple wrecker, made-up company "SALBA TOW" ("salba" = rescue, Tagalog).
 // MATERIALS: orange enamel paint over sheet steel (cab + bed), dark galvanised chassis and boom, black rubber tyres on steel hubs, tinted glass,
 // hazard-banded rear bumper. LIGHT: scene lights + the day cycle's tint (registerTint); the roof light bar is self-lit amber and flashes.
 // CAMERA: judged from the chase camera 9-12 m back, 3-4 m up, 844x390 landscape. Front = -z, ground y = 0, built at world scale (about 6.7 x 2.3 x 2.9 m).
@@ -54,14 +54,14 @@ export function makeTowTruck() {
   const barMat = new T.MeshBasicMaterial({ vertexColors: true, color: 0xffaa22, toneMapped: false, fog: false }), bar = new T.Mesh(mergeColoured(barG), barMat); bar.name = 'tow-bar';
   // name board on both flanks of the bed
   const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d');
-  const NAME = 'HATAK EXPRESS', TAG = 'TOWING 24 HRS';   // a company name painted on the truck (a brand, like the garage signs), not interface text
+  const NAME = 'SALBA TOW', TAG = 'TOWING 24 HRS';   // a company name painted on the truck (a brand, like the garage signs), not interface text
   g.fillStyle = '#f4efe6'; g.fillRect(0, 0, 512, 128); g.fillStyle = '#1b1c20'; g.font = '900 64px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(NAME, 256, 52);
   g.fillStyle = '#e8590c'; g.font = '800 30px sans-serif'; g.fillText(TAG, 256, 102);
   const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 4;
   const sm = new T.MeshStandardMaterial({ map: tx, roughness: 0.6, metalness: 0.1 }); registerTint(sm, 0xffffff);
   const sg = new T.PlaneGeometry(3.3, 0.5); const names = new T.Group();
   for (const s of [-1, 1]) { const m = new T.Mesh(sg, sm); m.position.set(s * 1.165, 1.45, 1.35); m.rotation.y = s * Math.PI / 2; names.add(m); }
-  const grp = new T.Group(); grp.add(body, bar, names); grp.userData = { bar, barMat, length: TRUCK.length, width: TRUCK.width, name: 'HATAK EXPRESS' };
+  const grp = new T.Group(); grp.add(body, bar, names); grp.userData = { bar, barMat, length: TRUCK.length, width: TRUCK.width, name: 'SALBA TOW' };
   grp.traverse(o => { o.userData.noReflect = true; });
   return grp;
 }

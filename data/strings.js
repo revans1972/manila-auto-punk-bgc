@@ -9,7 +9,7 @@ export const STRINGS = {
     nav_w_left: 'left', nav_w_right: 'right', say_in: 'In {n} metres, turn {dir} onto {street}', say_in_nost: 'In {n} metres, turn {dir}', say_turn: 'Turn {dir}', say_uturn_in: 'In {n} metres, make a U-turn', say_uturn: 'Make a U-turn', say_arrive: 'You have arrived',
     menu_race_route: 'ROUTE: RACE START',
     menu_voice: 'VOICE', menu_vol: 'VOLUME', vol_master: 'MASTER', vol_fx: 'ENGINE + EFFECTS', vol_voice: 'VOICE',
-    app: 'Arangkada!', looking: 'Looking for riders...', ride_request: 'Ride request', accept: 'ACCEPT', skip: 'SKIP', cancel: 'CANCEL',
+    app: 'Pasada Pro', looking: 'Looking for riders...', ride_request: 'Ride request', accept: 'ACCEPT', skip: 'SKIP', cancel: 'CANCEL',
     pickup: 'Pick-up', dropoff: 'Drop-off', fare: 'Fare', people_one: '{n} passenger', people_many: '{n} passengers',
     go_pickup: 'Go to {name}', go_dropoff: 'Take them to {place}', pick_wait: 'Stop next to {name}', on_board: 'On board',
     km: 'km', m: 'm', turn_left: 'Turn left', turn_right: 'Turn right', straight: 'Straight on', arrive: 'You have arrived',
@@ -32,7 +32,7 @@ export const STRINGS = {
     copied: 'COPIED',
     copy_failed: 'COPY FAILED',
     tow_broke: 'BROKEN DOWN!', tow_call: 'CALL A TOW TRUCK - {n} cr', tow_sub_ok: 'Tow {fee} + repair {rep}. You come back fully repaired.', tow_sub_owed: 'You pay {pay} cr now - {owed} cr owed to the garage (half of each fare until paid)',
-    tow_coming: 'TOW TRUCK ON THE WAY', tow_name: 'Hatak Express', tow_why: 'Tow + repair', tow_done: 'Fully repaired - drive out!', tow_warn: 'GET TO A GARAGE - damage is high', tow_owed: 'Owed to garage: {n} cr', tow_cut: 'garage took its half',
+    tow_coming: 'TOW TRUCK ON THE WAY', tow_name: 'Salba Tow', tow_why: 'Tow + repair', tow_done: 'Fully repaired - drive out!', tow_warn: 'GET TO A GARAGE - damage is high', tow_owed: 'Owed to garage: {n} cr', tow_cut: 'garage took its half',
     auto_noroad: 'No road from here - taking you to the garage',
     auto_go: 'GO TO GARAGE', auto_cancel: 'CANCEL', auto_driving: 'Driving to garage...', auto_tap: 'tap to cancel', auto_limp: 'Limping to the garage...', auto_none: 'No garage found',
     menu_map: 'MAP',
@@ -136,7 +136,7 @@ export const STRINGS = {
     nav_w_left: 'kaliwa', nav_w_right: 'kanan', say_in: 'Sa {n} metro, lumiko sa {dir} papuntang {street}', say_in_nost: 'Sa {n} metro, lumiko sa {dir}', say_turn: 'Lumiko sa {dir}', say_uturn_in: 'Sa {n} metro, bumalik ka', say_uturn: 'Bumalik ka', say_arrive: 'Nandito na kayo',   // jen?
     menu_race_route: 'DAAN: SIMULA NG KARERA',   // jen?
     menu_voice: 'BOSES', menu_vol: 'LAKAS NG TUNOG', vol_master: 'PANGKALAHATAN', vol_fx: 'MAKINA + EPEKTO', vol_voice: 'BOSES',   // jen?
-    app: 'Arangkada!', looking: 'Naghahanap ng pasahero...', ride_request: 'Hiling na sakay', accept: 'TANGGAPIN', skip: 'LAKTAWAN', cancel: 'KANSELAHIN',   // jen? (every Tagalog word in this line is unchecked)
+    app: 'Pasada Pro', looking: 'Naghahanap ng pasahero...', ride_request: 'Hiling na sakay', accept: 'TANGGAPIN', skip: 'LAKTAWAN', cancel: 'KANSELAHIN',   // jen? (every Tagalog word in this line is unchecked)
     pickup: 'Sundo', dropoff: 'Baba', fare: 'Pamasahe', people_one: '{n} pasahero', people_many: '{n} pasahero',   // jen? (every Tagalog word in this line is unchecked)
     go_pickup: 'Pumunta kay {name}', go_dropoff: 'Ihatid sila sa {place}', pick_wait: 'Huminto sa tabi ni {name}', on_board: 'Sakay na',   // jen? (every Tagalog word in this line is unchecked)
     km: 'km', m: 'm', turn_left: 'Kaliwa', turn_right: 'Kanan', straight: 'Diretso', arrive: 'Nandito na kayo',   // jen? (every Tagalog word in this line is unchecked)
@@ -160,7 +160,7 @@ export const STRINGS = {
     copied: 'NAKOPYA',   // jen?
     copy_failed: 'HINDI NAKOPYA',   // jen?
     tow_broke: 'SIRA ANG SASAKYAN!', tow_call: 'TUMAWAG NG TOW TRUCK - {n} cr', tow_sub_ok: 'Hila {fee} + ayos {rep}. Babalik kang ayos na ayos.', tow_sub_owed: 'Magbabayad ka ng {pay} cr ngayon - {owed} cr ang utang sa garahe (kalahati ng bawat pamasahe)',   // jen?
-    tow_coming: 'PAPUNTA NA ANG TOW TRUCK', tow_name: 'Hatak Express', tow_why: 'Hila + ayos', tow_done: 'Ayos na ayos na - umalis ka na!', tow_warn: 'PUMUNTA SA GARAHE - mataas ang pinsala', tow_owed: 'Utang sa garahe: {n} cr', tow_cut: 'kinuha ng garahe ang kalahati',   // jen?
+    tow_coming: 'PAPUNTA NA ANG TOW TRUCK', tow_name: 'Salba Tow', tow_why: 'Hila + ayos', tow_done: 'Ayos na ayos na - umalis ka na!', tow_warn: 'PUMUNTA SA GARAHE - mataas ang pinsala', tow_owed: 'Utang sa garahe: {n} cr', tow_cut: 'kinuha ng garahe ang kalahati',   // jen?
     auto_noroad: 'Walang daan mula rito - dadalhin ka sa garahe',   // jen?
     auto_go: 'TODO-JEN', auto_cancel: 'TODO-JEN', auto_driving: 'TODO-JEN', auto_tap: 'TODO-JEN', auto_limp: 'TODO-JEN', auto_none: 'TODO-JEN',
     menu_map: 'MAPA',   // jen?

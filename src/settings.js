@@ -394,7 +394,7 @@ export const SETTINGS = {
     fare: { base: 30, perMetre: 0.22, stopRadius: 9, stopSpeed: 1.6, dwell: 1.0, minTrip: 110, maxTrip: 650, cooldown: 25 },   // passenger at a marked stop
     saveKey: 'manila-save-v1',
   },
-  // ---- ride requests (card t_8df7af71): the fictional ride app 'Arangkada!' on the in-game phone ----
+  // ---- ride requests (card t_8df7af71): the fictional ride app 'Pasada Pro' on the in-game phone ----
   rides: {
     firstOffer: 5, gap: [8, 18], answer: 8,           // seconds: first request after the start, pause between requests, time to answer one
     pickupDist: [80, 320], tripDist: [260, 1200],     // straight-line metres: player -> passenger, passenger -> drop-off
@@ -412,7 +412,7 @@ export const SETTINGS = {
     count: 2, nodeNear: 8, w: 12, d: 9.5, apron: 3.4, wallH: 4.3, minApart: 90,
     aim: [60, 170],                   // wanted distance of each garage from the spawn (m)
     colours: { wall: 0xd9d3c4, trim: 0x1f6f66, roof: 0x9aa3a8, floor: 0x5b5d63, drum: [0xd05a34, 0x2a5fb5, 0x3f8a58], rubber: 0x16161a, hazard: 0xf2b705 },
-    names: ['KAPITAN AUTO', 'BAYANI GARAGE'],       // sign text comes from data/signs.js (kind 'garage')
+    names: ['MAESTRO AUTO', 'BAYANI GARAGE'],       // sign text comes from data/signs.js (kind 'garage')
     stop: { halfU: 4.2, v0: 2.6, v1: 7.6, speed: 1.3, dwell: 0.6 },     // repair spot in the bay: half width, depth range, speed limit, seconds
   },
   // ---- things you can knock over: bins, bollards, cones, plant pots, A-frame signs ----
@@ -421,7 +421,7 @@ export const SETTINGS = {
   garage: {
     storeKey: 'manila-garage-v1',
     colours: [null, 0xd61f26, 0xff7a1a, 0xf2b705, 0x19a35a, 0x19c2d8, 0x1746c9, 0x6a1fb5, 0xe6358a, 0x101014, 0xdfe5ea],   // null = the livery's own colour
-    roofNames: [null, 'LAKBAY EXPRESS', 'BAHAGHARI', 'LAKAN DAKILA', 'PUSO NG BGC', 'ALON-ALON', 'KIDLAT BOY', 'SAMPAGUITA', 'BINIBINING GABI', 'DIWA 99', 'LUNES-LINGGO', 'MAYNILA 24/7'],   // null = the livery's own name; all invented
+    roofNames: [null, 'LAKBAY EXPRESS', 'BAHAGHARI', 'LAKAN DAKILA', 'PUSO NG BGC', 'ALON-ALON', 'DAGITAB BOY', 'SAMPAGUITA', 'BINIBINING GABI', 'DIWA 99', 'LUNES-LINGGO', 'MAYNILA 24/7'],   // null = the livery's own name; all invented
     glows: [null, 0x00e5ff, 0xff2fd0, 0x39ff6a, 0xffb020, 0x8a5cff],   // underglow colours, null = off
     glowSize: [3.6, 8.2], glowY: 0.09, glowStrength: 0.95,   // underglow pool on the road: width, length (m), height above road, opacity
     bulbs: { n: 9, size: 0.14, colours: [0xffd9a0, 0xff7ad9, 0x7affc8, 0xffe14d], y: 0.1, inset: 0.05 },  // string lights: bulbs per run, radius (m), colours, drop under the roof edge (m), inset from the roof edge (m)

@@ -1,4 +1,4 @@
-// The in-game phone (card t_8df7af71): a small phone on the left of the screen, under the damage bar, running OUR fictional ride app 'Arangkada!'
+// The in-game phone (card t_8df7af71): a small phone on the left of the screen, under the damage bar, running OUR fictional ride app 'Pasada Pro'
 // (own name, own teal + orange colours, own round-cornered layout - nothing taken from any real ride app).
 //   idle  : 'Looking for riders...'
 //   offer : the request card - passenger, pick-up street, drop-off place, distance, fare, 8 s ring, SKIP / ACCEPT

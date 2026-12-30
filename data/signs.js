@@ -37,7 +37,7 @@ export const SIGNS = [
   { kind: 'board', text: 'TAMBAYAN',         color: 'green',   sponsor: null },
   { kind: 'board', text: 'PERA PAWNS',       color: 'cyan',    sponsor: null },
   { kind: 'board', text: 'ELECTRO REPAIR',   color: 'green',   sponsor: null },
-  { kind: 'board', text: 'SAGING REPUBLIC',  color: 'magenta', sponsor: null },
+  { kind: 'board', text: 'SAGING CORNER',  color: 'magenta', sponsor: null },
   { kind: 'board', text: 'TURON TOWN',       color: 'amber',   sponsor: null },
   { kind: 'board', text: 'ADOBO ALLEY',      color: 'cyan',    sponsor: null },
   { kind: 'board', text: 'LECHON LITES',     color: 'green',   sponsor: null },
@@ -71,10 +71,10 @@ export const SIGNS = [
   { kind: 'blade', text: 'SUKI',      color: 'magenta', sponsor: null },
 
   // ---- the two garages (card t_0b025d97): sign boards on the open workshop fronts; read by garages.js, ignored by the street sign planner ----
-  { kind: 'garage', text: 'KAPITAN AUTO',   color: 'amber', sponsor: null },
+  { kind: 'garage', text: 'MAESTRO AUTO',   color: 'amber', sponsor: null },
   { kind: 'garage', text: 'BAYANI GARAGE',  color: 'cyan',  sponsor: null },
 
   // ---- the race start/finish gate banner (card m47): the sponsor name printed under "This week's races are sponsored by".
   // Sell the slot: set `sponsor: { name: 'REAL NAME' }`. Until then the fictional placeholder in `text` shows. ----
-  { kind: 'race', text: 'KIDLAT MOBILE', color: 'magenta', sponsor: null },
+  { kind: 'race', text: 'BITUIN MOBILE', color: 'magenta', sponsor: null },
 ];

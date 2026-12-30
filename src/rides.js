@@ -1,4 +1,4 @@
-// Ride requests (card t_8df7af71, career mode): the fictional app 'Arangkada!' on the in-game phone (phone.js) offers a ride, the player accepts,
+// Ride requests (card t_8df7af71, career mode): the fictional app 'Pasada Pro' on the in-game phone (phone.js) offers a ride, the player accepts,
 // drives to the passenger waiting at the kerb (marker + route on the phone GPS, mini-map and, if ARROWS is on, soft arrows on the road),
 // stops next to them, they get in (up to 5 on a tricycle - more than it has seats: that is the joke - top speed falls and the body wobbles),
 // the GPS then leads to a NAMED place (data/places.js, real streets from the map data), stop there, the fare is paid with a 'ka-ching'.

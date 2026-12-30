@@ -447,7 +447,7 @@ export function addStreetProps(scene) {
   for (const im of [lampMesh, lanternMesh, poolMesh, stopMesh, glassMesh, posterMesh]) splitInstanced(scene, im, S.tiles.propCell); // frustum culling per cell (settings.tiles.propCell: wider cells = fewer draw calls)
 
   const pos3 = l => l.map(m => [m.elements[12], m.elements[13], m.elements[14]]);
-  window.__propsDbg = { lamps: pos3(lamps), rain: pos3(items.filter(i => i.kind === 'broad').map(i => i.m)), palm: pos3(items.filter(i => i.kind === 'palm').map(i => i.m)), slim: pos3(items.filter(i => i.kind === 'slim').map(i => i.m)), planter: pos3(items.filter(i => i.kind === 'planter').map(i => i.m)), stops: pos3(stops), bollards: pos3(bollards), bins: pos3(bins) };   // check scripts aim cameras with these
+  window.__propsDbg = { lamps: pos3(lamps), rain: pos3(items.filter(i => i.kind === 'broad').map(i => i.m)), palm: pos3(items.filter(i => i.kind === 'palm').map(i => i.m)), slim: pos3(items.filter(i => i.kind === 'slim').map(i => i.m)), banana: pos3(items.filter(i => i.kind === 'banana').map(i => i.m)), boug: pos3(items.filter(i => i.kind === 'boug').map(i => i.m)), planter: pos3(items.filter(i => i.kind === 'planter').map(i => i.m)), stops: pos3(stops), bollards: pos3(bollards), bins: pos3(bins) };   // check scripts aim cameras with these
   addSliceProps(scene, { lamps, trees, bollards, bins, stops });
   addKnockProps(scene, { lamps, trees, stops });
 

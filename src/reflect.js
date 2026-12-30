@@ -29,7 +29,7 @@ export function addLampHead(x, y, z) { lampHeads.push(x, y, z); }
 
 // ---------- planar reflection ----------
 const mirror = { rt: null, cam: new T.PerspectiveCamera(), planeY: 0, on: false };
-const clip = [new T.Plane(new T.Vector3(0, 1, 0), 0)];
+const clipPl = new T.Plane(), clipV = new T.Vector4(), qV = new T.Vector4(), tmpN = new T.Vector3();
 const tmpV = new T.Vector3(), tmpT = new T.Vector3(), tmpL = new T.Vector3(), rot = new T.Matrix4();
 let hideList = null, streakMesh = null, renderer0 = null, scene0 = null;
 
@@ -129,9 +129,23 @@ function updateVehicleGlows(lights) {
   aPos.needsUpdate = true; aCol.needsUpdate = true;
 }
 
+// perf2: the mirror pass is a CHEAP version of the world. What it must show on a wet road: the lit building fronts, the signs, the sky glow, the player's own vehicle.
+// What it leaves out (it is a half-resolution, blurred, puddle-masked picture, so nobody can tell): people, traffic vehicles, every instanced prop (trees, bollards, bins,
+// planters, lamps' bases) and everything farther than SETTINGS.reflect.far metres. Lamp heads, neon and tail lights come back as the fake smears (reflect.js streaks) and
+// the spill light on the ground (updateSpill), so the road still reads as wet glass at a glance.
+const farTiles = [];
+let hideSig = '', hideAt = 0, tileList = [];
 function collectHide() {
-  hideList = [];
-  scene0.traverse(o => { if (o.userData && o.userData.noReflect || o.name === 'pool') hideList.push(o); });
+  hideList = []; tileList = []; const R = SETTINGS.reflect;
+  const inVehicle = o => { for (let p = o.parent; p; p = p.parent) if (p.userData && p.userData.liveryIndex !== undefined) return true; return false; };   // traffic only: the player's vehicle stays in the picture
+  scene0.traverse(o => {
+    if (o.userData && o.userData.noReflect || o.name === 'pool') { hideList.push(o); return; }
+    if (!o.isMesh) return;
+    if (R.noGround && (o.userData.groundLike || o.userData.tileCull)) { hideList.push(o); return; }   // kerbs, pavements, terrain tiles: level with the road, nothing worth mirroring
+    if (o.userData.tileLod || o.userData.kit) tileList.push(o);
+    if (R.hideNear && o.userData.tileLod === 'near' || R.hideKit && o.userData.kit) { hideList.push(o); return; }
+    if (o.isSkinnedMesh || (R.noInstanced && o.isInstancedMesh && !(o.material && o.material.isMeshBasicMaterial)) || inVehicle(o)) hideList.push(o);
+  });
 }
 
 // nearest coloured light sources spill light on the wet ground (8 slots in the ground shader)
@@ -162,7 +176,7 @@ export function updateReflect(camera, wet, lights, uniforms, time, carY) {
     if (show) { const u = streakMesh.material.uniforms; u.uWet.value = wet; u.uCamGround.value = carY; u.uLights.value = lights; u.uTime.value = time; updateVehicleGlows(lights); }
   }
   if (!planar) return;
-  if (!hideList) collectHide();
+  { const sig = scene0.children.length + ':' + Q.level + ':' + !!SETTINGS.reflect.hideNear + !!SETTINGS.reflect.hideKit + !!SETTINGS.reflect.noGround, now = performance.now(); if (!hideList || sig !== hideSig && now - hideAt > 1500) { hideSig = sig; hideAt = now; collectHide(); } }   // streaming tiles add scene children: look again (at most every 1.5 s)
   sizeTarget();
   mirror.planeY += (carY - mirror.planeY) * 0.2; if (!mirror.on) { mirror.planeY = carY; mirror.on = true; }
   const py = mirror.planeY, c = mirror.cam;
@@ -175,19 +189,28 @@ export function updateReflect(camera, wet, lights, uniforms, time, carY) {
   tmpL.set(0, 0, -1).applyMatrix4(rot).add(cp);
   tmpT.set(tmpL.x, 2 * py - tmpL.y, tmpL.z);
   c.up.set(0, 1, 0).applyMatrix4(rot); c.up.y = -c.up.y;
-  c.lookAt(tmpT); c.far = camera.far; c.near = camera.near; c.fov = camera.fov; c.aspect = camera.aspect;
+  c.lookAt(tmpT); c.far = Math.min(camera.far, SETTINGS.reflect.far); c.near = camera.near; c.fov = camera.fov; c.aspect = camera.aspect;
   c.updateProjectionMatrix(); c.updateMatrixWorld(); c.matrixWorldInverse.copy(c.matrixWorld).invert();
   const M = uniforms.uReflMat.value;
   M.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
   M.multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);
   uniforms.uPlaneY.value = py; uniforms.tReflect.value = mirror.rt.texture;
 
+  for (const o of tileList) {   // perf2: a tile (128 m of buildings) farther than tileFar from the camera is left out of the mirror: its walls are a few pixels in a half-resolution picture
+    const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox();
+    if (g.boundingBox.distanceToPoint(cp) > (o.userData.kit ? SETTINGS.reflect.kitFar : SETTINGS.reflect.tileFar)) { o.userData._v = o.visible; o.visible = false; farTiles.push(o); }
+  }
   for (const o of hideList) { o.userData._v = o.visible; o.visible = false; }
-  clip[0].constant = -(py - 0.03);
-  const oldClip = renderer0.clippingPlanes, oldRT = renderer0.getRenderTarget(), oldAuto = renderer0.autoClear;
-  renderer0.clippingPlanes = clip;
+  // perf2: the road plane cuts the mirror picture with an OBLIQUE near plane in the projection matrix (Lengyel; the same as three's Reflector) instead of a renderer clipping plane:
+  // a clipping plane gives every material a second shader program (about 40 extra compiles, the 7 s warm-up) and costs a plane test per fragment; this costs nothing and
+  // every material uses the same program in the mirror pass as in the main pass. (uReflMat above was built from the plain projection, so the lookup is unchanged.)
+  clipPl.set(tmpN.set(0, 1, 0), -(py - 0.03)).applyMatrix4(c.matrixWorldInverse); clipV.set(clipPl.normal.x, clipPl.normal.y, clipPl.normal.z, clipPl.constant);
+  { const e = c.projectionMatrix.elements; qV.set((Math.sign(clipV.x) + e[8]) / e[0], (Math.sign(clipV.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]);
+    clipV.multiplyScalar(2 / clipV.dot(qV)); e[2] = clipV.x; e[6] = clipV.y; e[10] = clipV.z + 1; e[14] = clipV.w; }
+  const oldRT = renderer0.getRenderTarget(), oldAuto = renderer0.autoClear;
   renderer0.setRenderTarget(mirror.rt); renderer0.clear();
   renderer0.render(scene0, c);
-  renderer0.setRenderTarget(oldRT); renderer0.clippingPlanes = oldClip;
+  renderer0.setRenderTarget(oldRT);
   for (const o of hideList) o.visible = o.userData._v;
+  for (const o of farTiles) o.visible = o.userData._v; farTiles.length = 0;
 }

@@ -54,7 +54,7 @@ body #menub.open{background:#0ff4;border-color:#fff}
 #hudmenu.on,#hudbd.on{display:grid}
 body.land #hudmenu{width:min(660px,calc(var(--vw,100vw) - 16px));grid-template-columns:repeat(6,1fr)}body.land #hudstat{grid-column:1/7}body.land #hudmenu .fs2{grid-column:auto}body.land #hudmenu .wide{grid-column:auto}#hudbd.on{display:block}
 #hudmenu .mb,#hudmenu #mapbtn,#hudmenu #garb,#hudmenu #sndb,#hudmenu #exitb{position:static!important;display:block;box-sizing:border-box;min-width:0;width:auto!important;height:46px!important;margin:0;padding:0 8px;border-radius:10px;text-align:center;line-height:42px!important;font:800 13px/42px sans-serif!important;user-select:none;-webkit-user-select:none;touch-action:manipulation;opacity:1!important;transform:none!important;bottom:auto!important}
-#hudmenu .mb{white-space:nowrap;overflow:hidden;background:#7a5cff33;border:2px solid #7a5cff;color:#e6dcff}
+#hudmenu #aboutm{grid-column:1/-1;font-size:9px;line-height:1.25;color:#9aa;padding:2px 6px;white-space:normal}#hudmenu #aboutm a{color:#b8b0d8}#hudmenu .mb{white-space:nowrap;overflow:hidden;background:#7a5cff33;border:2px solid #7a5cff;color:#e6dcff}
 #hudmenu .wide{grid-column:1/3}
 #hudmenu #againb{background:#ff4d3d33;border-color:#ff4d3d;color:#ffd6d0}
 #hudmenu #voiceb{background:#19f0c833;border-color:#19f0c8;color:#d6fff6}
@@ -166,6 +166,7 @@ function build() {
   const gq = mk('div', 'gfxb', t(Q.level === 'ultra' ? 'menu_gfx_high' : 'menu_gfx_phone'), menu, 'mb');   // look1: two graphics tiers; the choice is kept on the phone and the page reloads to rebuild the heavy parts
   tap(gq, () => { try { localStorage.setItem('manila-gfx', Q.level === 'ultra' ? 'phone' : 'high'); } catch (x) { /* ignore */ } gq.textContent = t('menu_gfx_wait'); setTimeout(() => location.reload(), 120); });
   const fm = mk('div', 'fsmenu', t('menu_full'), menu, 'mb fs2'); const cp = mk('div', 'statcopy', t('menu_copy'), menu, 'mb');
+  const ab = mk('div', 'aboutm', '', menu); ab.innerHTML = '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">' + t('menu_about_osm') + '</a><br>' + t('menu_about_more');   // perf2: credits in the menu (ODbL link, terrain, three.js)
   mk('div', 'hudstat', '', menu); // readout after its copy button
   cp.classList.add('wide');
   tap($('menub'), () => setMenu(!menuOpen)); tap(bd, () => setMenu(false)); tap($('fsb'), () => toggleFullscreen()); tap(fm, async () => { const ok = await toggleFullscreen(); if (ok) setMenu(false); }); tap(cp, copyStats);

@@ -6,7 +6,7 @@ import { createTraffic, updateTraffic, trafficDbg, graphNow } from './traffic.js
 import { initRobot, robotMode } from './robot.js';
 import { keys, initControls } from './controls.js';
 import { camera, initCamera, updateCamera } from './camera.js';
-import { initVehicleLook, preloadVehicles, loadFullCars, loadFullVehicles, ENV } from './vehicles.js';
+import { initVehicleLook, preloadVehicles, loadFullCars, loadFullVehicles, ENV, updatePools } from './vehicles.js';
 import { loadSeated } from './seated.js';
 import { initDayCycle, updateDayCycle, state as time, setHour, lightsOn } from './daycycle.js';
 import { Q, onQuality, setQuality, qualityTick } from './quality.js';
@@ -16,7 +16,9 @@ import { ROAD } from './ground.js';
 import { preloadKit } from './streetkit.js';
 import * as postDbg from './post.js';
 import * as airDbg from './air.js';
-import { initPost, renderFrame } from './post.js';
+import { initPost, renderFrame, beginFrame } from './post.js';
+import { distanceCull } from './distcull.js';
+import { warmUp, warm } from './warmup.js';
 import { addParked } from './parked.js';
 import { initShadows, markShadows, updateShadows } from './shadows.js';
 import { initAir, updateAir, tickHaze } from './air.js';
@@ -103,10 +105,12 @@ function loop(now) {
   simFrame(dt, now); updateCamera(); updateMap(now); updateNav(dt, now); updateAutoUi(now); updateRace(dt, now); updateAudio(dt);
   updateWeather(dt, camera, time.fogColor, time.lights); updateDayCycle(dt); qualityTick(now, weather.wet);
   ROAD.u.uWet.value = weather.wet; ROAD.u.uTime.value += dt; ROAD.u.uSky.value.copy(time.fogColor).add(cityGlow.setRGB(0.3, 0.14, 0.22).multiplyScalar(time.lights));
+  distanceCull(scene, camera); beginFrame(); updatePools(camera);
   updateReflect(camera, weather.wet, time.lights, ROAD.u, ROAD.u.uTime.value, ground(st.x, st.y));
   tickHaze(scene.fog, time, weather.wet); updateAir(dt, now, time.lights, weather.wet, null, ground(camera.position.x, -camera.position.z));
-  updateShadows(car.position.x, car.position.y, car.position.z, time.lightDir, time.shadowK);
+  updateShadows(car.position.x, car.position.y, car.position.z, time.lightDir, time.shadowK, weather.wet);
   renderFrame(time.hour, weather.wet, time.lights);
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+window.__game.warm = warm; warmUp(renderer, scene, camera);   // perf2: every shader program is compiled behind the loading cover (warmup.js)

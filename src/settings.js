@@ -97,6 +97,10 @@ export const SETTINGS = {
       low:    { planar: false, pixelRatio: 1,   rain: 500,  streaks: true,                    post: true,  bloom: false,                  msaa: 2, shadowMap: 0, cones: 0,   sprites: 70,  headCones: false },
     },
   },
+  // ---- perf2: distance culling of instanced props (distcull.js): a cell farther than this (metres, nearest point) is not drawn ----
+  cull: { trees: 260, props: 170 },
+  // ---- perf2: the cheap mirror pass of the wet road (reflect.js): no people, no traffic, no instanced props, nothing farther than `far` metres ----
+  reflect: { far: 80, tileFar: 55, kitFar: 40, hideNear: true, hideKit: false, noGround: true, noInstanced: true },
   // ---- sun shadows (card t_0ad6b800): one directional shadow map that follows the car ----
   light: { hemiDay: 0.34, sunDay: 1.9, envDay: 0.65, envNight: 0.12 },   // by day: sky fill x hemiDay, sun x sunDay (so shadows have contrast); environment map strength day / night
   sun: { south: 0.72, lift: 0.62, setLen: 6.9 },       // how far south of overhead the sun stands (0 = shadows only along the street)
@@ -104,6 +108,8 @@ export const SETTINGS = {
     box: 70,                 // metres: the shadow box around the car (square)
     far: 260,                // metres from the light's back plane to the far plane (buildings up to ~100 m)
     bias: -0.0004, normalBias: 0.04, radius: 2.2,   // acne / peter-panning trade-off; PCF soft radius
+    rainFrom: 0.55, rainTo: 0.9,   // perf2: wetness at which sun shadows start to fade / are gone (and the shadow pass is not drawn)
+    smallProp: 1.0,          // perf2: instanced props (bollard, bin, planter, bush) with a bounding radius under this many metres cast no shadow (saves shadow-pass draw calls)
     nightShadow: 0.45,       // share of the shadow kept when the moon is the light (moon is dim, shadows soft)
   },
   // ---- weather: showers come and go ----

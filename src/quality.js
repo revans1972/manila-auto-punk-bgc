@@ -35,6 +35,7 @@ export function setQuality(l) {
 let stageStart = -1, frames = 0, settled = false, guardT = 0, guardN = 0;
 /** Call once per frame with the time (ms), the live wetness and the renderer. */
 export function qualityTick(now, wet) {
+  if (Q.hold) { stageStart = -1; Q._g = 0; guardN = 0; return; }   // perf2: the start-up shader warm-up (warmup.js) is slow on purpose; do not read it as a slow phone
   const S = SETTINGS.quality;
   if (!Q.pinned && !Q.autoDone) {
     if (stageStart < 0) { stageStart = now; frames = 0; settled = false; }

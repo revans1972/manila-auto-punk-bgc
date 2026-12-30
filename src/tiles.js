@@ -31,7 +31,7 @@ const dist = (t, x, z) => Math.hypot(Math.max(t.x0 - x, 0, x - t.x1), Math.max(t
 
 function finish(t) {
   const m = sinkMeshes(t.sink); t.tris = sinkTris(t.sink); t.sink = null;
-  for (const k of ['far', 'near']) if (m[k]) { m[k].frustumCulled = true; if (k === 'near') m[k].visible = false; scene.add(m[k]); markShadows(m[k]); }
+  for (const k of ['far', 'near']) if (m[k]) { m[k].frustumCulled = true; m[k].userData.tileLod = k; if (k === 'near') m[k].visible = false; scene.add(m[k]); markShadows(m[k]); }
   t.meshes = m; t.state = 'ready'; t.builds++; tileStats.built++; if (t.builds > 1) tileStats.rebuilt++;
   for (const f of listeners) f();
 }

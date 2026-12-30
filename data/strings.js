@@ -29,6 +29,7 @@ export const STRINGS = {
     fs_leave: 'Leave full screen',
     fs_msg: 'For full screen: open in Chrome/Safari and Add to Home Screen',
     menu_copy: 'COPY',
+    menu_about_osm: 'Map data (c) OpenStreetMap contributors, ODbL - openstreetmap.org/copyright', menu_about_more: 'Terrain: Terrain Tiles (SRTM, USGS). 3D: three.js (MIT). Facade pictures and models made for this game.',
     copied: 'COPIED',
     copy_failed: 'COPY FAILED',
     tow_broke: 'BROKEN DOWN!', tow_call: 'CALL A TOW TRUCK - {n} cr', tow_sub_ok: 'Tow {fee} + repair {rep}. You come back fully repaired.', tow_sub_owed: 'You pay {pay} cr now - {owed} cr owed to the garage (half of each fare until paid)',
@@ -158,6 +159,7 @@ export const STRINGS = {
     fs_leave: 'Labas sa buong screen',   // jen?
     fs_msg: 'Para sa buong screen: buksan sa Chrome/Safari at i-Add to Home Screen',   // jen?
     menu_copy: 'KOPYAHIN',   // jen?
+    menu_about_osm: 'Map data (c) OpenStreetMap contributors, ODbL - openstreetmap.org/copyright', menu_about_more: 'Terrain: Terrain Tiles (SRTM, USGS). 3D: three.js (MIT). Facade pictures and models made for this game.',   // jen? (credits: names and licence names stay in English)
     copied: 'NAKOPYA',   // jen?
     copy_failed: 'HINDI NAKOPYA',   // jen?
     tow_broke: 'SIRA ANG SASAKYAN!', tow_call: 'TUMAWAG NG TOW TRUCK - {n} cr', tow_sub_ok: 'Hila {fee} + ayos {rep}. Babalik kang ayos na ayos.', tow_sub_owed: 'Magbabayad ka ng {pay} cr ngayon - {owed} cr ang utang sa garahe (kalahati ng bawat pamasahe)',   // jen?

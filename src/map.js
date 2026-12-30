@@ -207,7 +207,7 @@ function drawScale(c, w, h) {
   const s = view.s; let m = [10, 20, 50, 100, 200, 500].find(v => v * s >= 54) || 500; const len = m * s, x = 16, y = h - 52 - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sab')) || 0);
   c.save(); c.strokeStyle = '#fff'; c.lineWidth = 3; c.shadowColor = '#000'; c.shadowBlur = 4; c.beginPath(); c.moveTo(x, y - 6); c.lineTo(x, y); c.lineTo(x + len, y); c.lineTo(x + len, y - 6); c.stroke();
   c.shadowBlur = 0; c.fillStyle = '#fff'; c.font = '600 12px sans-serif'; c.textAlign = 'left'; c.textBaseline = 'bottom'; c.fillText(m + ' ' + tr('m'), x + 2, y - 8);
-  c.font = '10px sans-serif'; c.fillStyle = '#b8b0d8'; c.fillText('Map data (c) OpenStreetMap contributors', x, y + 18); c.restore();
+  c.font = '10px sans-serif'; c.fillStyle = '#b8b0d8'; c.fillText('Map data (c) OpenStreetMap contributors, ODbL - openstreetmap.org/copyright', x, y + 18); c.restore();
 }
 
 // ---------- mini-map ----------

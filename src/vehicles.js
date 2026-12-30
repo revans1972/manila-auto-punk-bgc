@@ -275,12 +275,23 @@ function tickVehicles(d) {
   VM.glow.color.setScalar(0.3 + 0.7 * L);
   VM.tail.color.setScalar(0.28 + 0.8 * L); VM.tailBrake.color.setScalar(1.7 + 0.8 * L);   // tail lamps: dim by day, glowing at night; brake lamps always bright                         // lamps: dull by day, full at night
   for (const m of LIVERY) m.emissiveIntensity = 0.12 + 0.55 * L;  // painted boards: faintly lit by day, glowing at night
-  POOL.opacity = 0.7 * Math.min(1, Math.max(0, L - 0.08) * 1.5);                     // headlight pool on the road
+  POOL.opacity = 0.7 * Math.min(1, Math.max(0, L - 0.08) * 1.5); POOL.visible = POOL.opacity > 0.01;   // perf2: invisible by day, so do not spend a draw call on each vehicle's pool                     // headlight pool on the road
   SHADOW.opacity = (1 - 0.35 * L) * (Q.cfg.shadowMap ? 0.3 : 1);   // real sun shadows on: the soft blob under the car is only a hint of contact
   const k = 0.85 - 0.5 * L; if (Math.abs(k - envK) > 0.02) { envK = k; setEnv(k); }   // reflections fade as the city darkens
 }
 // (m25 cone beams removed in m43: their silhouette edges read as a hard grey wedge.)
-export function addHeadlightPool(grp) { const u = grp.userData || {}, m = new T.Mesh(poolGeo(u.length || 6.6, u.width || 2.2), POOL); m.name = 'pool'; m.renderOrder = 5; m.frustumCulled = false; grp.add(m); return m; }
+const POOLS = [], poolFrustum = new T.Frustum(), poolMat4 = new T.Matrix4(), poolSph = new T.Sphere(), poolPos = new T.Vector3();
+export function addHeadlightPool(grp) { const u = grp.userData || {}, m = new T.Mesh(poolGeo(u.length || 6.6, u.width || 2.2), POOL); m.name = 'pool'; m.renderOrder = 5; m.frustumCulled = false; grp.add(m); POOLS.push(m); return m; }
+/** perf2: once per frame - a vehicle's headlight pool is only drawn while it is on screen and inside poolFar metres (was: every vehicle, always, one draw call each). */
+export function updatePools(camera, poolFar = 70) {
+  if (!POOL.visible) return;   // day: material hidden, nothing to do
+  camera.updateMatrixWorld(); poolMat4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); poolFrustum.setFromProjectionMatrix(poolMat4);
+  for (let i = POOLS.length - 1; i >= 0; i--) {
+    const m = POOLS[i]; if (!m.parent) { POOLS.splice(i, 1); continue; }
+    m.getWorldPosition(poolPos); poolSph.center.copy(poolPos); poolSph.radius = 6;
+    m.visible = poolPos.distanceToSquared(camera.position) < poolFar * poolFar && poolFrustum.intersectsSphere(poolSph);
+  }
+}
 
 // ---------------------------------------------------------------- building one vehicle
 const CACHE = new Map();   // per livery: shared paint materials

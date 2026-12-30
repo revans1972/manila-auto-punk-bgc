@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="build" content="20261230-120140"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<!doctype html><html><head><meta charset="utf-8"><meta name="build" content="20261230-143727"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Manila Auto Punk - BGC</title>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#07040f"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Manila Punk"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
@@ -48,7 +48,8 @@ body.swapped #exitb{left:auto;right:max(12px,env(safe-area-inset-right,0px))}
 @keyframes rpop{0%{transform:translate(-50%,-50%) scale(1.8);opacity:0}15%{opacity:1}100%{transform:translate(-50%,-50%) scale(.9);opacity:.85}}
 @keyframes rpop2{0%{transform:translate(-50%,-50%) scale(1.5);opacity:0}8%{opacity:1;transform:translate(-50%,-50%) scale(1)}85%{opacity:1}100%{opacity:0}}
 body.land #racecd{font-size:64px}body.land #racecd.fin,body.land #racecd.best{font-size:26px}
-</style></head><body>
+#loading{position:fixed;inset:0;z-index:99999;background:#0b0a12;display:flex;align-items:center;justify-content:center;transition:opacity .35s}#loading i{width:34px;height:34px;border:3px solid #3a3350;border-top-color:#ff2e93;border-radius:50%;animation:ldspin .8s linear infinite}@keyframes ldspin{to{transform:rotate(360deg)}}
+</style></head><body><div id="loading"><i></i></div><script>setTimeout(function(){var c=document.getElementById("loading");if(c)c.remove()},25000)</script>
 <script>(function(){var m=/[?&]controls=(swapped|normal)/.exec(location.search),v=m&&m[1];try{if(v)localStorage.setItem('controls',v);else v=localStorage.getItem('controls')}catch(e){}
 document.body.classList.toggle('swapped',v==='swapped');
 window.__swapControls=function(){var on=document.body.classList.toggle('swapped');try{localStorage.setItem('controls',on?'swapped':'normal')}catch(e){}return on}})()</script>
@@ -67,7 +68,7 @@ function fit(){var w=innerWidth,H=innerHeight,sh=Math.min(w,H),land=w>H*1.1;d.bo
 fit();addEventListener('resize',fit);addEventListener('orientationchange',function(){setTimeout(fit,150);setTimeout(fit,500)});
 if(d.body.classList.contains('port')){t.classList.add('on');setTimeout(function(){t.classList.add('gone')},3000);setTimeout(function(){t.classList.remove('on')},3700)}
 setTimeout(function(){h.classList.add('gone')},4000)})()</script>
-<div id="credit">Map data (c) OpenStreetMap contributors</div>
+<div id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:inherit;text-decoration:none;pointer-events:auto">Map data (c) OpenStreetMap contributors, ODbL</a></div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <script src="data/elevation.js"></script>
 <script src="data/city.js"></script>

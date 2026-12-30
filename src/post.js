@@ -143,9 +143,12 @@ export function initPost(rend, scn, cam) {
 }
 
 /** Draw the frame. hour 0-24, wet 0..1, lights = lightsOn(). */
+let frameOpen = false;
+/** perf2: the loop calls this first thing in a frame, so renderer.info covers the reflection pass, the shadow pass and the post chain together */
+export function beginFrame() { if (renderer) { renderer.info.reset(); frameOpen = true; } }
 export function renderFrame(hour, wet, lights) {
   const c = look(hour, wet);
-  renderer.info.reset();   // autoReset is off (the chain makes several render calls): count the whole main frame, not just the last pass
+  if (!frameOpen) renderer.info.reset(); frameOpen = false;   // autoReset is off (the chain makes several render calls): count the whole frame. perf2: when the loop called beginFrame() the count started before the wet-road reflection pass, so that pass is in the total too
   if (!composer) {   // ?post=0: plain render
     if (OFF) { renderer.render(scene, camera); return; }
     renderer.render(scene, camera);

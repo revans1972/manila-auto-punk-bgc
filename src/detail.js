@@ -1,6 +1,7 @@
 // Building detail (card m13): cornice + parapet at the roof edge, rooftop clutter (water tanks, antennas, dishes, plant boxes,
 // stair heads) on the slice buildings, and a distant skyline of glass towers with fog falloff and lit crowns.
 // Every count / size / colour is in settings.js (SETTINGS.detail). One vertex-coloured mesh for all roof pieces, one for the skyline.
+import { tileCull } from './tilecull.js';
 import * as T from '../vendor/three.module.min.js';
 import { SETTINGS } from './settings.js';
 import { mergeGeometries, mulberry32 } from './geom.js';
@@ -129,8 +130,8 @@ export function flushRoofDetail(scene) {
   g.setAttribute('color', new T.BufferAttribute(col, 3));
   const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0.05 });
   onTick(st => mat.color.copy(st.facadeColor).multiplyScalar(1.5).addScalar(0.18));
-  const mesh = new T.Mesh(g, mat); 
-  scene.add(mesh);
+  const mesh = new T.Mesh(g, mat); mesh.userData.noShadow = true;   // perf2: roof clutter (34k triangles) cast nothing worth a second pass; and only the part in view is drawn (tileCull)
+  tileCull(mesh, 40); scene.add(mesh);
   console.log(`[detail] roof pieces ${roofParts.length}, ${g.attributes.position.count / 3 | 0} triangles`);
   roofParts.length = 0;
 }

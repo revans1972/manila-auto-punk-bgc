@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="build" content="20261230-143727"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<!doctype html><html><head><meta charset="utf-8"><meta name="build" content="20261230-152437"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Manila Auto Punk - BGC</title>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#07040f"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Manila Punk"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
@@ -9,34 +9,9 @@ canvas{display:block;touch-action:none}
 #turnhint{position:fixed;left:50%;top:38%;transform:translateX(-50%);display:none;font-size:13px;background:#000a;border:1px solid #0ff8;border-radius:14px;padding:6px 12px;color:#bff;white-space:nowrap;transition:opacity .6s;pointer-events:none;z-index:15}
 body.port #turnhint.on{display:block}
 :root{--u:48px}
-.pad{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 22px);opacity:.72}
-body.land .pad{bottom:calc(env(safe-area-inset-bottom,0px) + 10px)}
-#dpad{left:max(12px,env(safe-area-inset-left,0px));width:calc(var(--u)*2.25);height:var(--u)}
-#dpad div{position:absolute;top:0;width:var(--u);height:var(--u);box-sizing:border-box;background:#0ff2;border:2px solid #0ff8;border-radius:calc(var(--u)*.26);color:#fff;text-align:center;line-height:calc(var(--u) - 4px);font-size:calc(var(--u)*.42);user-select:none;-webkit-user-select:none;touch-action:none}
-#left{left:0}#right{right:0}
-#btns{right:max(12px,env(safe-area-inset-right,0px));width:calc(var(--u)*2.4);height:calc(var(--u)*2.4)}
-#btns div{position:absolute;box-sizing:border-box;border-radius:50%;background:#f0f2;border:2px solid #f0fa;color:#fff;text-align:center;font-weight:bold;user-select:none;-webkit-user-select:none;touch-action:none}
-#gasb{right:0;bottom:0;width:calc(var(--u)*1.3);height:calc(var(--u)*1.3);line-height:calc(var(--u)*1.3 - 4px);font-size:calc(var(--u)*.3)}
-#brkb{right:calc(var(--u)*1.4);bottom:0;width:var(--u);height:var(--u);line-height:calc(var(--u) - 4px);font-size:calc(var(--u)*.215);background:#f802!important;border-color:#f08!important}
-#boostb{right:calc(var(--u)*.15);bottom:calc(var(--u)*1.4);width:var(--u);height:var(--u);line-height:calc(var(--u) - 4px);font-size:calc(var(--u)*.2);overflow:hidden;border-color:#0ff!important;background:linear-gradient(to top,#0ff6 var(--f,100%),#0ff1 var(--f,100%))!important;color:#bff}
-#boostb.ready{box-shadow:0 0 14px #0ff9}
-#boostb.on{background:linear-gradient(to top,#f4f var(--f,100%),#f4f3 var(--f,100%))!important;border-color:#fff!important;box-shadow:0 0 22px #f4f;color:#fff}
-#dmg{position:fixed;top:48px;left:max(8px,env(safe-area-inset-left,0px));width:84px;font-size:10px;background:#0008;padding:2px 5px;border-radius:4px}
-#dmgbar{height:5px;background:#fff2;border-radius:4px;margin-top:2px;overflow:hidden}#dmgfill{height:100%;width:0;background:#3e8;border-radius:4px}
-#speed{position:fixed;top:5px;right:max(8px,env(safe-area-inset-right,0px));font-size:13px;background:#0008;padding:2px 6px;border-radius:4px}
-#clock{position:fixed;top:27px;right:max(8px,env(safe-area-inset-right,0px));font-size:11px;background:#0008;padding:1px 6px;border-radius:4px}
-body #mapbtn{top:48px;right:max(8px,env(safe-area-inset-right,0px));width:46px;height:32px;line-height:28px;font-size:12px;border-radius:8px}
 body #mini{bottom:16px}body #minilab{bottom:58px}
 body.land #mini{transform:scale(.75);transform-origin:50% 100%}body.land #minilab{bottom:45px}
 #credit{position:fixed;bottom:2px;left:50%;transform:translateX(-50%);font-size:9px;color:#9aa;white-space:nowrap;pointer-events:none}
-#swapb{position:fixed;top:6px;left:max(8px,env(safe-area-inset-left,0px));width:36px;height:36px;box-sizing:border-box;background:#0008;border:2px solid #0ff8;border-radius:9px;color:#bff;text-align:center;line-height:32px;font-size:19px;user-select:none;-webkit-user-select:none;touch-action:manipulation;z-index:20}
-body.swapped #dpad{left:auto;right:max(12px,env(safe-area-inset-right,0px))}
-body.swapped #btns{right:auto;left:max(12px,env(safe-area-inset-left,0px))}
-body.swapped #gasb{right:auto;left:0}body.swapped #brkb{right:auto;left:calc(var(--u)*1.4)}body.swapped #boostb{right:auto;left:calc(var(--u)*.15)}
-#exitb{position:fixed;left:max(12px,env(safe-area-inset-left,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 22px + var(--u)*1.15);width:calc(var(--u)*1.3);height:calc(var(--u)*.7);box-sizing:border-box;border-radius:calc(var(--u)*.2);background:#ff04;border:2px solid #ff0b;color:#fff;text-align:center;line-height:calc(var(--u)*.7 - 4px);font-weight:bold;font-size:calc(var(--u)*.26);user-select:none;-webkit-user-select:none;touch-action:none;opacity:.8}
-body.land #exitb{bottom:calc(env(safe-area-inset-bottom,0px) + 10px + var(--u)*1.15)}
-body.swapped #exitb{left:auto;right:max(12px,env(safe-area-inset-right,0px))}
-#raceb{position:fixed;top:6px;left:calc(max(8px,env(safe-area-inset-left,0px)) + 42px);min-width:46px;height:36px;padding:0 8px;box-sizing:border-box;border-radius:8px;background:#ff3df233;border:2px solid #ff3df2;color:#ffd6fb;text-align:center;line-height:32px;font-weight:bold;font-size:11px;user-select:none;-webkit-user-select:none;touch-action:none;z-index:20}
 #racehud{position:fixed;top:84px;left:max(8px,env(safe-area-inset-left,0px));display:none;text-align:left;background:#000a;border:1px solid #ff3df2aa;border-radius:8px;padding:3px 10px 4px;min-width:104px;pointer-events:none;font-variant-numeric:tabular-nums;z-index:12}
 #rtime{font:800 22px/24px sans-serif;color:#fff;text-shadow:0 0 8px #ff3df2}#rtime.fin{color:#ffe36a}
 #rnav{font:700 12px sans-serif;color:#ffd34d;display:none;align-items:center;gap:5px}#rnav.on{display:flex}#rarrow{display:inline-block;transform-origin:50% 55%;font-size:15px;text-shadow:0 0 8px #ffd34d}
@@ -49,11 +24,11 @@ body.swapped #exitb{left:auto;right:max(12px,env(safe-area-inset-right,0px))}
 @keyframes rpop2{0%{transform:translate(-50%,-50%) scale(1.5);opacity:0}8%{opacity:1;transform:translate(-50%,-50%) scale(1)}85%{opacity:1}100%{opacity:0}}
 body.land #racecd{font-size:64px}body.land #racecd.fin,body.land #racecd.best{font-size:26px}
 #loading{position:fixed;inset:0;z-index:99999;background:#0b0a12;display:flex;align-items:center;justify-content:center;transition:opacity .35s}#loading i{width:34px;height:34px;border:3px solid #3a3350;border-top-color:#ff2e93;border-radius:50%;animation:ldspin .8s linear infinite}@keyframes ldspin{to{transform:rotate(360deg)}}
-</style></head><body><div id="loading"><i></i></div><script>setTimeout(function(){var c=document.getElementById("loading");if(c)c.remove()},25000)</script>
+</style><link rel="stylesheet" href="src/hud.css"></head><body><div id="loading"><i></i></div><script>setTimeout(function(){var c=document.getElementById("loading");if(c)c.remove()},25000)</script>
 <script>(function(){var m=/[?&]controls=(swapped|normal)/.exec(location.search),v=m&&m[1];try{if(v)localStorage.setItem('controls',v);else v=localStorage.getItem('controls')}catch(e){}
 document.body.classList.toggle('swapped',v==='swapped');
 window.__swapControls=function(){var on=document.body.classList.toggle('swapped');try{localStorage.setItem('controls',on?'swapped':'normal')}catch(e){}return on}})()</script>
-<div id="swapb" data-t-title="swap_title" title="Swap controls left/right">&#8644;</div>
+<div id="swapb" data-t-title="swap_title" title="Swap controls left/right"></div>
 <script>(function(){var b=document.getElementById('swapb'),t=0;function go(e){e.preventDefault();var n=Date.now();if(n-t<300)return;t=n;window.__swapControls()}b.addEventListener('touchstart',go,{passive:false});b.addEventListener('mousedown',go)})()</script>
 <div id="hud">Manila Auto Punk - BGC. Steer with the arrows; GAS to go, BRAKE (reverses when stopped), BOOST. The arrows button top-left swaps sides.</div><div id="turnhint">&#8635; <span data-t="turn_hint">Turn your phone sideways for the wide view</span></div>
 <div id="dpad" class="pad"><div id="left">&#9664;</div><div id="right">&#9654;</div></div>
@@ -61,7 +36,7 @@ window.__swapControls=function(){var on=document.body.classList.toggle('swapped'
 <div id="raceb" data-t="ui_race">RACE</div><div id="racehud"><div id="rtime">0:00.00</div><div id="rnav"><span id="rarrow">&#9650;</span> <span id="rdist"></span></div><div id="rbest" data-t="best_none">BEST --</div><div id="rsplit"></div></div><div id="racecd"></div>
 <div id="btns" class="pad"><div id="boostb" data-t="ui_boost">BOOST</div><div id="gasb" data-t="ui_gas">GAS</div><div id="brkb" data-t="ui_brake">BRAKE</div></div>
 <div id="dmg"><span data-t="ui_damage">DAMAGE</span> <span id="dmgn">0</span><div id="dmgbar"><div id="dmgfill"></div></div></div>
-<div id="speed">0 km/h</div>
+<div id="speed"><b id="spdn">0</b><small data-t="kmh">km/h</small></div>
 <div id="clock">--:--</div>
 <script>(function(){var d=document,h=d.getElementById('hud'),t=d.getElementById('turnhint');
 function fit(){var w=innerWidth,H=innerHeight,sh=Math.min(w,H),land=w>H*1.1;d.body.classList.toggle('land',land);d.body.classList.toggle('port',!land)}

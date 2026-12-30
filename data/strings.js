@@ -21,6 +21,7 @@ export const STRINGS = {
     garage_title: 'GARAGE', cr_short: 'CREDITS', overload: 'Overloaded! Hold on...',
     goal_for: 'Goal {name}', in_garage: 'It is in your garage', wallet_now: 'Wallet: {n} cr',
     menu_wika: 'LANGUAGE: ENGLISH',
+    menu_haptics: 'VIBRATION',
     on: 'ON',
     off: 'OFF',
     menu_full: 'FULL SCREEN',
@@ -151,6 +152,7 @@ export const STRINGS = {
     garage_title: 'GARAHE', cr_short: 'CREDITS', overload: 'Sobra ang sakay! Kapit lang...',   // jen? (every Tagalog word in this line is unchecked)
     goal_for: 'Layunin: {name}', in_garage: 'Nasa garahe mo na', wallet_now: 'Pitaka: {n} cr',   // jen? (every Tagalog word in this line is unchecked)
     menu_wika: 'WIKA: TAGALOG',   // jen?
+    menu_haptics: 'PANGINIG',   // jen?
     on: 'BUKAS',   // jen?
     off: 'SARADO',   // jen?
     menu_full: 'BUONG SCREEN',   // jen?

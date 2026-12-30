@@ -14,7 +14,7 @@ import { onWallet } from './wallet.js';
 
 const d = document;
 const CSS = `
-#phone{position:fixed;left:var(--L);top:calc(var(--T) + 82px);width:148px;box-sizing:border-box;z-index:11;padding:5px 5px 6px;border-radius:17px;background:linear-gradient(160deg,#2a2d3a,#0c0d14);border:2px solid #5b6178;box-shadow:0 3px 10px #000a,inset 0 0 0 1px #0008;font:700 11px/13px sans-serif;color:#eafffb;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#phone{position:fixed;left:var(--L);top:calc(var(--T) + 92px);width:148px;box-sizing:border-box;z-index:11;padding:5px 5px 6px;border-radius:17px;background:linear-gradient(160deg,#2a2d3a,#0c0d14);border:2px solid #5b6178;box-shadow:0 3px 10px #000a,inset 0 0 0 1px #0008;font:700 11px/13px sans-serif;color:#eafffb;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #phone:before{content:"";position:absolute;left:50%;top:3px;width:26px;height:4px;margin-left:-13px;border-radius:2px;background:#07080c}
 #phone.big{width:224px}
 #phone .scr{margin-top:5px;border-radius:12px;overflow:hidden;background:#0d1b22}

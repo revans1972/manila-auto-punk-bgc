@@ -12,45 +12,30 @@ import { t, getLang, setLang, translateDom } from './i18n.js';
 import { Q } from './quality.js';   // look1: graphics tier button
 const d = document, $ = id => d.getElementById(id);
 const FS_MSG = t('fs_msg');
+// hud2: pressed look + short vibration. Class .pressed (scale 94 %, brighter rim, 60 ms) is added on pointerdown and removed on pointerup/cancel, so it also works on touch where :active is unreliable.
+const haptics = { on: (() => { try { return localStorage.getItem('haptics') !== '0'; } catch (x) { return true; } })() };
+const PRESS = '#dpad>div,#gasb,#brkb,#boostb,#hornb,#swapb,#raceb,#menub,#fsb,#minitog,#hudmenu .mb,#mapbtn,#garb,#sndb,#exitb,#phone .btns b,#phone .cancel';
+d.addEventListener('pointerdown', e => {
+  const el = e.target && e.target.closest ? e.target.closest(PRESS) : null; if (!el) return; el.classList.add('pressed');
+  if (haptics.on && navigator.vibrate && !el.matches('#hudmenu .mb')) { try { navigator.vibrate(el.id === 'gasb' || el.id === 'brkb' ? 8 : 12); } catch (x) { /* ignore */ } }
+}, true);
+const unpress = () => { for (const e of d.querySelectorAll('.pressed')) e.classList.remove('pressed'); };
+for (const ev of ['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'blur']) addEventListener(ev, unpress, true);
 
 const CSS = `
-:root{--u:46px;--gap:8px;--L:max(8px,env(safe-area-inset-left,0px));--R:max(8px,env(safe-area-inset-right,0px));--B:calc(env(safe-area-inset-bottom,0px) + 8px);--T:max(8px,env(safe-area-inset-top,0px));--PB:var(--B)}
+:root{--u:46px;--L:max(8px,env(safe-area-inset-left,0px));--R:max(8px,env(safe-area-inset-right,0px));--B:calc(env(safe-area-inset-bottom,0px) + 8px);--T:max(8px,env(safe-area-inset-top,0px));--PB:var(--B)}
 body.port{--PB:calc(var(--B) + 8px)}
 body #hud{display:none!important}
-body .pad{bottom:var(--PB)!important;opacity:.8}
-body #dpad{left:var(--L);width:calc(var(--u)*2 + var(--gap));height:var(--u)}
-body #dpad div{width:var(--u);height:var(--u);line-height:calc(var(--u) - 4px)}
-body #btns{right:var(--R);width:calc(var(--u)*2.35 + var(--gap));height:calc(var(--u)*2.35 + var(--gap))}
-body #gasb{right:0;bottom:0;width:calc(var(--u)*1.35);height:calc(var(--u)*1.35);line-height:calc(var(--u)*1.35 - 4px);font-size:calc(var(--u)*.3)}
-body #brkb{right:calc(var(--u)*1.35 + var(--gap));bottom:0;width:var(--u);height:var(--u);line-height:calc(var(--u) - 4px);font-size:calc(var(--u)*.215)}
-body #boostb{right:calc(var(--u)*.175);bottom:calc(var(--u)*1.35 + var(--gap));width:var(--u);height:var(--u);line-height:calc(var(--u) - 4px);font-size:calc(var(--u)*.2)}
-body #hornb{right:calc(var(--R) + var(--u)*1.35 + var(--gap));bottom:calc(var(--PB) + var(--u)*1.35 + var(--gap))!important;width:var(--u);height:var(--u);font:800 calc(var(--u)*.24)/calc(var(--u) - 4px) sans-serif;opacity:.85}
-body.swapped #dpad{left:auto;right:var(--R)}
-body.swapped #btns{right:auto;left:var(--L)}
-body.swapped #gasb{right:auto;left:0}
-body.swapped #brkb{right:auto;left:calc(var(--u)*1.35 + var(--gap))}
-body.swapped #boostb{right:auto;left:calc(var(--u)*.175)}
-body.swapped #hornb{right:auto;left:calc(var(--L) + var(--u)*1.35 + var(--gap))}
-body #swapb{top:var(--T);left:var(--L);width:44px;height:44px;line-height:40px;font-size:22px}
-body #raceb{top:var(--T);left:calc(var(--L) + 50px);min-width:52px;max-width:56px;padding:0 2px;overflow:hidden;white-space:nowrap;height:44px;line-height:40px;font-size:12px}   /* fix1: RACE one tap, top-left beside swap */
-body #wallet{left:calc(var(--L) + 108px);max-width:min(172px,calc(100vw - 290px))}
 body.land #racehud{top:var(--T);left:calc(var(--L) + 292px)}
-body #dmg{top:calc(var(--T) + 50px);left:var(--L);width:96px}
-body #racehud{top:calc(var(--T) + 82px);left:var(--L)}
-body #mini{left:auto!important;right:var(--R);bottom:auto!important;top:calc(var(--T) + 50px);margin-left:0!important;transform:none!important;pointer-events:auto!important;touch-action:manipulation;z-index:12}
+body #racehud{left:var(--L)}
+body #mini{left:auto!important;right:var(--R);bottom:auto!important;top:calc(var(--T) + var(--tb) + var(--gap));margin-left:0!important;transform:none!important;pointer-events:auto!important;touch-action:manipulation;z-index:12}
 body.land #mini{width:64px!important;height:64px!important}
-body #minilab{left:auto!important;right:var(--R);bottom:auto!important;top:calc(var(--T) + 50px + 66px);margin-left:0!important;width:64px;z-index:12;font-size:8px}
-body.port #mini{width:76px!important;height:76px!important}body.port #minilab{top:calc(var(--T) + 50px + 78px);width:76px}
+body #minilab{left:auto!important;right:var(--R);bottom:auto!important;top:calc(var(--T) + var(--tb) + var(--gap) + 66px);margin-left:0!important;width:64px;z-index:12;font-size:8px}
+body.port #mini{width:76px!important;height:76px!important}body.port #minilab{top:calc(var(--T) + var(--tb) + var(--gap) + 78px);width:76px}
 body.minioff #mini,body.minioff #minilab{display:none!important}
-#minitog{position:fixed;right:var(--R);top:calc(var(--T) + 50px);width:44px;height:44px;box-sizing:border-box;display:none;background:#0008;border:2px solid #8f6bff;border-radius:50%;color:#e6dcff;text-align:center;font:700 11px/40px sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation;z-index:12}body.minioff #minitog{display:block}
-body #speed{top:var(--T);right:calc(var(--R) + 100px);font-size:13px}
-body #clock{top:calc(var(--T) + 24px);right:calc(var(--R) + 100px);font-size:11px}
 body #hornlab{top:var(--T)}
-body #menub,body #fsb{position:fixed;top:var(--T);width:44px;height:44px;box-sizing:border-box;background:#0008;border:2px solid #0ff8;border-radius:10px;color:#bff;text-align:center;line-height:40px;font-size:22px;user-select:none;-webkit-user-select:none;touch-action:manipulation;z-index:38}
-body #menub{right:var(--R)}body #fsb{right:calc(var(--R) + 50px);font-size:20px}
-body #menub.open{background:#0ff4;border-color:#fff}
 #hudbd{position:fixed;inset:0;z-index:36;display:none;background:#0006;touch-action:none}
-#hudmenu{position:fixed;z-index:40;display:none;top:calc(var(--T) + 50px);right:var(--R);width:min(300px,calc(100vw - 16px));box-sizing:border-box;max-height:calc(var(--vh,100vh) - var(--T) - 58px);overflow-y:auto;-webkit-overflow-scrolling:touch;background:#0b0818f2;border:2px solid #2fe6ff;border-radius:14px;padding:8px;color:#e8f6ff;font:12px/1.3 sans-serif;grid-template-columns:1fr 1fr;gap:8px}
+#hudmenu{position:fixed;z-index:40;display:none;top:calc(var(--T) + var(--tb) + 6px);right:var(--R);width:min(300px,calc(100vw - 16px));box-sizing:border-box;max-height:calc(var(--vh,100vh) - var(--T) - var(--tb) - 14px);overflow-y:auto;-webkit-overflow-scrolling:touch;background:#0b0818f2;border:2px solid #2fe6ff;border-radius:14px;padding:8px;color:#e8f6ff;font:12px/1.3 sans-serif;grid-template-columns:1fr 1fr;gap:8px}
 #hudmenu.on,#hudbd.on{display:grid}
 body.land #hudmenu{width:min(660px,calc(var(--vw,100vw) - 16px));grid-template-columns:repeat(6,1fr)}body.land #hudstat{grid-column:1/7}body.land #hudmenu .fs2{grid-column:auto}body.land #hudmenu .wide{grid-column:auto}#hudbd.on{display:block}
 #hudmenu .mb,#hudmenu #mapbtn,#hudmenu #garb,#hudmenu #sndb,#hudmenu #exitb{position:static!important;display:block;box-sizing:border-box;min-width:0;width:auto!important;height:46px!important;margin:0;padding:0 8px;border-radius:10px;text-align:center;line-height:42px!important;font:800 13px/42px sans-serif!important;user-select:none;-webkit-user-select:none;touch-action:manipulation;opacity:1!important;transform:none!important;bottom:auto!important}
@@ -104,7 +89,7 @@ async function toggleFullscreen() {
   return ok;
 }
 function fsUi() {
-  const on = !!fsEl(); const b = $('fsb'); if (b) { b.textContent = on ? '\u2715' : '\u26F6'; b.title = on ? t('fs_leave') : t('fs_enter'); }
+  const on = !!fsEl(); const b = $('fsb'); if (b) { b.classList.toggle('on', on); b.title = b.ariaLabel = on ? t('fs_leave') : t('fs_enter'); }
   const m = $('fsmenu'); if (m) m.textContent = on ? t('fs_exit_menu') : t('menu_full');
   setTimeout(fit, 100); setTimeout(fit, 400);
 }
@@ -140,7 +125,7 @@ function build() {
   translateDom();   // the static words in index.html (EXIT, RACE, GAS, BRAKE, BOOST, DAMAGE...) come from data/strings.js
   const mk = (tag, id, txt, parent, cls) => { const e = d.createElement(tag); if (id) e.id = id; if (txt != null) e.textContent = txt; if (cls) e.className = cls; (parent || d.body).appendChild(e); return e; };
   mk('div', 'fstoast');
-  mk('div', 'fsb', '\u26F6'); mk('div', 'menub', '\u2630');
+  mk('div', 'fsb', ''); mk('div', 'menub', '');   // hud2: icons are drawn by hud.css (mask), the words stay in title/aria
   const bd = mk('div', 'hudbd'), menu = mk('div', 'hudmenu');
   for (const id of ['mapbtn', 'garb', 'sndb', 'exitb']) { const e = $(id); if (e) menu.appendChild(e); }   // fix1: RACE stays outside the menu, top-left beside the swap button (one tap)
   // mini-map fold: tap the disc -> chip; tap the chip -> disc
@@ -168,7 +153,11 @@ function build() {
   const fm = mk('div', 'fsmenu', t('menu_full'), menu, 'mb fs2'); const cp = mk('div', 'statcopy', t('menu_copy'), menu, 'mb');
   const ab = mk('div', 'aboutm', '', menu); ab.innerHTML = '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">' + t('menu_about_osm') + '</a><br>' + t('menu_about_more');   // perf2: credits in the menu (ODbL link, terrain, three.js)
   mk('div', 'hudstat', '', menu); // readout after its copy button
-  cp.classList.add('wide');
+  /* hud2: statcopy no longer takes a whole row; the VIBRATION switch sits beside it (the menu must not grow a row) */
+  const hb = mk('div', 'hapticb', '', menu, 'mb'); const hlab = () => { hb.textContent = t('menu_haptics') + ' ' + (haptics.on ? t('on') : t('off')); }; hlab(); tap(hb, () => { haptics.on = !haptics.on; try { localStorage.setItem('haptics', haptics.on ? '1' : '0'); } catch (x) { /* ignore */ } hlab(); if (haptics.on && navigator.vibrate) { try { navigator.vibrate(20); } catch (x) { /* ignore */ } } });
+  menu.insertBefore(hb, $('aboutm'));
+  if (!navigator.vibrate) hb.style.display = 'none';   // hud2: no vibration motor / not allowed here: the switch is not shown
+
   tap($('menub'), () => setMenu(!menuOpen)); tap(bd, () => setMenu(false)); tap($('fsb'), () => toggleFullscreen()); tap(fm, async () => { const ok = await toggleFullscreen(); if (ok) setMenu(false); }); tap(cp, copyStats);
   // choosing GARAGE / EXIT closes the menu (capture phase: those buttons stop propagation themselves)
   for (const id of ['mapbtn', 'garb', 'exitb']) { const e = $(id); if (e) e.addEventListener('pointerdown', () => setTimeout(() => setMenu(false), 0), true); }
@@ -197,7 +186,7 @@ function startOverlay() {
 // ---------- self-tests ----------
 const GROUPS = ['navhud', 'phone', 'gogar', 'swapb', 'raceb', 'dmg', 'racehud', 'speed', 'clock', 'menub', 'fsb', 'minitog', 'minilab', 'left', 'right', 'gasb', 'brkb', 'boostb', 'hornb', 'mini', 'credit', 'hornlab', 'turnhint', 'wallet', 'gobanner'];
 const CONTROLS = ['swapb', 'raceb', 'minitog', 'menub', 'fsb', 'left', 'right', 'gasb', 'brkb', 'boostb', 'hornb'];
-const MENU_ITEMS = ['mapbtn', 'garb', 'gogarb', 'sndb', 'exitb', 'freeb', 'arrowb', 'langb', 'againb', 'racerb', 'voiceb', 'volp', 'fsmenu', 'statcopy', 'hudstat'];
+const MENU_ITEMS = ['mapbtn', 'garb', 'hapticb', 'gogarb', 'sndb', 'exitb', 'freeb', 'arrowb', 'langb', 'againb', 'racerb', 'voiceb', 'volp', 'fsmenu', 'statcopy', 'hudstat'];
 function visibleRect(id) {
   const e = $(id); if (!e) return null; const cs = getComputedStyle(e);
   if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < 0.05) return null;
@@ -225,6 +214,16 @@ window.__hudSmall = function () {
 window.__hudCovered = function () {
   const out = []; for (const id of (menuOpen ? ['menub', 'mapbtn', 'garb', 'sndb', 'exitb', 'freeb', 'arrowb', 'langb', 'againb', 'voiceb', 'volp', 'fsmenu', 'statcopy'] : CONTROLS)) { const r = visibleRect(id), e = $(id); if (!r) continue;
     const t = d.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (!t || !(t === e || e.contains(t))) out.push([id, t ? (t.id || t.tagName) : null]); }
+  return out;
+};
+/** hud2: touch areas of the driving controls and the top row must be at least 10 css px apart (the swipe of a thumb must not hit two) */
+window.__hudGaps = function () {
+  const out = [], rs = []; for (const id of CONTROLS) { const r = visibleRect(id); if (r) rs.push([id, r]); }
+  for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {
+    const a = rs[i][1], b = rs[j][1], gx = Math.max(a.left, b.left) - Math.min(a.right, b.right), gy = Math.max(a.top, b.top) - Math.min(a.bottom, b.bottom), g = Math.max(gx, gy);
+    if (g < 9.5) out.push([rs[i][0], rs[j][0], Math.round(g * 10) / 10]);
+  }
+  const H = innerHeight; for (const [id, r] of rs) if (r.bottom > H - 7.5) out.push(['bottom8', id, Math.round(H - r.bottom)]);
   return out;
 };
 window.__hudMenu = setMenu;

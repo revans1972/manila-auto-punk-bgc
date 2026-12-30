@@ -1,0 +1,182 @@
+/* hud2: ONE family for every on-screen control and readout (card t_47860f90, Rod 29 Dec 14:10: "they don't look very polished").
+   MATERIAL: dark smoked glass about 55 % opaque (blur behind where backdrop-filter exists, a more solid fill where it does not),
+   a thin bright rim, a soft highlight along the top inside, a short drop shadow. Same corner radius and rim weight everywhere.
+   COLOUR: neutral white, plus TWO accents only - amber (go / positive / money) and magenta-red (stop / danger).
+   LIGHT: judged over a bright noon street (white glare, so the glass is dark enough for white icons) and a night street (neon, so the
+   rim and glow stay quiet). ICONS: one stroke weight (2 on a 24 grid, round caps), drawn as SVG and used as a CSS mask so they take the
+   colour of the text; the same --ic-* variables are used by every control. Camera: the phone held sideways (900x350, 844x390, 640x300)
+   and upright (390x844); controls sit in the bottom corners and the top row, the middle of the road stays clear.
+   Everything about how controls LOOK is in this file; hud.js / ui.js / audio.js / nav.js / phone.js keep only behaviour and layout of their own boxes. */
+:root{
+  --amber:#ffb62e; --amber-hi:#ffd77a; --red:#ff2d55; --red-hi:#ff6b88; --ink:#fff;
+  --glass:rgba(16,11,30,.56); --glass-solid:rgba(16,11,30,.82); --rim-c:rgba(255,255,255,.5); --rim-w:1.5px; --r:14px;
+  --shadow:0 3px 7px rgba(0,0,0,.5); --hl:inset 0 1px 0 rgba(255,255,255,.38), inset 0 -8px 12px rgba(0,0,0,.18);
+  --gas:84px; --brk:68px; --pad-w:76px; --pad-h:64px; --sec:52px; --tb:44px; --gap:10px;
+  --ease:60ms; --dmg-h:26px; --below-dmg:calc(var(--T) + var(--tb) + var(--gap) + var(--dmg-h) + 8px);
+  /* icons: 24x24 grid, stroke 2, round caps and joins */
+  --ic-left:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 4l-8 8 8 8M20 4l-8 8 8 8'/%3E%3C/svg%3E");
+  --ic-right:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 4l8 8-8 8M4 4l8 8-8 8'/%3E%3C/svg%3E");
+  --ic-gas:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg transform='rotate(14 12 10)'%3E%3Crect x='7.5' y='2' width='9' height='15' rx='2.2'/%3E%3Cpath d='M10 6h4M10 9.5h4M10 13h4'/%3E%3C/g%3E%3Cpath d='M11 18.2L8.6 21.6M4.5 21.6h8.5'/%3E%3C/svg%3E");
+  --ic-brake:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg transform='rotate(-10 12 9)'%3E%3Crect x='3' y='4' width='18' height='9' rx='2.2'/%3E%3Cpath d='M7.5 7.5h9M7.5 10h9'/%3E%3C/g%3E%3Cpath d='M12 15.5v3.5M6 21.2h12'/%3E%3C/svg%3E");
+  --ic-horn:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 10v4h3.5L13 19V5L6.5 10z'/%3E%3Cpath d='M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11'/%3E%3C/svg%3E");
+  --ic-bolt:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13.5 2.5L5.5 13.5h6l-1.5 8 8-11.5h-6z'/%3E%3C/svg%3E");
+  --ic-flag:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 21V3'/%3E%3Cpath d='M5 4h14l-2.5 4.5L19 13H5'/%3E%3Cpath d='M10 4v9M14.5 4v4.5M10 8.5h8'/%3E%3C/svg%3E");
+  --ic-pin:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21.5s-7-6-7-11.5a7 7 0 0 1 14 0c0 5.5-7 11.5-7 11.5z'/%3E%3Ccircle cx='12' cy='10' r='2.6'/%3E%3C/svg%3E");
+  --ic-menu:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M4.5 7h15M4.5 12h15M4.5 17h15'/%3E%3C/svg%3E");
+  --ic-full:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'/%3E%3C/svg%3E");
+  --ic-unfull:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5'/%3E%3C/svg%3E");
+  --ic-swap:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4'/%3E%3C/svg%3E");
+  --ic-spanner:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.5 6.2a4.2 4.2 0 0 0 5.4 5.4l-.2.2L9.4 22a2.3 2.3 0 0 1-3.3-3.3L16.4 8.4z' transform='translate(-1 -1.4)'/%3E%3Cpath d='M16.4 2.8a4.2 4.2 0 0 0-3.6 5.8'/%3E%3C/svg%3E");
+  --ic-coin:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M15 9.2a3.4 3 0 0 0-3-1.2c-1.8 0-3 .9-3 2s1.2 1.8 3 2 3 .9 3 2-1.2 2-3 2a3.4 3 0 0 1-3-1.3M12 6v2M12 16v2'/%3E%3C/svg%3E");
+  --ic-sound:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 10v4h4l5 4V6L8 10z'/%3E%3Cpath d='M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11'/%3E%3C/svg%3E");
+  --ic-exit:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 4H5v16h5M14 8l4 4-4 4M18 12H9'/%3E%3C/svg%3E");
+}
+
+/* ---------- the glass (one rule for every control and readout) ---------- */
+body :is(#dpad>div,#gasb,#brkb,#boostb,#hornb,#swapb,#raceb,#menub,#fsb,#minitog,#mapbtn,#garb,#sndb,#exitb,#gogar,#speed,#clock,#wallet,#dmg,#racehud,#phone,#navhud,#gobanner,#hudmenu,#garp,#fstoast,#hornlab,#mapclose,#mapbot>div,#turnhint){
+  box-sizing:border-box; border:var(--rim-w) solid var(--rim-c); border-radius:var(--r); color:var(--ink);
+  background:linear-gradient(180deg,rgba(255,255,255,.17) 0,rgba(255,255,255,0) 46%),var(--glass);
+  box-shadow:var(--shadow),var(--hl); text-shadow:0 1px 2px rgba(0,0,0,.7);
+  -webkit-backdrop-filter:blur(6px) saturate(1.25); backdrop-filter:blur(6px) saturate(1.25);
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  body :is(#dpad>div,#gasb,#brkb,#boostb,#hornb,#swapb,#raceb,#menub,#fsb,#minitog,#mapbtn,#garb,#sndb,#exitb,#gogar,#speed,#clock,#wallet,#dmg,#racehud,#phone,#navhud,#gobanner,#hudmenu,#garp,#fstoast,#hornlab,#mapclose,#mapbot>div,#turnhint){
+    background:linear-gradient(180deg,rgba(255,255,255,.17) 0,rgba(255,255,255,0) 46%),var(--glass-solid)}
+}
+/* the big panels hold small words: more solid so they read over noon glare */
+body :is(#hudmenu,#garp,#phone,#navhud){background:linear-gradient(180deg,rgba(255,255,255,.13) 0,rgba(255,255,255,0) 40%),rgba(14,10,26,.78)}
+
+/* ---------- driving controls: shared box ---------- */
+body :is(#dpad>div,#gasb,#brkb,#boostb,#hornb){
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; position:absolute;
+  font:800 var(--fs,9px)/1 sans-serif; letter-spacing:.7px; text-align:center; white-space:nowrap; overflow:hidden; text-transform:uppercase;
+  user-select:none; -webkit-user-select:none; touch-action:none; -webkit-tap-highlight-color:transparent;
+  transition:transform var(--ease) ease-out,border-color var(--ease),box-shadow var(--ease),background-color var(--ease),opacity .2s;
+}
+body :is(#dpad>div,#gasb,#brkb,#boostb,#hornb)::before{content:"";flex:none;width:var(--ic,46%);aspect-ratio:1;background:currentColor;-webkit-mask:var(--svg) center/contain no-repeat;mask:var(--svg) center/contain no-repeat}
+/* pressed: 94 %, rim brightens, 60 ms (class .pressed is set by hud.js on pointerdown; :active covers desktop) */
+body :is(#dpad>div,#gasb,#brkb,#boostb,#hornb).pressed,body :is(#dpad>div,#gasb,#brkb,#boostb,#hornb):active{transform:scale(.94);border-color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.55),0 0 0 1px rgba(255,255,255,.5),0 0 14px rgba(255,255,255,.35)}
+html body #dpad{position:fixed;left:var(--L);bottom:var(--PB);width:calc(var(--pad-w)*2 + var(--gap));height:var(--pad-h);opacity:1}
+html body #dpad>div{top:0;width:var(--pad-w);height:var(--pad-h);font-size:0;line-height:0}
+html body #left{left:0;--svg:var(--ic-left);--ic:44%}body #right{right:0;left:auto;--svg:var(--ic-right);--ic:44%}
+html body #btns{position:fixed;right:var(--R);bottom:var(--PB);width:calc(var(--gas) + var(--gap) + var(--brk));height:calc(var(--gas) + var(--gap) + var(--sec));opacity:1}
+html body #gasb{right:0;bottom:0;left:auto;top:auto;width:var(--gas);height:var(--gas);--svg:var(--ic-gas);--ic:46%;border-radius:50%;color:var(--amber-hi);border-color:rgba(255,182,46,.85);
+  box-shadow:var(--shadow),var(--hl),0 0 calc(4px + var(--sp,0)*22px) rgba(255,182,46,calc(.12 + var(--sp,0)*.55))}
+html body #brkb{right:calc(var(--gas) + var(--gap));bottom:0;left:auto;top:auto;width:var(--brk);height:var(--brk);--svg:var(--ic-brake);--ic:46%;border-radius:50%;color:var(--red-hi);border-color:rgba(255,45,85,.85)}
+html body #boostb{right:calc((var(--gas) - var(--sec))/2);bottom:calc(var(--gas) + var(--gap));left:auto;top:auto;width:var(--sec);height:var(--sec);--svg:var(--ic-bolt);--ic:44%;border-radius:50%;color:#fff;--fs:0px;--ic:50%;--c:var(--amber);position:absolute}
+html body #boostb::after{content:"";position:absolute;inset:2px;border-radius:50%;pointer-events:none;
+  background:conic-gradient(var(--c) calc(var(--f,100%)),rgba(255,255,255,.14) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3.5px),#000 calc(100% - 3px));mask:radial-gradient(farthest-side,transparent calc(100% - 3.5px),#000 calc(100% - 3px))}
+html body #boostb.ready{color:var(--amber-hi);box-shadow:var(--shadow),var(--hl),0 0 10px rgba(255,182,46,.55)}
+html body #boostb.on{background:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,0) 50%),rgba(255,150,20,.8);border-color:#fff;color:#fff;box-shadow:0 0 18px rgba(255,182,46,.9),var(--hl);--c:#fff}
+html body #boostb:not(.ready):not(.on){opacity:.55;filter:saturate(.4);color:rgba(255,255,255,.7)}
+html body #hornb{position:fixed;right:calc(var(--R) + var(--gas) + var(--gap) + (var(--brk) - var(--sec))/2);bottom:calc(var(--PB) + var(--brk) + var(--gap));left:auto;top:auto;width:var(--sec);height:var(--sec);--svg:var(--ic-horn);--ic:50%;border-radius:50%;--fs:0px}
+html body #hornb.on{background:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0) 50%),rgba(255,182,46,.88);color:#2a1800;border-color:#fff;text-shadow:none;box-shadow:0 0 18px rgba(255,182,46,.9),var(--hl);transform:scale(.94)}
+/* labels stay only where the icon alone is unclear (the pedals, boost, horn); icon-only elsewhere */
+html body #gasb,html body #brkb{--fs:9.5px}
+/* swap sides (the same boxes, mirrored) */
+html body.swapped #dpad{left:auto;right:var(--R)}
+html body.swapped #btns{right:auto;left:var(--L)}
+html body.swapped #gasb{right:auto;left:0}
+html body.swapped #brkb{right:auto;left:calc(var(--gas) + var(--gap))}
+html body.swapped #boostb{right:auto;left:calc((var(--gas) - var(--sec))/2)}
+html body.swapped #hornb{right:auto;left:calc(var(--L) + var(--gas) + var(--gap) + (var(--brk) - var(--sec))/2)}
+
+/* ---------- top row: round and square icon buttons, 44 px (the task wants a thumb-sized target everywhere) ---------- */
+body :is(#swapb,#raceb,#menub,#fsb,#minitog){position:fixed;top:var(--T);width:var(--tb);height:var(--tb);min-width:0;max-width:none;padding:0;font-size:0;line-height:0;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+  transition:transform var(--ease) ease-out,border-color var(--ease),box-shadow var(--ease),background-color var(--ease)}
+body :is(#swapb,#raceb,#menub,#fsb,#minitog)::before{content:"";width:54%;aspect-ratio:1;background:currentColor;-webkit-mask:var(--svg) center/contain no-repeat;mask:var(--svg) center/contain no-repeat}
+body :is(#swapb,#raceb,#menub,#fsb,#minitog):active,body :is(#swapb,#raceb,#menub,#fsb,#minitog).pressed{transform:scale(.94);border-color:#fff}
+html body #swapb{left:var(--L);--svg:var(--ic-swap)}
+html body #raceb{left:calc(var(--L) + var(--tb) + var(--gap));--svg:var(--ic-flag);color:var(--amber-hi);border-color:rgba(255,182,46,.8)}
+body :is(#menub,#fsb){z-index:38}
+html body #menub{right:var(--R);--svg:var(--ic-menu)}
+html body #fsb{right:calc(var(--R) + var(--tb) + var(--gap));--svg:var(--ic-full)}body #fsb.on{--svg:var(--ic-unfull)}
+html body #menub.open{background:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,0) 50%),rgba(255,182,46,.6);border-color:#fff}
+html body #minitog{display:none;right:var(--R);top:calc(var(--T) + var(--tb) + var(--gap));--svg:var(--ic-pin);z-index:12}body.minioff #minitog{display:flex}
+html body #wallet{left:calc(var(--L) + (var(--tb) + var(--gap))*2);top:var(--T);min-height:var(--tb);height:var(--tb);padding:0 12px 0 8px;display:flex;align-items:center;gap:6px;color:var(--amber-hi);font:800 15px/1 sans-serif;max-width:min(176px,calc(100vw - 290px));border-color:rgba(255,182,46,.7);overflow:hidden}
+html body #wallet i{flex:none;width:20px;height:20px;margin:0;border-radius:0;background:var(--amber);box-shadow:none;-webkit-mask:var(--ic-coin) center/contain no-repeat;mask:var(--ic-coin) center/contain no-repeat;vertical-align:baseline}
+html body #wallet small{display:none!important}
+html body #wallet.flash{animation:wflash .7s}
+@keyframes wflash{0%{transform:scale(1.14);border-color:#fff}100%{transform:scale(1)}}
+
+/* ---------- status: speed (number + thin arc), clock, damage ---------- */
+html body #speed{position:fixed;top:var(--T);right:calc(var(--R) + (var(--tb) + var(--gap))*2);width:var(--tb);height:var(--tb);border-radius:50%;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;pointer-events:none;font-variant-numeric:tabular-nums}
+html body #speed b{font:800 17px/16px sans-serif;color:#fff;position:relative}
+html body #speed small{font:700 7px/7px sans-serif;color:rgba(255,255,255,.75);letter-spacing:.4px;position:relative;text-transform:none}
+html body #speed::before{content:"";position:absolute;inset:2.5px;border-radius:50%;pointer-events:none;
+  background:conic-gradient(from 225deg,var(--amber) calc(var(--a,0)*270deg),rgba(255,255,255,.2) 0 270deg,transparent 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2.5px));mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2.5px))}
+html body #clock{position:fixed;top:calc(var(--T) + var(--tb) + var(--gap));right:calc(var(--R) + (var(--tb) + var(--gap))*2 - 4px);width:calc(var(--tb) + var(--gap));height:22px;border-radius:11px;padding:0;display:flex;align-items:center;justify-content:center;font:800 12px/1 sans-serif;font-variant-numeric:tabular-nums;color:#fff;pointer-events:none}
+html body #dmg{position:fixed;top:calc(var(--T) + var(--tb) + var(--gap));left:var(--L);width:112px;height:var(--dmg-h);padding:4px 7px 0;font:800 8px/9px sans-serif;letter-spacing:.8px;text-transform:uppercase;color:rgba(255,255,255,.85);display:block;pointer-events:none}
+html body #dmg #dmgn{float:right;color:#fff;font-size:9px;letter-spacing:0}
+html body #dmgbar{height:7px;margin-top:3px;border-radius:2px;background:rgba(255,255,255,.3);overflow:hidden;-webkit-mask:repeating-linear-gradient(90deg,#000 0 8.5px,transparent 8.5px 10.5px);mask:repeating-linear-gradient(90deg,#000 0 8.5px,transparent 8.5px 10.5px)}
+html body #dmgfill{height:100%;border-radius:0;background:#fff;transition:width .2s,background-color .2s}
+html body #dmgfill[data-lvl="1"]{background:var(--amber)}body #dmgfill[data-lvl="2"]{background:var(--red)}
+html body #dmg.hot{border-color:rgba(255,45,85,.9)}
+
+/* ---------- race head-up, banners, toasts ---------- */
+html body #racehud{top:var(--below-dmg);border-color:rgba(255,182,46,.7);padding:4px 10px 5px;border-radius:var(--r)}
+html body #rtime{color:#fff;text-shadow:0 0 8px rgba(255,182,46,.8),0 1px 2px #000}body #rtime.fin{color:var(--amber-hi)}
+html body #rnav,html body #rarrow{color:var(--amber-hi);text-shadow:0 0 8px rgba(255,182,46,.7)}
+html body #rbest{color:rgba(255,255,255,.75)}body #rsplit b{color:var(--amber-hi)}body #rsplit i.up{color:var(--amber-hi)}body #rsplit i.dn{color:var(--red-hi)}
+html body #gobanner{border-color:rgba(255,45,85,.9);background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,0) 46%),rgba(60,8,28,.72);animation:gob 1s ease-in-out infinite alternate}
+html body #gobanner small{color:#ffd0dc}
+@keyframes gob{from{box-shadow:0 0 6px rgba(255,45,85,.4),var(--shadow)}to{box-shadow:0 0 20px rgba(255,45,85,.85),var(--shadow)}}
+html body #fstoast{border-color:rgba(255,182,46,.8);color:var(--amber-hi);padding:6px 12px}
+html body #hornlab{border-color:rgba(255,182,46,.8);color:var(--amber-hi);border-radius:12px;padding:4px 12px}
+html body #turnhint{border-radius:var(--r)}
+html body #credit{color:rgba(255,255,255,.62);text-shadow:0 1px 2px #000}
+
+/* ---------- ride card (phone) and head-up arrow (nav) ---------- */
+html body #phone{top:var(--below-dmg);border-radius:var(--r);padding:5px 5px 6px;color:#fff;font-family:sans-serif;box-shadow:var(--shadow),var(--hl)}
+html body #phone:before{background:rgba(255,255,255,.4);height:3px;width:24px;margin-left:-12px;top:4px}
+html body #phone .scr{background:transparent;border-radius:10px}
+html body #phone .hd{background:linear-gradient(90deg,rgba(255,182,46,.95),rgba(255,150,40,.9));color:#241400;border-radius:8px}
+html body #phone .hd i{background:#241400;box-shadow:none}
+html body #phone .who b,html body #phone .meta b,html body #phone .paid .amt,html body #phone .goal{color:var(--amber-hi)}
+html body #phone .paid h4{color:var(--amber-hi)}
+html body #phone .ln u{background:var(--amber)}body #phone .ln.dr u,html body #phone .ln u.d{background:var(--red)}
+html body #phone .tm i{background:var(--amber)}
+html body #phone .btns b{border-radius:10px;border-width:var(--rim-w)}
+html body #phone .btns .no{border-color:rgba(255,255,255,.4);background:rgba(255,255,255,.08);color:#fff}
+html body #phone .btns .ok{border-color:#ffd77a;background:linear-gradient(180deg,#ffd77a,#ffb62e);color:#2a1800;text-shadow:none}
+html body #phone .cancel{border-color:rgba(255,45,85,.9);color:var(--red-hi);border-width:var(--rim-w);border-radius:10px}
+html body #phone .btns b:active,html body #phone .cancel:active{transform:scale(.94)}
+html body #phone .idle{color:rgba(255,255,255,.8)}body #phone .idle s{background:var(--amber)}
+html body #phone .navl span,html body #phone .meta{color:rgba(255,255,255,.75)}
+html body #navhud{border-radius:var(--r);box-shadow:var(--shadow),var(--hl);border-color:rgba(255,182,46,.7)}
+html body #navarr{filter:drop-shadow(0 0 5px rgba(255,182,46,.8))}
+html body #navarr path{fill:var(--amber);stroke:#2a1800}
+html body #navhud.near #navarr path{fill:#fff}
+html body #navd{color:#fff;text-shadow:0 0 8px rgba(255,182,46,.6),0 1px 2px #000}
+html body #navd i{color:var(--amber-hi)}
+html body #navs{color:#fff}body #navr{color:rgba(255,255,255,.72)}
+
+/* ---------- menu, garage panel, map buttons: same glass ---------- */
+html body #hudmenu{border-width:var(--rim-w);border-color:var(--rim-c);color:#fff}
+html body #hudmenu :is(.mb,#mapbtn,#garb,#sndb,#exitb){display:flex!important;align-items:center;justify-content:center;gap:7px;font-weight:800;letter-spacing:.3px;
+  background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,0) 50%),rgba(255,255,255,.07);border:var(--rim-w) solid rgba(255,255,255,.4);color:#fff;border-radius:12px;box-shadow:var(--hl);text-shadow:none;
+  -webkit-backdrop-filter:none;backdrop-filter:none;transition:transform var(--ease) ease-out,border-color var(--ease)}
+html body #hudmenu :is(.mb,#mapbtn,#garb,#sndb,#exitb):active,html body #hudmenu :is(.mb,#mapbtn,#garb,#sndb,#exitb).pressed{transform:scale(.94)!important;border-color:#fff}
+html body #hudmenu :is(#mapbtn,#garb,#sndb,#exitb)::before{content:"";flex:none;width:18px;height:18px;background:currentColor;-webkit-mask:var(--svg) center/contain no-repeat;mask:var(--svg) center/contain no-repeat}
+html body #hudmenu #mapbtn{--svg:var(--ic-pin)}body #hudmenu #garb{--svg:var(--ic-spanner)}body #hudmenu #sndb{--svg:var(--ic-sound)}body #hudmenu #exitb{--svg:var(--ic-exit)}
+html body #hudmenu #againb,html body #hudmenu #sndb.off,html body #hudmenu #exitb{border-color:rgba(255,45,85,.85);color:var(--red-hi)}
+html body #hudmenu :is(#voiceb,#freeb,#arrowb,#hapticb,#gfxb){color:#fff}
+html body #hudmenu :is(#gogarb,#racerb){border-color:rgba(255,182,46,.8);color:var(--amber-hi)}
+html body #hudmenu #hapticb{display:flex}
+html body #hudmenu #volp b{color:var(--amber-hi)}body #volp input{accent-color:var(--amber)}
+html body #hudmenu #hudstat{background:rgba(255,255,255,.07)}
+html body #garp h3{color:var(--amber-hi)}body #garp h4{color:rgba(255,255,255,.65)}
+html body #garp .gl.sel,html body #garp .gs.sel,html body #garp .gn.sel,html body #garp .gt.sel{border-color:var(--amber);background:rgba(255,182,46,.22)}
+html body #gogar{border-color:rgba(255,45,85,.85);background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,0) 46%),rgba(60,8,28,.7);color:#fff;border-radius:var(--r)}
+html body #gogar.busy{border-color:rgba(255,182,46,.85);background:var(--glass)}
+html body #mini{filter:drop-shadow(0 2px 4px rgba(0,0,0,.6)) drop-shadow(0 0 3px rgba(255,255,255,.35))}
+html body #minilab{background:var(--glass-solid);border:var(--rim-w) solid var(--rim-c);color:#fff;border-radius:8px}
+html body #mapov #mapclose,html body #mapov #mapbot>div{border-radius:var(--r);color:#fff;border:var(--rim-w) solid var(--rim-c);background:linear-gradient(180deg,rgba(255,255,255,.17),rgba(255,255,255,0) 46%),rgba(16,11,30,.8)}
+html body #mapov #mapclose{border-color:rgba(255,45,85,.85);color:var(--red-hi)}
+
+/* small phones held sideways (640x300): mini-map a little smaller so the thumb clusters keep their 10 px clear */
+@media (max-height:330px){:root{--pad-h:54px;--dmg-h:22px}html body.land #mini{width:56px!important;height:56px!important}html body.land #minilab{width:56px!important;top:calc(var(--T) + var(--tb) + var(--gap) + 58px)!important;-webkit-line-clamp:1}}
+@media (prefers-reduced-motion:reduce){body :is(#dpad>div,#gasb,#brkb,#boostb,#hornb){transition:none}}
+/* short screen, controls swapped: the ride card steps left of the (now wider) steering pad */
+@media (max-height:340px){html body.swapped.land #phone.offer{right:calc(var(--R) + var(--pad-w)*2 + var(--gap)*2)}}

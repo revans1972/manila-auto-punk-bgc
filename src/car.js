@@ -97,7 +97,7 @@ function makeStreaks(grp, length) {
 }
 
 const $ = id => document.getElementById(id);
-let elSpeed, elBoost, elDmg, elDmgN;
+let elSpeed, elBoost, elDmg, elDmgN, elSpN, elGas, lastKmh = -1;
 
 const NOKEYS = { up: false, down: false, left: false, right: false, gas: false, brake: false, boost: false };
 
@@ -216,8 +216,9 @@ function present(dt) {
 
 function hud(boosting) {
   if (!elSpeed) { elSpeed = $('speed'); elBoost = $('boostb'); elDmg = $('dmgfill'); elDmgN = $('dmgn'); }
-  elSpeed.textContent = Math.round(Math.abs(st.v) * 3.6) + ' ' + tr('kmh');
-  if (elDmg) { elDmg.style.width = st.damage.toFixed(0) + '%'; elDmgN.textContent = Math.round(st.damage); elDmg.style.background = st.damage > 66 ? '#f33' : st.damage > 33 ? '#fa0' : '#3e8'; }
+  const kmh = Math.round(Math.abs(st.v) * 3.6); if (!elSpN) { elSpN = $('spdn'); elGas = $('gasb'); }   // hud2: speed is a clean number inside a thin arc; GAS glows with speed
+  if (elSpN) { if (kmh !== lastKmh) { lastKmh = kmh; elSpN.textContent = kmh; elSpeed.style.setProperty('--a', Math.min(1, kmh / 90).toFixed(3)); if (elGas) elGas.style.setProperty('--sp', Math.min(1, kmh / 80).toFixed(2)); } } else elSpeed.textContent = kmh + ' ' + tr('kmh');
+  if (elDmg) { elDmg.style.width = st.damage.toFixed(0) + '%'; elDmgN.textContent = Math.round(st.damage); elDmg.dataset.lvl = st.damage > 66 ? '2' : st.damage > 33 ? '1' : '0'; }   // hud2: amber then red come from hud.css
   if (elBoost) {
     const f = boosting ? st.boostT / D.boostTime : st.boostCd > 0 ? 1 - st.boostCd / D.boostRecharge : 1; // fill: drains while boosting, refills while recharging
     elBoost.style.setProperty('--f', (f * 100).toFixed(0) + '%');

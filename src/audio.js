@@ -119,10 +119,7 @@ function trafficHonk(c) {
   voice(kind, vol, kind === 3 ? 1.4 : 0.22 + Math.random() * 0.35); audio.trafficHonks++;
 }
 
-const css = `#hornb{position:fixed;right:max(12px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 22px + var(--u)*2.65);width:calc(var(--u)*1.05);height:calc(var(--u)*1.05);box-sizing:border-box;border-radius:50%;background:#ffb02033;border:2px solid #ffb020;color:#ffe9b8;text-align:center;font:800 calc(var(--u)*.24)/calc(var(--u)*1.05 - 4px) sans-serif;user-select:none;-webkit-user-select:none;touch-action:none;z-index:12;opacity:.8}
-body.land #hornb{bottom:calc(env(safe-area-inset-bottom,0px) + 10px + var(--u)*2.65)}
-body.swapped #hornb{right:auto;left:max(12px,env(safe-area-inset-left,0px))}
-#hornb.on{background:#ffd34d;color:#2a1800;border-color:#fff;box-shadow:0 0 24px #ffd34d,0 0 8px #fff;opacity:1}
+const css = `
 #hornlab{position:fixed;left:50%;top:24%;transform:translateX(-50%);font:800 13px sans-serif;color:#ffe9b8;background:#000b;border:1px solid #ffb020;border-radius:12px;padding:4px 12px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:14}#hornlab.on{opacity:1}
 #sndb{position:fixed;top:148px;right:max(8px,env(safe-area-inset-right,0px));min-width:46px;height:28px;padding:0 8px;box-sizing:border-box;border-radius:8px;background:#7affc833;border:2px solid #7affc8;color:#d8ffee;text-align:center;line-height:24px;font-weight:bold;font-size:11px;user-select:none;-webkit-user-select:none;touch-action:manipulation;z-index:20}#sndb.off{background:#ff555533;border-color:#ff5555;color:#ffd0d0}`;
 

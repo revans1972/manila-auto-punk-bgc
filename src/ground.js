@@ -15,7 +15,7 @@ import { buildLevels } from './levelmesh.js';
 
 // Handles other modules need (reflect.js, main.js): raster window, textures, shader uniforms, objects hidden in the mirror pass.
 export const ROAD = { X0: -400, X1: 800, Y0: -1100, Y1: 200, classTex: null, patchTex: null, meshes: [],
-  u: { uWet: { value: 0 }, uTime: { value: 0 }, tReflect: { value: null }, uReflMat: { value: new T.Matrix4() }, uPlaneY: { value: 0 }, uRefl: { value: 0 }, uSky: { value: new T.Color(0x888888) }, uSpillP: { value: Array.from({ length: 8 }, () => new T.Vector4(0, 0, 1, 0)) }, uSpillC: { value: Array.from({ length: 8 }, () => new T.Vector3()) }, uSpillK: { value: 0 } } };
+  u: { uWet: { value: 0 }, uTime: { value: 0 }, tReflect: { value: null }, uReflMat: { value: new T.Matrix4() }, uPlaneY: { value: 0 }, uRefl: { value: 0 }, uSky: { value: new T.Color(0x888888) }, uSpillP: { value: Array.from({ length: 16 }, () => new T.Vector4(0, 0, 1, 0)) }, uSpillC: { value: Array.from({ length: 16 }, () => new T.Vector3()) }, uSpillK: { value: 0 } } };
 
 const RES = 0.5, PX = 1 / RES;
 const X0 = -400, X1 = 800, Y0 = -1100, Y1 = 200;          // raster window, metres from centre (y north)
@@ -265,7 +265,7 @@ function groundMaterial(tex) {
       varying vec3 vW; varying vec2 vWP;
       uniform vec4 uHole[32]; uniform float uHoleN, uHoleHW;
       uniform sampler2D tDetail, tPatch, tNorm, tReflect;
-      uniform vec3 uSmear; uniform float uWet, uTime, uPlaneY, uRefl, uSpillK; uniform vec4 uSpillP[8]; uniform vec3 uSpillC[8]; uniform mat4 uReflMat; uniform vec3 uSky; uniform vec4 uRoad, uDark, uGlossK, uPave; uniform float uPaveFade, uPaveNight; uniform vec4 uSurf, uSurf2;
+      uniform vec3 uSmear; uniform float uWet, uTime, uPlaneY, uRefl, uSpillK; uniform vec4 uSpillP[16]; uniform vec3 uSpillC[16]; uniform mat4 uReflMat; uniform vec3 uSky; uniform vec4 uRoad, uDark, uGlossK, uPave; uniform float uPaveFade, uPaveNight; uniform vec4 uSurf, uSurf2;
       float hash21( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
       float vn( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( hash21( i ), hash21( i + vec2( 1.0, 0.0 ) ), f.x ), mix( hash21( i + vec2( 0.0, 1.0 ) ), hash21( i + vec2( 1.0 ) ), f.x ), f.y ); }
       float wA, wV, wG, track, puddle, oilG;`)
@@ -333,6 +333,11 @@ function groundMaterial(tex) {
           vec2 gn2 = texture2D( tNorm, vWP / 0.9 + 0.37 ).xy * 2.0 - 1.0;
           float flatK = 1.0 - 0.9 * ( puddle / max( wA * uWet, 0.001 ) );
           vec2 bump = ( gn + gn2 * 0.6 ) * wA * flatK * uGlossK.z;
+          {   // look2c: cracks, sealed seams and patch edges are cut into the surface: the slope of the patch map (32 m tile, 512 px) is a second bump layer, strongest on dry asphalt
+            vec2 pe = vec2( 1.0 / 512.0, 0.0 ), pu = vWP / 32.0;
+            float px1 = texture2D( tPatch, pu + pe.xy ).r - texture2D( tPatch, pu - pe.xy ).r, py1 = texture2D( tPatch, pu + pe.yx ).r - texture2D( tPatch, pu - pe.yx ).r;
+            bump += vec2( px1, py1 ) * 5.0 * wA * flatK;
+          }
           // rain rings on standing water
           vec2 rc = vWP * 1.7; vec2 cell = floor( rc ), fr = fract( rc ) - 0.5;
           float hh = hash21( cell ), tt = fract( uTime * 0.9 + hh );
@@ -357,14 +362,15 @@ function groundMaterial(tex) {
             ruv += wob * 0.006 * ( 1.0 - pm ) * wA;
             // road1: the mirror image is read as LIGHTS ONLY. Walls and sky (dim, flat) are cut away by a luminance threshold, so only lamps, lit windows, neon and tail lights are left;
             // each is then pulled into a long soft vertical smear (9 taps, bell weights) with a little sideways softening. No hard-edged block of facade reaches the road.
-            float blur = mix( 0.030, 0.0030, pm );
+            float blur = mix( 0.022, 0.004, pm );
+            float jit = hash21( gl_FragCoord.xy ) - 0.5;   // per-pixel jitter: the smear is a soft gradient, never stacked copies
             vec3 rc3 = vec3( 0.0 ); float wsum = 0.0;
-            for ( int i = -4; i <= 4; i++ ) {
-              float f = float( i ), wt = exp( - f * f * 0.12 );
+            for ( int i = -5; i <= 9; i++ ) {
+              float f = float( i ) + jit, wt = exp( - f * f * ( f > 0.0 ? 0.035 : 0.14 ) );   // long tail one way (toward the camera), short the other
               for ( int j = -1; j <= 1; j++ ) {
                 vec3 c = texture2D( tReflect, ruv + vec2( float( j ) * 0.004 * ( 0.3 + 4.0 * ( 1.0 - pm ) ), f * blur ) ).rgb;
                 float lum = dot( c, vec3( 0.299, 0.587, 0.114 ) );
-                rc3 += c * smoothstep( uSmear.x, uSmear.y, lum ) * wt * ( j == 0 ? 0.5 : 0.25 ); wsum += wt;
+                rc3 += c * max( smoothstep( uSmear.x, uSmear.y, lum ), 0.35 * smoothstep( 0.03, 0.4, lum ) ) * wt * ( j == 0 ? 0.5 : 0.25 ); wsum += wt;
               }
             }
             rc3 = rc3 / wsum * uSmear.z;
@@ -376,9 +382,9 @@ function groundMaterial(tex) {
           }
           // coloured neon / lamp light spilled onto the wet ground (nearest 8 sources, set from reflect.js)
           vec3 sp3 = vec3( 0.0 );
-          for ( int i = 0; i < 8; i++ ) { vec2 dv = vWP - uSpillP[i].xy; float k = exp( - dot( dv, dv ) / ( uSpillP[i].z * uSpillP[i].z ) ); sp3 += uSpillC[i] * k; }
+          for ( int i = 0; i < 16; i++ ) { vec2 dv = vWP - uSpillP[i].xy; float k = exp( - dot( dv, dv ) / ( uSpillP[i].z * uSpillP[i].z ) ); sp3 += uSpillC[i] * k; }
           float rip2 = 0.85 + 0.15 * sin( vWP.x * 2.3 + vWP.y * 1.7 + uTime * 1.6 + pt4.g * 9.0 );
-          totalEmissiveRadiance += sp3 * rip2 * uSpillK * uWet * ( wA * mix( 0.45, 1.0, pm ) + wV * 0.5 ) * ( 0.5 + 0.5 * fres );
+          totalEmissiveRadiance += sp3 * rip2 * uSpillK * ( 0.35 + 0.65 * uWet ) * ( wA * mix( 0.45, 1.0, pm ) + wV * 0.5 ) * ( 0.5 + 0.5 * fres );
         }
       `);
   };

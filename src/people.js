@@ -19,8 +19,10 @@ import { shout } from './audio.js';
 import { SETTINGS } from './settings.js';
 import { mulberry32 } from './geom.js';
 import { weather } from './weather.js';
+import { Q } from './quality.js';
 
 const S = SETTINGS.people;
+const HI = Q.cfg && Q.cfg.tier === 'high', CNT = HI ? Math.round(S.count * 1.75) : S.count, STAND = HI ? Math.round(S.standers * 2) : S.standers;   // look2c: the computer tier has more people (pavements read as busy); phone keeps its count
 const WALK = /footway|path|steps|pedestrian|cycleway|service|track|corridor|bridleway/;
 const MODELS = [];           // per model: { near: Group, far: Group, clips: {walk, idle, wave, sit}, female }
 const FEMALE = [false, true, false, false, true, true, false, false];
@@ -118,13 +120,13 @@ export function initPeople(scene) {
   const standSpots = [];
   // ---- walkers ----
   let tries = 0;
-  while (walkers.length < S.count && tries++ < 900 && inSliceRoads.length) {
+  while (walkers.length < CNT && tries++ < 900 && inSliceRoads.length) {
     const R = inSliceRoads[Math.floor(rng() * inSliceRoads.length)];
     const idx = Math.floor(rng() * R.pts.length), p = R.pts[idx]; if (!inSlice(p.x, p.y)) continue;
     if (Math.hypot(p.x - SP.x, p.y - SP.y) > (tries < 500 ? S.focus : 400)) continue;   // most people live near the spawn street first
     const side = rng() < 0.5 ? 1 : -1, edge = S.edge[0] + (S.edge[1] - S.edge[0]) * rng();
     const run = makeRun(R, idx, side, edge); if (!run) continue;
-    const standing = walkers.length >= S.count - S.standers;
+    const standing = walkers.length >= CNT - STAND;
     mkWalker(walkers.length, run, rng, standing);
   }
   // ---- standers at the bus shelter(s) of the slice: next to the stop, facing the road ----
@@ -144,7 +146,7 @@ export function initPeople(scene) {
   gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
   const tex = new T.CanvasTexture(c), geo = new T.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
   const mat = new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: S.blob.alpha, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8, fog: false });
-  blobMesh = new T.InstancedMesh(geo, mat, S.count + 4); blobMesh.count = 0; blobMesh.frustumCulled = false; blobMesh.renderOrder = 2; blobMesh.userData.noReflect = true; blobMesh.userData.noShadow = true; scene.add(blobMesh);
+  blobMesh = new T.InstancedMesh(geo, mat, CNT + 4); blobMesh.count = 0; blobMesh.frustumCulled = false; blobMesh.renderOrder = 2; blobMesh.userData.noReflect = true; blobMesh.userData.noShadow = true; scene.add(blobMesh);
   softBlockers.push(softWall);
   people.blob = blobMesh;
   makeProps();
@@ -166,12 +168,12 @@ function makeProps() {
   const grip = new T.TorusGeometry(0.05, 0.012, 5, 8, Math.PI); grip.rotateZ(Math.PI); grip.translate(0.05, -0.31, 0);
   const ug = mergeG([col(dome, 0xffffff), col(shaft, 0x555a60), col(tip, 0x555a60), col(grip, 0x2a2a2a)]);
   const um = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.0, side: T.DoubleSide, envMapIntensity: 0.4 });   // satin nylon
-  umbMesh = new T.InstancedMesh(ug, um, S.count + 4); umbMesh.count = 0; umbMesh.frustumCulled = false; umbMesh.userData.noReflect = true; umbMesh.userData.noShadow = true; registerTint(um, 0xffffff); scene0.add(umbMesh);
+  umbMesh = new T.InstancedMesh(ug, um, CNT + 4); umbMesh.count = 0; umbMesh.frustumCulled = false; umbMesh.userData.noReflect = true; umbMesh.userData.noShadow = true; registerTint(um, 0xffffff); scene0.add(umbMesh);
   const bag = new T.BoxGeometry(0.3, 0.26, 0.11, 2, 2, 1); for (const a of ['position']) { const P = bag.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = 1 - 0.08 * (Math.abs(x) / 0.15) * (Math.abs(y) / 0.13); P.setXYZ(i, x * k, y * k, z); } }
   const strap = new T.BoxGeometry(0.025, 0.5, 0.02); strap.translate(0.1, 0.3, 0);
   const bg = mergeG([col(bag.toNonIndexed(), 0xffffff), col(strap.toNonIndexed(), 0x2a2420)]);
   const bm = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, envMapIntensity: 0.3 });   // cotton canvas
-  bagMesh = new T.InstancedMesh(bg, bm, S.count + 4); bagMesh.count = 0; bagMesh.frustumCulled = false; bagMesh.userData.noReflect = true; bagMesh.userData.noShadow = true; registerTint(bm, 0xffffff); scene0.add(bagMesh);
+  bagMesh = new T.InstancedMesh(bg, bm, CNT + 4); bagMesh.count = 0; bagMesh.frustumCulled = false; bagMesh.userData.noReflect = true; bagMesh.userData.noShadow = true; registerTint(bm, 0xffffff); scene0.add(bagMesh);
   people.umbrellas = umbMesh; people.bags = bagMesh;
 }
 function mergeG(list) { // plain concatenation of non-indexed geometries with position / normal / uv / color

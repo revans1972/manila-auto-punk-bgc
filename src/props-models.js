@@ -281,8 +281,16 @@ export function manholeTexture() {
   x.fillStyle = col(M.colour); x.beginPath(); x.arc(64, 64, 54, 0, 6.29); x.fill();
   x.strokeStyle = 'rgba(160,160,165,0.55)'; x.lineWidth = 3;
   for (let i = -3; i <= 3; i++) { x.beginPath(); x.moveTo(64 + i * 14, 14); x.lineTo(64 + i * 14, 114); x.stroke(); x.beginPath(); x.moveTo(14, 64 + i * 14); x.lineTo(114, 64 + i * 14); x.stroke(); }
+  x.strokeStyle = 'rgba(8,8,10,0.9)'; x.lineWidth = 3.5; x.beginPath(); x.arc(64, 64, 55.5, 0, 6.29); x.stroke();   // look2c: dark gap between the lid and its cast frame
+  x.strokeStyle = 'rgba(200,200,205,0.5)'; x.lineWidth = 2; x.beginPath(); x.arc(64, 64, 59.5, 2.4, 4.5); x.stroke();   // worn bright edge on the lit side of the frame
   x.globalCompositeOperation = 'destination-in'; x.beginPath(); x.arc(64, 64, 62, 0, 6.29); x.fill();
-  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
+  // look2c bump: frame ring stands 1.5 cm proud, the lid sits low, the grid grooves are cut in (our own code, no file)
+  const hb = document.createElement('canvas'); hb.width = hb.height = 128; const y = hb.getContext('2d');
+  y.fillStyle = '#000'; y.fillRect(0, 0, 128, 128); y.fillStyle = '#d0d0d0'; y.beginPath(); y.arc(64, 64, 62, 0, 6.29); y.fill();
+  y.fillStyle = '#707070'; y.beginPath(); y.arc(64, 64, 55, 0, 6.29); y.fill(); y.strokeStyle = '#202020'; y.lineWidth = 3;
+  for (let i = -3; i <= 3; i++) { y.beginPath(); y.moveTo(64 + i * 14, 14); y.lineTo(64 + i * 14, 114); y.stroke(); y.beginPath(); y.moveTo(14, 64 + i * 14); y.lineTo(114, 64 + i * 14); y.stroke(); }
+  const bt = new T.CanvasTexture(hb); bt.anisotropy = 4; t.userData = { bump: bt }; return t;
 }
 export function tactileTexture() {                             // yellow slab with the blister (dome) pattern
   const R = P.ramps, c = document.createElement('canvas'); c.width = 128; c.height = 96; const x = c.getContext('2d'), col = '#' + new T.Color(R.colour).getHexString();

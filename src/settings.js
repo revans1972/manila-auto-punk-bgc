@@ -16,7 +16,7 @@ export const SETTINGS = {
     lampOffset: 0.9,        // metres from carriageway edge onto pavement
     lampHeight: 7.2,        // pole height (matches geometry)
     poolSize: 10,            // diameter of the soft road decal
-    poolOpacity: 0.42, poolWetCut: 0.55,      // max opacity at night
+    poolOpacity: 0.7, poolWetCut: 0.12,      // max opacity at night
     treeSpacing: 36,        // metres between avenue trees
     parkTreeDensity: 80,    // m² per tree
     parkTreeMin: 4,
@@ -99,7 +99,7 @@ export const SETTINGS = {
   },
   // ---- sun shadows (card t_0ad6b800): one directional shadow map that follows the car ----
   light: { hemiDay: 0.34, sunDay: 1.9, envDay: 0.65, envNight: 0.12 },   // by day: sky fill x hemiDay, sun x sunDay (so shadows have contrast); environment map strength day / night
-  sun: { south: 0.72, lift: 0.62 },       // how far south of overhead the sun stands (0 = shadows only along the street)
+  sun: { south: 0.72, lift: 0.62, setLen: 6.9 },       // how far south of overhead the sun stands (0 = shadows only along the street)
   shadows: {
     box: 70,                 // metres: the shadow box around the car (square)
     far: 260,                // metres from the light's back plane to the far plane (buildings up to ~100 m)
@@ -123,17 +123,17 @@ export const SETTINGS = {
     wetRough: 0.22, puddleRough: 0.02,     // wet film / standing water
     wetDark: 0.7, puddleDark: 0.3,         // share of brightness lost when wet / in puddles
     puddleThresholdDry: 1.05, puddleThresholdWet: 0.4,   // noise level that holds water (falls as wet rises)
-    reflectGain: 1.35, reflectFilm: 0.2,   // mirror strength: puddles = 1, damp film = this share
+    reflectGain: 2.0, reflectFilm: 0.6,   // mirror strength: puddles = 1, damp film = this share
     grainSlope: 0.5,                       // asphalt grain bump strength
     // m22 surface life: broad tone drift, rubbered wheel-lane darkening, oil drips, patch contrast, sealed seams; pavement soot/damp streaks; kerb lip highlight; paint wear
     toneVar: 0.85, tyreDark: 0.75, oil: 1.0, patchGain: 2.1, seam: 0.0, asphLift: 2.4, pavGrime: 0.38, pavStain: 0.3, kerbFace: 0.72, kerbLip: 1.45,
     paintWear: 0.85, paintScuff: 0.6,
     paintNight: 0.34,                                   // road1: night lift of the road paint, in the paint's own colour (white / yellow), under the bloom threshold
-    smearLo: 0.55, smearHi: 1.6, smearGain: 2.6,        // road1: wet-road mirror keeps only what is brighter than smearLo (lamps, lit windows, neon); full at smearHi; gain makes up for the cut
+    smearLo: 0.2, smearHi: 0.9, smearGain: 4.2,        // road1: wet-road mirror keeps only what is brighter than smearLo (lamps, lit windows, neon); full at smearHi; gain makes up for the cut
     pavementWetDark: 0.78, pavementWetRough: 0.5,
   },
   // ---- coloured light spill from neon / lamps onto the wet ground (m19) ----
-  spill: { gain: 1.0, colourGain: 0.55, radius: 4.2, maxDist: 70 },
+  spill: { gain: 1.7, colourGain: 0.7, radius: 6.0, maxDist: 70 },
   // ---- fake light streaks (low only from m19) ----
   streaks: { gain: 4.5, width: 0.7, maxDist: 150, fadeFrom: 70, limit: 2600, smear: 1.25, ripple: 1.0 },
   // ---- dirt at the base of walls and kerbs ----
@@ -271,8 +271,8 @@ export const SETTINGS = {
       [6,    0xff9ab4, 0.45, 1.00, 1.10, 0xffb0a0, 0.30],   // dawn: rosy peach, pale mist in the street
       [8,    0xb4d4f0, 0.35, 1.00, 1.25, 0xdfeaf2, 0.00],   // morning: clean blue-white, no mist
       [16,   0xb4d4f0, 0.35, 1.00, 1.25, 0xdfeaf2, 0.00],
-      [18,   0xf0906a, 0.40, 1.10, 1.10, 0xff8a60, 0.30],   // sunset: hot pink-orange
-      [19.5, 0x9a4a6a, 0.50, 1.10, 1.05, 0xc05a60, 0.32],   // dusk: magenta
+      [18.3, 0xe8a888, 0.30, 1.10, 1.10, 0xf0a880, 0.12],   // sunset: soft peach haze, thin warm mist (look2c: no saturated orange wash)
+      [19.7, 0x9a4a6a, 0.50, 1.10, 1.05, 0xc05a60, 0.32],   // dusk: magenta
       [21,   0x1c2744, 0.50, 1.00, 1.00, 0x5a4a78, 0.22],
       [24,   0x1c2744, 0.50, 1.00, 1.00, 0x5a4a78, 0.22],
     ],
@@ -285,11 +285,11 @@ export const SETTINGS = {
   grade: {
     // one look per palette; blended by the clock with the same key hours as daycycle.js. exposure/sat/contrast, shadow tint (added in the darks),
     // highlight tints (cool = the blue-ish brights, warm = the orange-ish brights), split = strength of both tints, vig = vignette strength
-    keys: [[0, 'night'], [4.5, 'night'], [6, 'sunrise'], [8, 'day'], [16, 'day'], [18, 'sunset'], [19.5, 'dusk'], [21, 'night'], [24, 'night']],
+    keys: [[0, 'night'], [4.5, 'night'], [6, 'sunrise'], [8, 'day'], [16, 'day'], [18.3, 'sunset'], [19.7, 'dusk'], [21, 'night'], [24, 'night']],
     looks: {
-      night:   { exposure: 1.25, sat: 1.05, contrast: 1.12, shadow: [0.015, 0.0, 0.09], cool: [0.0, 0.11, 0.17], warm: [0.2, 0.0, 0.12], split: 1.0, vig: 0.04 },
+      night:   { exposure: 1.6, sat: 1.05, contrast: 1.12, shadow: [0.015, 0.0, 0.09], cool: [0.0, 0.11, 0.17], warm: [0.2, 0.0, 0.12], split: 1.0, vig: 0.04 },
       dusk:    { exposure: 1.35, sat: 1.04, contrast: 1.1, shadow: [0.05, 0.0, 0.07], cool: [0.0, 0.05, 0.1], warm: [0.16, 0.06, 0.0], split: 1.0, vig: 0.04 },
-      sunset:  { exposure: 1.15, sat: 1.04, contrast: 1.05, shadow: [0.03, 0.01, 0.045], cool: [0.0, 0.02, 0.04], warm: [0.09, 0.04, -0.02], split: 1.0, vig: 0.03 },
+      sunset:  { exposure: 1.3, sat: 1.08, contrast: 1.12, shadow: [-0.01, 0.012, 0.05], cool: [0.0, 0.03, 0.06], warm: [0.07, 0.035, -0.02], split: 1.0, vig: 0.03 },
       sunrise: { exposure: 1.1, sat: 1.05, contrast: 1.06, shadow: [0.03, 0.0, 0.05], cool: [0.0, 0.03, 0.05], warm: [0.1, 0.05, 0.0], split: 1.0, vig: 0.03 },
       day:     { exposure: 1.45, sat: 1.1, contrast: 1.1, shadow: [0.025, 0.012, 0.0], cool: [0.0, 0.0, 0.0], warm: [0.075, 0.042, -0.04], split: 1.0, vig: 0.02 },
     },

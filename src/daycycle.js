@@ -12,7 +12,7 @@ import { weather } from './weather.js';
 import { SETTINGS } from './settings.js';
 
 // keyframes: [hour, palette]. Blended linearly between neighbours (smoothstepped), wraps at 24.
-const KEYS = [[0, night], [4.5, night], [6, sunrise], [8, day], [16, day], [18, sunset], [19.5, dusk], [21, night], [24, night]];
+const KEYS = [[0, night], [4.5, night], [6, sunrise], [8, day], [16, day], [18.3, sunset], [19.7, dusk], [21, night], [24, night]];
 
 const q = new URLSearchParams(location.search);
 const pinned = q.has('t') && isFinite(parseFloat(q.get('t')));
@@ -75,7 +75,7 @@ export function updateDayCycle(dt) {
   const h = state.hour;
   blend(h);
   // sun rises east (+x) at 06:00, peaks at noon, sets west at 18:00; moon is exactly opposite
-  const a = (h - 6) / 12 * Math.PI;
+  const a = h <= 12 ? (h - 6) / 12 * Math.PI : Math.PI / 2 + (h - 12) / SETTINGS.sun.setLen * Math.PI / 2;   // look2c: afternoon arc is longer (sets ~18:50) so dusk has a low warm sun, long shadows
   state.sunDir.set(Math.cos(a), Math.sin(a) * SETTINGS.sun.lift, SETTINGS.sun.south * (0.3 + 0.7 * Math.max(0, Math.sin(a)))).normalize();  // December sun stands to the south: shadows fall across the street
   state.moonDir.set(-Math.cos(a), -Math.sin(a) * SETTINGS.sun.lift, -SETTINGS.sun.south * (0.3 + 0.7 * Math.max(0, Math.sin(a)))).normalize();
   state.sunUp = Math.max(0, state.sunDir.y); state.moonUp = Math.max(0, state.moonDir.y);
@@ -93,7 +93,7 @@ export function updateDayCycle(dt) {
   }
   fog.color.copy(cur.fogColor); fog.near = cur.fogNear; fog.far = cur.fogFar;
   // sun + sky: by day the directional sun does the work and the sky fill is lower, so shadows have contrast; the environment map adds soft bounce on EVERY kit material
-  const LT = SETTINGS.light, dayW = smooth(Math.min(1, Math.max(0, (state.sunDir.y + 0.02) / 0.2))), lowSun = smooth(Math.min(1, Math.max(0, (state.sunDir.y + 0.1) / 0.12))), hs = 1 - (1 - LT.hemiDay) * lowSun;   // the sky fill drops as soon as the sun clears the horizon, so golden-hour shadows are deep
+  const LT = SETTINGS.light, dayW = smooth(Math.min(1, Math.max(0, (state.sunDir.y + 0.02) / 0.2))), lowSun = smooth(Math.min(1, Math.max(0, (state.sunDir.y + 0.1) / 0.5))), hs = 1 - (1 - LT.hemiDay) * lowSun;   // the sky fill drops as soon as the sun clears the horizon, so golden-hour shadows are deep
   hemi.color.copy(cur.hemiSky); hemi.groundColor.copy(cur.hemiGround); hemi.intensity = cur.hemiInt * hs;
   cur.lightInt *= 1 + (LT.sunDay - 1) * dayW;
   if (sceneRef.environment) sceneRef.environmentIntensity = (LT.envNight + (LT.envDay - LT.envNight) * dayW) * (1 - 0.35 * wt);

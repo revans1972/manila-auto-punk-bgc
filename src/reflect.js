@@ -137,16 +137,16 @@ function collectHide() {
 // nearest coloured light sources spill light on the wet ground (8 slots in the ground shader)
 let spillT = 0; const spillTmp = [];
 function updateSpill(camera, wet, lights, uniforms) {
-  const S = SETTINGS.spill; uniforms.uSpillK.value = wet > 0.03 ? S.gain * lights : 0;
+  const S = SETTINGS.spill; uniforms.uSpillK.value = lights > 0.03 ? S.gain * lights : 0;   // look2c: neon and lamp light lands on the ground when it is dry too (wet makes it stronger in the shader)
   if (uniforms.uSpillK.value <= 0) return;
   const now = performance.now(); if (now - spillT < 250) return; spillT = now;
   const cx = camera.position.x, cz = camera.position.z; spillTmp.length = 0;
   for (const q of glows) { if (q[8] < 0.3) continue; const dx = q[0] - cx, dz = q[2] - cz, d2 = dx * dx + dz * dz; if (d2 < S.maxDist * S.maxDist) spillTmp.push([d2 - 40 * (q[5] + q[6] + q[7]) * q[8], q]); }
   spillTmp.sort((a, b) => a[0] - b[0]);
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 16; i++) {   // look2c: 16 slots (was 8); only the first 8 feed the rain-in-the-light code
     const q = spillTmp[i] && spillTmp[i][1], P = uniforms.uSpillP.value[i], C = uniforms.uSpillC.value[i];
-    const E = rainEmitters[i]; if (!q) { C.set(0, 0, 0); E.y = -999; continue; }
-    E.x = q[0]; E.y = q[1]; E.z = q[2]; E.h = q[3]; E.r = q[5] * q[8]; E.g = q[6] * q[8]; E.b = q[7] * q[8];
+    const E = i < 8 ? rainEmitters[i] : null; if (!q) { C.set(0, 0, 0); if (E) E.y = -999; continue; }
+    if (E) { E.x = q[0]; E.y = q[1]; E.z = q[2]; E.h = q[3]; E.r = q[5] * q[8]; E.g = q[6] * q[8]; E.b = q[7] * q[8]; }
     P.set(q[0], -q[2], S.radius * (0.7 + 0.1 * Math.min(q[4], 6)), 0); C.set(q[5] * q[8], q[6] * q[8], q[7] * q[8]).multiplyScalar(S.colourGain);
   }
 }

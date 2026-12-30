@@ -1,6 +1,7 @@
 // Slice street detail (card m12): manhole covers, tactile kerb-ramp slabs and a few market stalls with tarps.
 // Everything sits on the pavement or road of the slice only; counts, sizes and colours are SETTINGS.props.
 import * as T from '../vendor/three.module.min.js';
+import { Q } from './quality.js';
 import { D, ground, roadWidth, roadDist, hitsBuilding, addHard } from './world.js';
 import { inSlice } from './streetkit.js';
 import { registerTint } from './daycycle.js';
@@ -50,6 +51,7 @@ export function addSliceProps(scene, ctx) {
   const holeTex = M.manholeTexture();
   const holeMat = new T.MeshStandardMaterial({ map: holeTex, transparent: true, alphaTest: 0.5, roughness: 0.55, metalness: 0.3, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
   registerTint(holeMat, 0xffffff);
+  if (holeTex.userData && holeTex.userData.bump) { holeMat.bumpMap = holeTex.userData.bump; holeMat.bumpScale = 3.0; }   // look2c: raised cast frame, cut grooves
   const holeGeo = new T.PlaneGeometry(1, 1); holeGeo.rotateX(-Math.PI / 2);
   const holeMesh = decalMesh(holeGeo, holeMat, holes);   // look3: one tile-culled mesh (decals.js)
 
@@ -75,13 +77,13 @@ export function addSliceProps(scene, ctx) {
   const rampMesh = decalMesh(rampGeo, rampMat, ramps);
 
   // ---- market stalls with tarps along the slice street ----
-  const stalls = [], tarps = [], ST = P.stalls, names = SETTINGS.infill.roads;
+  const stalls = [], tarps = [], ST = P.stalls, STN = ST.count * (Q.cfg && Q.cfg.tier === 'high' ? 2 : 1), names = SETTINGS.infill.roads;
   for (const r of D.R) {
     if (!names.includes(r.n) || WALK.test(r.t)) continue;
     const hw = roadWidth(r) / 2; let n = 0;
-    for (let i = 0; i < r.p.length - 1 && stalls.length < ST.count; i++) {
+    for (let i = 0; i < r.p.length - 1 && stalls.length < STN; i++) {
       const a = r.p[i], b = r.p[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L;
-      for (let d = 10 + rng() * 8; d < L - 6 && stalls.length < ST.count; d += ST.spacing * (0.8 + 0.4 * rng()), n++) {
+      for (let d = 10 + rng() * 8; d < L - 6 && stalls.length < STN; d += ST.spacing * (0.8 + 0.4 * rng()), n++) {
         const side = n % 2 ? 1 : -1, cx = a[0] + ux * d, cy = a[1] + uy * d;
         if (!inSlice(cx, cy) || nearJ(cx, cy, 14)) continue;
         const off = hw + 1.0 + ST.depth / 2 + 0.05, px = cx - uy * off * side, py = cy + ux * off * side;

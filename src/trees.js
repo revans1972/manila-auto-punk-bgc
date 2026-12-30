@@ -34,7 +34,7 @@ export function treeAtlas() {
   for (let k = 0; k < 150; k++) {
     const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * 100, px = 128 + Math.cos(a) * r * 0.4, py = 128 + Math.sin(a) * r * 0.4;
     const out = r / 100, ang = a + (rng() - 0.5) * 0.9, len = 26 + rng() * 22;
-    leaf(px, py, len, 5 + rng() * 4, ang, shade([70, 140, 52], 0.55 + 0.6 * out * (0.7 + 0.5 * rng())));
+    leaf(px, py, len, 5 + rng() * 4, ang, shade([70 + rng() * 55, 142 - rng() * 28, 48 + rng() * 14], 0.5 + 0.7 * out * (0.7 + 0.5 * rng())));   // look2c: leaf hue varies (yellow-green to blue-green), so a crown is never one plastic green
   }
   x.restore();
   // palm frond: vertical, midrib up the middle, drooping leaflet pairs, shorter towards the tip
@@ -217,6 +217,16 @@ function treeMaterial() {
   const m = new T.MeshStandardMaterial({ map: treeAtlas(), vertexColors: true, alphaTest: 0.5, side: T.DoubleSide, roughness: 0.88, metalness: 0 });
   registerTint(m, 0xffffff, SETTINGS.night.treeGain); m.emissive.set(SETTINGS.colours.treeDark); registerLight(m, 0.18);
   m.onBeforeCompile = sh => {
+    // look2c LIGHT THROUGH LEAVES: a leaf has thin tissue, so when the sun is BEHIND it (camera looks toward the sun) it glows yellow-green; sun side face-on stays as lit.
+    // Strength follows the sun height (uSun.w), is broken up by a per-leaf noise so it is not a smooth sheet, and is added as emission (no extra light, no extra pass).
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uSun;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        {
+          vec3 Vv = normalize( vViewPosition ), Ls = normalize( ( viewMatrix * vec4( uSun.xyz, 0.0 ) ).xyz );
+          float tn = 0.55 + 0.45 * fract( sin( dot( floor( vMapUv * 90.0 ), vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
+          float glow = clamp( dot( normalize( -vViewPosition ), Ls ), 0.0, 1.0 );   // camera looks toward the sun
+          totalEmissiveRadiance += diffuseColor.rgb * vec3( 1.6, 1.5, 0.55 ) * uSun.w * pow( glow, 2.2 ) * tn * 1.1;
+        }`);
     sh.uniforms.uTime = clock; sh.uniforms.uWind = wind; sh.uniforms.uSun = sunU;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aSway;\nuniform float uTime;\nuniform float uWind;\nuniform vec4 uSun;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>

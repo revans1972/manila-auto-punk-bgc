@@ -68,6 +68,15 @@ export function patchTexture() { // repair patches, cracks (canvas), puddle-mask
     const n = 6 + (rnd() * 10 | 0); for (let k = 0; k < n; k++) { a += (rnd() - 0.5) * 1.2; px = Math.max(1, Math.min(S - 2, px + Math.cos(a) * (6 + rnd() * 12))); py = Math.max(1, Math.min(S - 2, py + Math.sin(a) * (6 + rnd() * 12))); x.lineTo(px, py); }
     x.stroke();
   }
+  // look2c: asphalt that is lived in. tar-sealed crack lines (dark, wider, a bright rim of fresh bitumen is NOT drawn: it stays matt), long cracks along the lane, small alligator-crack clusters,
+  // pothole-edge patches with a crisp saw-cut seam. Tone values are the same 0..255 scale (128 = clean asphalt); the normal slope of this map is also read as a bump in ground.js.
+  const walk = (px, py, a0, n, step, jit, lw, tone) => { x.strokeStyle = `rgb(${tone},${tone},${tone})`; x.lineWidth = lw; x.beginPath(); x.moveTo(px, py); let a = a0;
+    for (let k = 0; k < n; k++) { a += (rnd() - 0.5) * jit; px += Math.cos(a) * step * (0.6 + rnd() * 0.8); py += Math.sin(a) * step * (0.6 + rnd() * 0.8); px = (px + S) % S; py = (py + S) % S; x.lineTo(px, py); } x.stroke(); };
+  for (let i = 0; i < 7; i++) walk(rnd() * S, rnd() * S, (rnd() < 0.5 ? 0 : Math.PI / 2) + (rnd() - 0.5) * 0.5, 30 + (rnd() * 25 | 0), 9, 0.5, 2.2 + rnd() * 1.4, 84 + (rnd() * 12 | 0));   // long sealed cracks, mostly along / across the lanes
+  for (let i = 0; i < 6; i++) { const cx = rnd() * S, cy = rnd() * S;   // alligator clusters: a small web of short cracks
+    for (let k = 0; k < 14; k++) walk(cx + (rnd() - 0.5) * 34, cy + (rnd() - 0.5) * 34, rnd() * 6.28, 3, 5, 1.6, 0.9, 96 + (rnd() * 10 | 0)); }
+  for (let i = 0; i < 5; i++) { const w = 18 + rnd() * 40, h = 10 + rnd() * 26, px = rnd() * (S - w), py = rnd() * (S - h);   // saw-cut patches: a darker, smoother fill with a sharp seam
+    x.fillStyle = 'rgb(104,104,106)'; x.fillRect(px, py, w, h); x.strokeStyle = 'rgb(70,70,72)'; x.lineWidth = 1.8; x.strokeRect(px, py, w, h); }
   const src = x.getImageData(0, 0, S, S).data, d = new Uint8Array(S * S * 4);
   const p1 = valueNoise(6, S, rnd), p2 = valueNoise(14, S, rnd), p3 = valueNoise(40, S, rnd);
   for (let i = 0; i < S * S; i++) {

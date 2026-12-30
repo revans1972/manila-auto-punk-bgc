@@ -15,6 +15,7 @@ import { kitFrontDist, inSlice } from './streetkit.js';
 import * as M from './props-models.js';
 import { addSliceProps, sliceTrees, pickKind } from './slice-props.js';
 import { plantTrees } from './trees.js';
+import { cableStyleAt, spanGeos, poleGear } from './cables.js';
 
 const WALK = /footway|path|steps|pedestrian/;
 const WIDE = /primary|secondary|tertiary/;
@@ -317,7 +318,8 @@ export function addStreetProps(scene) {
   // ---- overhead cables between nearby lamp poles ----
   const cableGeos = [];
   const CABLES = S.cables || 'none';   // per-district overhead cables (settings.js): 'none' (BGC) | 'few' (Makati) | 'spaghetti' (old Manila)
-  const keepCable = k => CABLES === 'spaghetti' || (CABLES === 'few' && (k % 4) === 0);
+  const keepCable = k => CABLES === 'spaghetti' || (CABLES === 'few' && (k % 4) === 0);   // (global fall-back; the per-district rule is in cables.js)
+  const gear = { steel: [], wood: [], white: [] };
   const poleTops = lamps.map(m => {
     const p = new T.Vector3();
     p.setFromMatrixPosition(m);
@@ -354,17 +356,15 @@ export function addStreetProps(scene) {
     // add a little randomness for "tangle"
     const c1 = new T.Vector3().lerpVectors(a, b, 0.25); c1.y -= 0.3 + rng() * 0.6; c1.x += (rng() - 0.5) * 1.5; c1.z += (rng() - 0.5) * 1.5;
     const c2 = new T.Vector3().lerpVectors(a, b, 0.75); c2.y -= 0.3 + rng() * 0.6; c2.x += (rng() - 0.5) * 1.5; c2.z += (rng() - 0.5) * 1.5;
-    const strands = inSlice(a.x, -a.z) ? [[0, 0, 0], [0.13, -0.1, 0.07], [-0.11, -0.04, -0.09]] : [[0, 0, 0]];   // in the slice the cable is a bundle of three strands
-    for (const [ox, oy, oz] of strands) {
-      const off = new T.Vector3(ox, oy, oz), pts = [a, c1, mid, c2, b].map(p => p.clone().add(off));
-      if (keepCable(i)) cableGeos.push(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 6, 0.035, 4, false));
-    }
+    const style = cableStyleAt(a.x, -a.z);   // look2c: BGC none, Makati few, old Manila spaghetti (cables.js)
+    if (style !== 'none') for (const g of spanGeos(a, b, style, i, rng)) cableGeos.push(g);
   }
 
+  poleTops.forEach((p, i) => { const st = cableStyleAt(p.x, -p.z); if (st === 'none') return; const g = poleGear(p, st, i, rng); gear.steel.push(...g.steel); gear.wood.push(...g.wood); gear.white.push(...g.white); });
   // card m13: thin catenary bundles across the street between lamp poles (slice only)
   const CB = S.detail.cables;
-  if (CB.cross && CABLES !== 'none') for (let i = 0; i < poleTops.length; i++) {
-    const a = poleTops[i]; if (!inSlice(a.x, -a.z)) continue;
+  if (CB.cross) for (let i = 0; i < poleTops.length; i++) {
+    const a = poleTops[i]; if (!inSlice(a.x, -a.z) || cableStyleAt(a.x, -a.z) === 'none') continue;
     let best = null, bd = 1e9;
     for (let j = 0; j < poleTops.length; j++) { if (j === i) continue; const b = poleTops[j], d = Math.hypot(a.x - b.x, a.z - b.z); if (d > CB.crossMin && d < CB.crossMax && d < bd) { bd = d; best = j; } }
     if (best == null || best < i) continue;
@@ -451,6 +451,9 @@ export function addStreetProps(scene) {
   addSliceProps(scene, { lamps, trees, bollards, bins, stops });
   addKnockProps(scene, { lamps, trees, stops });
 
+  for (const [list, col, rough, met] of [[gear.steel, 0x8a8f94, 0.6, 0.5], [gear.wood, 0x3a2a1e, 0.9, 0], [gear.white, 0xe6e2d6, 0.4, 0]]) {   // look2c pole furniture
+    if (!list.length) continue; const m = new T.MeshStandardMaterial({ color: col, roughness: rough, metalness: met }); registerTint(m, col); const me = new T.Mesh(mergeGeometries(list), m); me.name = 'pole-gear'; scene.add(me);
+  }
   if (cableGeos.length) {
     const cabMat = new T.MeshStandardMaterial({ color: S.colours.cable, roughness: 0.9 });
     registerTint(cabMat, S.colours.cable);

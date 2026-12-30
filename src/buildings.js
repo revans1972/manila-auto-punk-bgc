@@ -31,9 +31,13 @@ export function addBuildings(scene, spawn) {
     if (area < 0) poly.reverse();
     if (poly.length > 1 && poly[0][0] === poly[poly.length - 1][0] && poly[0][1] === poly[poly.length - 1][1]) poly.pop();
     const cx = poly.reduce((a, q) => a + q[0], 0) / poly.length, cy = poly.reduce((a, q) => a + q[1], 0) / poly.length;
-    const gy = ground(cx, cy) - 0.4;                 // sink the base a little: slopes never show a gap
+    const gyC = ground(cx, cy) - 0.4;                 // sink the base a little: slopes never show a gap (the slice's street-kit fronts follow the ground bay by bay)
     const id = b.id || i + 1, rng = mulberry32(Math.imul(id, 2654435761));
     const kit = planKit(id, poly, b.h);   // street-level kit facades inside the slice (streetkit.js)
+    // look3 (walls.py: 'floating' 128 faces up to 5.5 m, 'sunk' 345 up to 6.4 m - a slit of sky under a tower on a hill, a buried shop front): the base is the HIGHEST ground under the footprint, so the
+    // ground floor is never buried, and facades.js drops a painted-concrete plinth down to the lowest ground under each wall (same rule for every building, no street kit).
+    let gMax = gyC + 0.4; for (let k = 0; k < poly.length; k++) { const q = poly[k], r = poly[(k + 1) % poly.length], m = Math.max(1, Math.ceil(Math.hypot(r[0] - q[0], r[1] - q[1]) / 3)); for (let i = 0; i < m; i++) gMax = Math.max(gMax, ground(q[0] + (r[0] - q[0]) * i / m, q[1] + (r[1] - q[1]) * i / m)); }   // every 3 m along every wall
+    const gy = kit ? gyC : gMax - 0.4;
     const h = kit ? kit.h : b.h, slice = inSlice(cx, cy);
     const d = { id, poly, cx, cy, gy, h, kit, tag: b.t, slice, sites: wallSites(poly, kit), type: facadeType(id, poly, h, b.t) };
     descs.push(d);
@@ -65,6 +69,16 @@ export function addBuildings(scene, spawn) {
       }
     }
   });
+  // look3 (walls.py 'zfight'): two buildings whose walls lie in the same plane and overlap (a duplicate or touching footprint) draw the same depth - the wall flickers. The later building's
+  // footprint is grown 20 cm (at the far wall) about its centre, so its face stands proud of the other and always wins the depth test (the street, ground and roof lines do not move visibly).
+  { const planes = new Map(), PK = (nx, ny, c) => Math.round(nx * 50) + ',' + Math.round(ny * 50) + ',' + Math.round(c * 12);   // same normal (0.02), same offset (8 cm)
+    let grown = 0;
+    for (const d of descs) { const n = d.poly.length; let hit = false;
+      for (let e = 0; e < n && !hit; e++) { const A = d.poly[e], B = d.poly[(e + 1) % n], L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < 2) continue; const nx = (B[1] - A[1]) / L, ny = -(B[0] - A[0]) / L, c = nx * A[0] + ny * A[1], k = PK(nx, ny, c);
+        const lst = planes.get(k); if (lst) { const t0 = (A[0] * -ny + A[1] * nx), t1 = (B[0] * -ny + B[1] * nx); for (const o of lst) { if (o.d === d) continue; const ov = Math.min(Math.max(t0, t1), Math.max(o.t0, o.t1)) - Math.max(Math.min(t0, t1), Math.min(o.t0, o.t1)); if (ov > 1) { hit = true; break; } } } }
+      if (hit) { const r = Math.sqrt(Math.max(4, d.poly.reduce((m, q) => Math.max(m, (q[0] - d.cx) ** 2 + (q[1] - d.cy) ** 2), 0))), f = 1 + 0.2 / r; for (const q of d.poly) { q[0] = d.cx + (q[0] - d.cx) * f; q[1] = d.cy + (q[1] - d.cy) * f; } grown++; }
+      for (let e = 0; e < n; e++) { const A = d.poly[e], B = d.poly[(e + 1) % n], L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < 2) continue; const nx = (B[1] - A[1]) / L, ny = -(B[0] - A[0]) / L, k = PK(nx, ny, nx * A[0] + ny * A[1]); (planes.get(k) || planes.set(k, []).get(k)).push({ d, t0: A[0] * -ny + A[1] * nx, t1: B[0] * -ny + B[1] * nx }); } }
+    if (grown) console.log('[buildings] ' + grown + ' coplanar duplicate footprint(s) grown'); }
   if (darkFeatureGeos.length) scene.add(new T.Mesh(mergeGeometries(darkFeatureGeos), darkMat));
   glowGeos.forEach((list, k) => { if (list.length) scene.add(new T.Mesh(mergeGeometries(list), GLOW[k])); });
   if (lightPos.length) {
@@ -85,7 +99,8 @@ export function addBuildings(scene, spawn) {
   loadAround(spawn.x, -spawn.y);   // everything near the spawn is there before the first frame; the rest streams in (tiles.js)
   flushRoofDetail(scene);
   initTileStreaming();
-  window.__loadAllTiles = loadAllTiles; window.__tileMeshes = tileMeshes; window.__tiles = tileDebug; window.__btypes = () => descs.map(d => ({ id: d.id, type: d.type, x: d.cx, y: d.cy, h: d.h, gy: d.gy, slice: d.slice }));   // check scripts
+  window.__loadAllTiles = loadAllTiles; window.__tileMeshes = tileMeshes; window.__tiles = tileDebug; window.__wallDesc = () => descs.map(d => ({ id: d.id, poly: d.poly, gy: d.gy, h: d.h, type: d.type, slice: d.slice, kit: !!d.kit }));   // look3: check/walls.py
+  window.__btypes = () => descs.map(d => ({ id: d.id, type: d.type, x: d.cx, y: d.cy, h: d.h, gy: d.gy, slice: d.slice }));   // check scripts
 
   buildKit(scene);
   for (const ss of signSites) ss.tile = ss.d.tile;

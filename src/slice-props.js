@@ -8,6 +8,7 @@ import { SETTINGS } from './settings.js';
 import { mulberry32 } from './geom.js';
 import * as M from './props-models.js';
 import { addStreetWear } from './street-wear.js';
+import { decalMesh } from './decals.js';
 
 const WALK = /footway|path|steps|pedestrian/;
 
@@ -22,7 +23,7 @@ export function addSliceProps(scene, ctx) {
     if (WALK.test(r.t)) continue;
     r.p.forEach((q, i) => { const key = Math.round(q[0]) + ',' + Math.round(q[1]); const e = arms.get(key) || { x: q[0], y: q[1], n: 0, list: [] }; e.n += (i === 0 || i === r.p.length - 1) ? 1 : 2; e.list.push([r, i]); arms.set(key, e); });
   }
-  const junctions = [...arms.values()].filter(e => e.n >= 3 && inSlice(e.x, e.y));
+  const junctions = [...arms.values()].filter(e => e.n >= 3);   // look3: every junction of the map (was the slice's)
   const nearJ = (x, y, r) => junctions.some(j => Math.hypot(j.x - x, j.y - y) < r);
 
   const place = (list, x, y, rotY, sc = 1, lift = 0.05) => { dummy.position.set(x, ground(x, y) + lift, -y); dummy.rotation.set(0, rotY, 0); dummy.scale.set(sc, sc, sc); dummy.updateMatrix(); list.push(dummy.matrix.clone()); };
@@ -37,7 +38,7 @@ export function addSliceProps(scene, ctx) {
       const a = r.p[i], b = r.p[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L;
       for (let d = MH.spacing - acc; d < L; d += MH.spacing, k++) {
         const cx = a[0] + ux * d, cy = a[1] + uy * d;
-        if (!inSlice(cx, cy) || nearJ(cx, cy, 11) || holes.length >= MH.limit) continue;
+        if (nearJ(cx, cy, 11) || holes.length >= MH.limit) continue;   // look3: manholes along every street
         const onPave = k % 3 === 2, side = k % 2 ? 1 : -1, off = onPave ? hw + 1.5 : side * hw * 0.5;
         const px = cx - uy * off * (onPave ? side : 1), py = cy + ux * off * (onPave ? side : 1);
         if (onPave && (hitsBuilding(px, py) || roadDist(px, py) < 0.6 || roadDist(px, py) > 2.4 || nearKeep(px, py, 1.2))) continue;
@@ -50,7 +51,7 @@ export function addSliceProps(scene, ctx) {
   const holeMat = new T.MeshStandardMaterial({ map: holeTex, transparent: true, alphaTest: 0.5, roughness: 0.55, metalness: 0.3, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
   registerTint(holeMat, 0xffffff);
   const holeGeo = new T.PlaneGeometry(1, 1); holeGeo.rotateX(-Math.PI / 2);
-  const holeMesh = new T.InstancedMesh(holeGeo, holeMat, Math.max(1, holes.length)); holeMesh.userData.noReflect = true;
+  const holeMesh = decalMesh(holeGeo, holeMat, holes);   // look3: one tile-culled mesh (decals.js)
 
   // ---- tactile kerb-ramp slabs: both kerbs of every slice junction arm, just before the crossing ----
   const ramps = [], RP = P.ramps;
@@ -71,7 +72,7 @@ export function addSliceProps(scene, ctx) {
   const rampMat = new T.MeshStandardMaterial({ map: M.tactileTexture(), roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
   registerTint(rampMat, 0xffffff);
   const rampGeo = new T.PlaneGeometry(RP.width, RP.depth); rampGeo.rotateX(-Math.PI / 2);
-  const rampMesh = new T.InstancedMesh(rampGeo, rampMat, Math.max(1, ramps.length)); rampMesh.userData.noReflect = true;
+  const rampMesh = decalMesh(rampGeo, rampMat, ramps);
 
   // ---- market stalls with tarps along the slice street ----
   const stalls = [], tarps = [], ST = P.stalls, names = SETTINGS.infill.roads;
@@ -98,7 +99,8 @@ export function addSliceProps(scene, ctx) {
   for (const m of stalls) addHard(m.elements[12], -m.elements[14], 1.1, 'stall');   // market stall: table and tarp posts
   stalls.forEach((m, i) => { stallMesh.setMatrixAt(i, m); tarpMesh.setMatrixAt(i, m); tarpMesh.setColorAt(i, col.set(ST.tarps[i % ST.tarps.length])); });
 
-  for (const [mesh, list] of [[holeMesh, holes], [rampMesh, ramps], [stallMesh, stalls], [tarpMesh, stalls]]) {
+  if (holes.length) scene.add(holeMesh); if (ramps.length) scene.add(rampMesh);
+  for (const [mesh, list] of [[stallMesh, stalls], [tarpMesh, stalls]]) {
     mesh.count = list.length; list.forEach((m, i) => mesh.setMatrixAt(i, m)); mesh.instanceMatrix.needsUpdate = true;
     if (mesh === tarpMesh) { stalls.forEach((m, i) => tarpMesh.setColorAt(i, col.set(ST.tarps[i % ST.tarps.length]))); if (tarpMesh.instanceColor) tarpMesh.instanceColor.needsUpdate = true; }
     mesh.computeBoundingSphere && mesh.computeBoundingSphere();

@@ -20,7 +20,7 @@ import { STYLES, pickType } from '../data/building-styles.js';
 import { mulberry32 } from './geom.js';
 import { onTick, registerLight } from './daycycle.js';
 import { camera } from './camera.js';
-import { D, roadDist } from './world.js';
+import { D, roadDist, ground } from './world.js';
 
 const TS = 256, COLS = 8, ROWS = 6;          // atlas: 8 x 6 tiles of 256 px
 const CHUNK = 128, NEAR_R = 110, NEAR_TRIS = 9000;   // map chunk (m), near-detail radius (m), near triangles allowed per chunk
@@ -588,6 +588,8 @@ export const sinkTris = sink => sink.far.tris + sink.near.tris;
 /** Build every wall + the roof of one building into `sink`. poly: CCW map-metre footprint; h: total height; kit: streetkit plan (edges the kit builds are skipped);
  *  slice: inside the street-kit slice (keeps the old flat roof level, its roof clutter comes from detail.js).
  *  Returns { sites (sign sites on the ground band), pod (ground band height), type, setback: {y1, topPoly} | null, topY, roofY (world) } */
+const PLINTH = [0.30, 0.30, 0.28];   // look3: weathered grey board-marked concrete (linear colour), the retaining plinth under a building on a hill - not the pastel of the wall above
+const WALL_LOG = new URLSearchParams(location.search).has('walls') ? (window.__facadeLog = []) : null;   // look3: off in the normal game
 export function addFacade({ id, poly, gy, h, kit, tag, cx, cy, sink, slice }) {
   const rng = typeRng(id);
   const type = pickType(tag, h, polyArea(poly), rng()), S = STYLES[type]; facadeStats.types[type]++;
@@ -608,7 +610,13 @@ export function addFacade({ id, poly, gy, h, kit, tag, cx, cy, sink, slice }) {
 
   const edgeBand = (A, B, ya, yb, tile, bayW, tileBays, floorH, tileFloors, lit, e, wc = wallC) => {
     const L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < 0.2 || yb - ya < 0.1) return;
-    const dx = B[0] - A[0], dy = B[1] - A[1], nx = dy / L, nz = dx / L, nb = Math.max(1, Math.round(L / bayW)), fl = floorH ? Math.max(1, Math.round((yb - ya) / floorH)) : 1;
+    const dx = B[0] - A[0], dy = B[1] - A[1], nx = dy / L, nz = dx / L; let fl = floorH ? Math.max(1, Math.round((yb - ya) / floorH)) : 1;
+    let nb = Math.max(1, Math.round(L / bayW));
+    // look3 (walls.py 'squeezed_window'): a wall under 0.6 of a bay used to squeeze one whole bay into it (windows half width). Now an upper floor of such a wall under 6 m is blank painted render
+    // (a narrow end wall is exactly that in real life) and a shop front is cropped at the wall edge at its true scale instead of being squashed.
+    if (L >= 1.5 && L < 0.6 * bayW) { if (floorH && L < 6) tile = 'paint'; else nb = L / bayW; }   // under 6 m: a blank narrow end wall; wider: the tile is cropped at its true scale
+    if (floorH && yb - ya < 0.7 * floorH) fl = (yb - ya) / floorH;   // a band thinner than a floor (a mall's 2.5 m top strip) is cropped at the true floor scale, not squashed to one whole floor
+    if (WALL_LOG) WALL_LOG.push({ id, e, A, B, L, ya, yb, tile, bayW, tileBays, floorH, tileFloors, nb, fl, lit, gy });   // look3: ?walls=1 - check/walls.py reads every band (stretch, density, ground-floor tile)
     const u1 = nb / tileBays - 1e-4, v1 = floorH ? fl / tileFloors - 1e-4 : 0.9999;
     const t = L < 1.5 ? 'plain' : tile, uu = L < 1.5 ? [0.5, 0.5, 0.5, 0.5] : [0, u1, u1, 0], vv = L < 1.5 ? [0.5, 0.5, 0.5, 0.5] : [0, 0, v1, v1];
     F.quad([A[0], gy + ya, -A[1]], [B[0], gy + ya, -B[1]], [B[0], gy + yb, -B[1]], [A[0], gy + yb, -A[1]], [[uu[0], vv[0]], [uu[1], vv[1]], [uu[2], vv[2]], [uu[3], vv[3]]], [nx, 0, nz], t, (seed + e * 0.137) % 1, lit, wc);
@@ -621,6 +629,8 @@ export function addFacade({ id, poly, gy, h, kit, tag, cx, cy, sink, slice }) {
     const dx = B[0] - A[0], dy = B[1] - A[1], nx = dy / L, nz = dx / L;
     if (!kitEdge) {
       sites.push({ ax: A[0], ay: A[1], bx: B[0], by: B[1], L, nx, nz });
+      if (!kit) { let lo = 0; const k = Math.max(2, Math.ceil(L / 2)); for (let i = 0; i <= k; i++) lo = Math.min(lo, ground(A[0] + (B[0] - A[0]) * i / k, A[1] + (B[1] - A[1]) * i / k) - gy);
+        if (lo < y0 - 0.12) edgeBand(A, B, Math.max(lo - 0.3, y0 - 9), y0 + 0.02, 'paint', 6.6, 2, 3.0, 2, 0, e + 120, PLINTH); }   // look3: painted-concrete plinth down to the lowest ground under this wall (no slit of sky under a building on a hill)
       edgeBand(A, B, y0, pod, gTile, S.bay * S.groundBays, S.groundBays, 0, 1, litGround, e);
     }
     if (h > pod) {

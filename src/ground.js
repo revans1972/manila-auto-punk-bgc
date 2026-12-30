@@ -627,6 +627,9 @@ export function buildGround(scene) {
   const { tex, field } = buildRaster();
   const mat = groundMaterial(tex);
   for (const [m, ts] of [[gridMesh(X0, X1, Y0, Y1, 10, mat, 0), 60], [gridMesh(-1200, 1200, -1200, 1200, 30, mat, 0.5), 200]]) { m.userData.noReflect = true; m.userData.noRoadClear = true; tileCull(m, ts); scene.add(m); } // terrain + far ground (tucked under)
+  // look3: the far ground used to stop at +-1200 m - a road end near the south edge showed the sky dome below the horizon through the haze. An outer ring of flat, clamped terrain
+  // (+-4800 m, 600 m cells, one mesh = one draw call) carries it on; vertices inside +-1200 are tucked 40 m under the real far ground, the ones on the seam sit 0.5 m under it.
+  { const ring = gridMesh(-4800, 4800, -4800, 4800, 600, mat, 0.5), P = ring.geometry.attributes.position; for (let k = 0; k < P.count; k++) { const x = P.getX(k), y = -P.getZ(k); if (Math.abs(x) < 1199 && Math.abs(y) < 1199) P.setY(k, P.getY(k) - 40); } P.needsUpdate = true; ring.geometry.computeVertexNormals(); ring.name = 'ground-ring'; ring.userData.noReflect = true; ring.userData.noRoadClear = true; ring.userData.groundLike = true; scene.add(ring); }
   addKerbs(scene, field);
   addPaint(scene);
   buildLevels(scene);

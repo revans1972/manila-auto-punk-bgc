@@ -71,18 +71,18 @@ export const SETTINGS = {
     bollard: { body: 0xd05a34, band: 0xf2f0e6, cap: 0x8a3a20 },
     bin: { body: 0x3f6a58, lid: 0x2a3d4e, band: 0xe8d58a },
     pavement: { tile: 0.6, joint: 0.02, jointDark: 0.3, tileVar: 0.07, fadeAt: 0.35 },   // paving slabs: size m, joint width m, joint darkening, slab-to-slab tone change, fade-out when slabs are < 1/fadeAt pixels
-    manholes: { spacing: 21, size: 0.82, colour: 0x2d2f33, rim: 0x6c6d70, limit: 24 },
-    ramps: { width: 1.5, depth: 0.95, farFromJunction: 9.5, colour: 0xd9b320, limit: 16 },   // tactile kerb-ramp slabs
+    manholes: { spacing: 21, size: 0.82, colour: 0x2d2f33, rim: 0x6c6d70, limit: 1500 },
+    ramps: { width: 1.5, depth: 0.95, farFromJunction: 9.5, colour: 0xd9b320, limit: 1500 },   // tactile kerb-ramp slabs
     stalls: { count: 7, spacing: 24, minLampGap: 2.6, width: 2.5, depth: 1.5, tarps: [0xd9541a, 0x0d5f8c, 0xc0122a, 0xe8a317, 0x0c7a4a, 0x6a1fc2, 0x2f9d8f], frame: 0x707880, table: 0x8a6a46, goods: [0xd9541a, 0xe8c317, 0x4a9a35, 0xc0122a, 0xf0e6c8] },
   },
   // ---- street furniture + wear (m46): benches, planter boxes, drain grates, kerb chips, patched asphalt, oily lane centres (slice only, instanced) ----
   wear: {
     bench: { spacing: 52, limit: 10, inset: 0.35, slab: 0x9b988f, wood: 0x8a5a34 },
     planter: { spacing: 38, limit: 12, inset: 0.35, box: 0xb7b4aa, rim: 0xd0cdc2, soil: 0x2f2419, leaf: 0x2f6f35, leafLight: 0x5f9f3f },
-    drain: { spacing: 22, limit: 40, w: 1.1, d: 0.46 },
-    chip: { spacing: 7, limit: 160, size: 0.4, offset: 0.2, lift: 0.17 },
-    patch: { spacing: 8, limit: 130, w: [1.8, 4.2], d: [1.0, 2.1] },
-    oil: { spacing: 3.4, limit: 520, len: 4.6, width: 0.85 },
+    drain: { spacing: 22, limit: 1500, w: 1.1, d: 0.46 },
+    chip: { spacing: 7, limit: 4000, size: 0.4, offset: 0.2, lift: 0.17 },
+    patch: { spacing: 8, limit: 4000, w: [1.8, 4.2], d: [1.0, 2.1] },
+    oil: { spacing: 3.4, limit: 12000, len: 4.6, width: 0.85 },
     lampKelvin: 2200,   // night street lamps: sodium-warm, glow/cone colours below are that colour in sRGB
   },
   // ---- quality levels (card wet): window.__game.quality = high | medium | low; ?q= pins it ----

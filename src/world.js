@@ -9,6 +9,7 @@ import { addStreetProps } from './street-props.js';
 import { SETTINGS } from './settings.js';
 import { addInfill } from './infill.js';
 import { findLots, buildLotProps } from './lots.js';
+import { addRoadEnds } from './roadends.js';
 
 const tinted = (mat, c) => { registerTint(mat, c); return mat; }; // colour follows the hour (daycycle.js)
 const TG = window.BGC.elev;
@@ -196,4 +197,5 @@ export function buildWorld(scene) {
   findLots();                             // empty blocks become parks, plazas or fenced sites (lots.js); before the ground raster
   buildGround(scene); addBuildings(scene, SETTINGS.slice.spawn); buildLotProps(scene); // ground.js: terrain, road surface, pavements, kerbs, paint; buildings.js: tiles + far skyline
   addStreetProps(scene);                  // lamps, trees, stops, bollards, bins, cables
+  addRoadEnds(scene);                     // look3: every free road end gets a barrier + sign (+ hoarding where only open ground lies behind) - roadends.js
 }

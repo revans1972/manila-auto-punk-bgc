@@ -10,6 +10,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { ground, roadWidth, roadDist, hitsBuilding, addHard } from './world.js';
 import { inSlice } from './streetkit.js';
+import { decalMesh } from './decals.js';
 import { registerTint } from './daycycle.js';
 import { SETTINGS } from './settings.js';
 import { mulberry32 } from './geom.js';
@@ -69,6 +70,7 @@ function chipTex() {
   return tex(c);
 }
 
+const ALL = () => true;   // look3: wear decals are laid along every street of the map (benches and planters stay on the slice street: modelled meshes, budget)
 export function addStreetWear(scene, ctx) {
   const W = SETTINGS.wear, rng = mulberry32(0xB3A6C1), dummy = new T.Object3D();
   const { roads, nearKeep, nearJ } = ctx;
@@ -84,7 +86,7 @@ export function addStreetWear(scene, ctx) {
     for (let i = 0; i < r.p.length - 1; i++) {
       const a = r.p[i], b = r.p[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 1) continue; const ux = (b[0] - a[0]) / len, uy = (b[1] - a[1]) / len;
       f.step = f.step || 1;
-      for (let d = 2; d < len - 2; d += f.step * (0.75 + 0.5 * rng()), k++) { const cx = a[0] + ux * d, cy = a[1] + uy * d; if (inSlice(cx, cy)) f(cx, cy, ux, uy, hw, k); }
+      for (let d = 2; d < len - 2; d += f.step * (0.75 + 0.5 * rng()) * (f.where ? 3 : 1), k++) {   /* look3: decals every 3rd as dense outside the slice street (triangle budget) */ const cx = a[0] + ux * d, cy = a[1] + uy * d; if ((f.where || inSlice)(cx, cy)) f(cx, cy, ux, uy, hw, k); }
     }
   };
   const sidePt = (cx, cy, ux, uy, off, side) => [cx - uy * off * side, cy + ux * off * side];
@@ -113,7 +115,7 @@ export function addStreetWear(scene, ctx) {
       if (roadDist(px, py) > 0.5 || taken.some(q => Math.hypot(q[0] - px, q[1] - py) < 6)) return;
       surf(L.drain, px, py, ux, uy, W.drain.w, W.drain.d, 0.065); taken.push([px, py]);
     };
-    fd.step = W.drain.spacing; seg(r, fd);
+    fd.step = W.drain.spacing; fd.where = ALL; seg(r, fd);
 
     // ---- kerb chips along the kerb top ----
     const fc = (cx, cy, ux, uy, hw2) => {
@@ -122,7 +124,7 @@ export function addStreetWear(scene, ctx) {
       if (roadDist(px, py) > 1.0 || hitsBuilding(px, py)) return;
       const s = 0.7 + rng() * 0.8; put(L.chip, px, py, rng() * 6.28, W.chip.size * s, W.chip.size * s * 0.75, W.chip.lift);
     };
-    fc.step = W.chip.spacing; seg(r, fc);
+    fc.step = W.chip.spacing; fc.where = ALL; seg(r, fc);
 
     // ---- patched asphalt: cut-and-fill repairs, mostly in the wheel tracks ----
     const fp = (cx, cy, ux, uy, hw2) => {
@@ -131,7 +133,7 @@ export function addStreetWear(scene, ctx) {
       const w = W.patch.w[0] + rng() * (W.patch.w[1] - W.patch.w[0]), d = W.patch.d[0] + rng() * (W.patch.d[1] - W.patch.d[0]);
       surf(L.patch, px, py, ux, uy, w, d, 0.058);
     };
-    fp.step = W.patch.spacing; seg(r, fp);
+    fp.step = W.patch.spacing; fp.where = ALL; seg(r, fp);
 
     // ---- oily lane centre: broken streaks between the wheel tracks of each lane ----
     const fo = (cx, cy, ux, uy, hw2) => {
@@ -139,13 +141,13 @@ export function addStreetWear(scene, ctx) {
       const laneC = two ? [hw2 * 0.5, -hw2 * 0.5] : [0];
       for (const off of laneC) { const [px, py] = sidePt(cx, cy, ux, uy, off + (rng() - 0.5) * 0.18, 1); surf(L.oil, px, py, ux, uy, W.oil.len * (0.7 + rng() * 0.6), W.oil.width * (0.8 + rng() * 0.5), 0.062); }
     };
-    fo.step = W.oil.spacing; seg(r, fo);
+    fo.step = W.oil.spacing; fo.where = ALL; seg(r, fo);
   }
 
   const decal = (list, map, extra, order) => {
     const m = new T.MeshStandardMaterial(Object.assign({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6 - order, polygonOffsetUnits: -6 - order }, extra));
     registerTint(m, extra.color || 0xffffff);
-    const g = new T.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2); return finish(new T.InstancedMesh(g, m, Math.max(1, list.length)), list);
+    const g = new T.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2); const mesh = decalMesh(g, m, list); if (list.length) scene.add(mesh); return mesh;   // look3: one tile-culled mesh per kind, every street
   };
   const finish = (mesh, list) => { mesh.count = list.length; list.forEach((m, i) => mesh.setMatrixAt(i, m)); mesh.instanceMatrix.needsUpdate = true; mesh.userData.noReflect = true; mesh.frustumCulled = false; if (list.length) scene.add(mesh); return mesh; };
   const solid = (list, geo) => {

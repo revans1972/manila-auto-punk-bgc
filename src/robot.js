@@ -4,7 +4,7 @@
 // The physics run in this page, many steps per call (no rendering between): the same step() the game uses, dt = 1/30 s.
 import { st, car, step, SIZE, resetDrive } from './car.js';
 import { keys } from './controls.js';
-import { ground, hitsBuilding, hardHit, HARD, D } from './world.js';
+import { ground, hitsBuilding, hardHit, HARD, D, roadWidth } from './world.js';
 import { surfaceAt, ROAD } from './ground.js';
 import { levelStats } from './levelmesh.js';
 import { driveY, floorY, LV, tunnelAt, tunnelDepth, bridgeTopAt, prepareBridge } from './levels.js';
@@ -63,6 +63,8 @@ export function initRobot(graph) {
     hardSolid: v => { HARD.solid = !!v; return HARD.solid; },
     buildings: () => D.B.map(b => b.p.map(q => [+q[0].toFixed(1), +q[1].toFixed(1)])),
     roads: () => D.R.map(r => ({ t: r.t, p: r.p.map(q => [+q[0].toFixed(1), +q[1].toFixed(1)]) })),
+    /** look3: the same roads with their carriageway width (m), name and one-way flag - check/road_ends.py finds the free ends from this */
+    roadsW: () => D.R.map(r => ({ t: r.t, n: r.n || '', ow: r.ow || '', tn: r.tn || '', w: +roadWidth(r).toFixed(2), p: r.p.map(q => [+q[0].toFixed(1), +q[1].toFixed(1)]) })),
     /** bridges1: the levels in the loaded area, for the proof scripts */
     levels: () => ({
       tunnels: LV.tunnels.map(t => ({ id: t.id, name: t.name, L: +t.L.toFixed(1), coverS: +t.coverS.toFixed(1), ow: t.ow || '', p: t.p, depth: [...Array(Math.ceil(t.L / 5) + 1).keys()].map(i => +tunnelDepth(t, Math.min(t.L, i * 5)).toFixed(2)) })),

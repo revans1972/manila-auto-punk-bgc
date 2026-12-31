@@ -18,11 +18,11 @@ const G = SETTINGS.grade, B = SETTINGS.bloom;
 const GRADE = {
   uniforms: {
     tDiffuse: { value: null }, uExposure: { value: 1 }, uSat: { value: 1 }, uContrast: { value: 1 }, uVig: { value: 0.3 }, uAspect: { value: 1 },
-    uShadow: { value: new T.Vector3() }, uCool: { value: new T.Vector3() }, uWarm: { value: new T.Vector3() }, uSeed: { value: 0 },
+    uKnee: { value: 0.9 }, uCap: { value: 0.975 }, uShadow: { value: new T.Vector3() }, uCool: { value: new T.Vector3() }, uWarm: { value: new T.Vector3() }, uSeed: { value: 0 },
   },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform float uExposure, uSat, uContrast, uVig, uAspect, uSeed; uniform vec3 uShadow, uCool, uWarm; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform float uExposure, uSat, uContrast, uVig, uAspect, uSeed; uniform vec3 uShadow, uCool, uWarm; uniform float uKnee, uCap; varying vec2 vUv;
     vec3 aces( vec3 x ) { return clamp( ( x * ( 2.51 * x + 0.03 ) ) / ( x * ( 2.43 * x + 0.59 ) + 0.14 ), 0.0, 1.0 ); }
     vec3 toSRGB( vec3 c ) { return mix( c * 12.92, 1.055 * pow( c, vec3( 1.0 / 2.4 ) ) - 0.055, step( 0.0031308, c ) ); }
     void main() {
@@ -41,7 +41,7 @@ const GRADE = {
       c += ( n - 0.5 ) / 255.0;                                              // dither against banding in the dark blues
       // traffic1: highlight shoulder. Anything that would clip to flat 255 (low sun in rain haze, a lit neon face at full emissive) rolls off towards 97.5 % keeping its hue,
       // so a big bright area still shows its gradient instead of a dead flat white / hot-pink slab.
-      float mx = max( c.r, max( c.g, c.b ) ); if ( mx > 0.9 ) c *= ( 0.9 + 0.075 * ( 1.0 - exp( -( mx - 0.9 ) / 0.075 ) ) ) / mx;
+      float mx = max( c.r, max( c.g, c.b ) ); if ( mx > uKnee ) c *= ( uKnee + ( uCap - uKnee ) * ( 1.0 - exp( -( mx - uKnee ) / ( ( uCap - uKnee ) ) ) ) ) / mx;   // m61: at night wet the cap drops (knee 0.9 -> uKnee, ceiling 0.975 -> uCap): no flare or wall wash reaches flat white
       gl_FragColor = vec4( clamp( c, 0.0, 1.0 ), 1.0 );
     }`,
 };
@@ -163,6 +163,7 @@ export function renderFrame(hour, wet, lights) {
   u.uExposure.value = c.exposure * tweak.exp * adapt; u.uSat.value = c.sat; u.uContrast.value = c.contrast; u.uVig.value = c.vig;
   u.uShadow.value.set(...c.shadow).multiplyScalar(c.split); u.uCool.value.set(...c.cool).multiplyScalar(c.split); u.uWarm.value.set(...c.warm).multiplyScalar(c.split);
   u.uSeed.value = (u.uSeed.value + 1.7) % 97;
+  { const k = S1.on ? lights * Math.min(1, wet * 2) : 0; u.uKnee.value = 0.9 + (S1.kn - 0.9) * k; u.uCap.value = 0.975 + (S1.cp - 0.975) * k; }
   if (bloom) {
     bloom.strength = (B.dayStrength + (B.nightStrength - B.dayStrength) * lights) * (1 + B.wetBoost * wet) * (S1.on ? 1 - S1.bs * lights : 1);
     bloom.threshold = B.dayThreshold + (B.nightThreshold - B.dayThreshold) * lights + (S1.on ? S1.bt * lights : 0);   // scene1: glow only from real light sources (heads, signs, tail lights), not every pale surface

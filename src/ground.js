@@ -16,7 +16,7 @@ import { buildLevels } from './levelmesh.js';
 
 // Handles other modules need (reflect.js, main.js): raster window, textures, shader uniforms, objects hidden in the mirror pass.
 export const ROAD = { X0: -400, X1: 800, Y0: -1100, Y1: 200, classTex: null, patchTex: null, meshes: [],
-  u: { uWet: { value: 0 }, uTime: { value: 0 }, tReflect: { value: null }, uReflMat: { value: new T.Matrix4() }, uPlaneY: { value: 0 }, uRefl: { value: 0 }, uSky: { value: new T.Color(0x888888) }, uSpillP: { value: Array.from({ length: 16 }, () => new T.Vector4(0, 0, 1, 0)) }, uSpillC: { value: Array.from({ length: 16 }, () => new T.Vector3()) }, uSpillK: { value: 0 } } };
+  u: { uWet: { value: 0 }, uTime: { value: 0 }, tReflect: { value: null }, uReflMat: { value: new T.Matrix4() }, uPlaneY: { value: 0 }, uRefl: { value: 0 }, uNite: { value: 0 }, uSky: { value: new T.Color(0x888888) }, uSpillP: { value: Array.from({ length: 16 }, () => new T.Vector4(0, 0, 1, 0)) }, uSpillC: { value: Array.from({ length: 16 }, () => new T.Vector3()) }, uSpillK: { value: 0 } } };
 
 const RES = 0.5, PX = 1 / RES;
 const X0 = -400, X1 = 800, Y0 = -1100, Y1 = 200;          // raster window, metres from centre (y north)
@@ -266,7 +266,7 @@ function groundMaterial(tex) {
       varying vec3 vW; varying vec2 vWP;
       uniform vec4 uHole[32]; uniform float uHoleN, uHoleHW;
       uniform sampler2D tDetail, tPatch, tNorm, tReflect;
-      uniform vec3 uSmear; uniform float uWet, uTime, uPlaneY, uRefl, uSpillK; uniform vec4 uSpillP[16]; uniform vec3 uSpillC[16]; uniform mat4 uReflMat; uniform vec3 uSky; uniform vec4 uRoad, uDark, uGlossK, uPave; uniform float uPaveFade, uPaveNight; uniform vec4 uSurf, uSurf2;
+      uniform vec3 uSmear; uniform float uNite, uWet, uTime, uPlaneY, uRefl, uSpillK; uniform vec4 uSpillP[16]; uniform vec3 uSpillC[16]; uniform mat4 uReflMat; uniform vec3 uSky; uniform vec4 uRoad, uDark, uGlossK, uPave; uniform float uPaveFade, uPaveNight; uniform vec4 uSurf, uSurf2;
       float hash21( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
       float vn( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( hash21( i ), hash21( i + vec2( 1.0, 0.0 ) ), f.x ), mix( hash21( i + vec2( 0.0, 1.0 ) ), hash21( i + vec2( 1.0 ) ), f.x ), f.y ); }
       float wA, wV, wG, track, puddle, oilG, gut; vec2 gutT, rplB; float rplHi;`)
@@ -325,11 +325,15 @@ function groundMaterial(tex) {
         float m = wA * dt.r * pt * uSurf2.w + pav + wG * dt.b;
         diffuseColor.rgb *= gs.rgb * m;
         diffuseColor.rgb *= 1.0 - uDark.x * uWet * wA - ( uDark.y - uDark.x ) * puddle - uGlossK.w * uWet * wV;
+        ${S1.on ? `// m61 night wet: the asphalt is near-black (albedo about 0.05, bitumen with the grit wetted dark); only the lamps, signs and headlights are bright on it
+        diffuseColor.rgb *= 1.0 - ${S1.nd.toFixed(3)} * uNite * uWet * wA;` : ''}
       `)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         float rDry = mix( uRoad.x, uRoad.y, track ) + ( pt4.b - 0.5 ) * 0.2 - 0.4 * oilG;
         float rAsph = mix( rDry, mix( uRoad.z, uRoad.w, puddle / max( wA * uWet, 0.001 ) ) + ( pt4.b - 0.5 ) * 0.1 * ( 1.0 - puddle ), uWet );
         float rPave = mix( 0.88 - ( dt.g - 1.0 ) * 0.5, 0.72, uWet * 0.8 );
+        ${S1.on ? `// m61: low-frequency puddle mask (patches 5-15 m wide): inside, the wet asphalt is a near-mirror (roughness ${S1.pr}); outside it keeps a satin film
+        { float lfm = smoothstep( 0.38, 0.62, vn( vWP / 6.0 ) * 0.6 + vn( vWP / 15.0 + 9.0 ) * 0.4 ); rAsph = mix( rAsph, mix( 0.34, ${S1.pr.toFixed(3)}, lfm ), uNite * uWet ); }` : ''}
         roughnessFactor = clamp( wA * rAsph + wV * rPave + wG * 0.95, 0.02, 1.0 );
       `)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -373,6 +377,7 @@ function groundMaterial(tex) {
         }
       `)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        ${S1.on ? `totalEmissiveRadiance *= 1.0 - ${S1.gg.toFixed(3)} * uNite * uWet * wA;   // m61: the night street-glow that lifted the whole carriageway to grey is taken off the wet asphalt (the lamps, signs and headlights still light it)` : ''}
         {
           vec3 Vw = normalize( cameraPosition - vW );
           float ndv = clamp( Vw.y, 0.0, 1.0 );
@@ -386,22 +391,22 @@ function groundMaterial(tex) {
             ruv += wob * 0.006 * ( 1.0 - pm ) * wA + rplB * 0.02;
             // road1: the mirror image is read as LIGHTS ONLY. Walls and sky (dim, flat) are cut away by a luminance threshold, so only lamps, lit windows, neon and tail lights are left;
             // each is then pulled into a long soft vertical smear (9 taps, bell weights) with a little sideways softening. No hard-edged block of facade reaches the road.
-            float blur = mix( 0.022, 0.004, pm );
+            float blur = mix( 0.022, 0.004, pm ) * ( 1.0 + ${S1.on ? S1.st.toFixed(2) : '0.0'} * uNite );
             float jit = hash21( gl_FragCoord.xy ) - 0.5;   // per-pixel jitter: the smear is a soft gradient, never stacked copies
             vec3 rc3 = vec3( 0.0 ); float wsum = 0.0;
             for ( int i = -5; i <= 9; i++ ) {
               float f = float( i ) + jit, wt = exp( - f * f * ( f > 0.0 ? 0.035 : 0.14 ) );   // long tail one way (toward the camera), short the other
               for ( int j = -1; j <= 1; j++ ) {
-                vec3 c = texture2D( tReflect, ruv + vec2( float( j ) * 0.004 * ( 0.3 + 4.0 * ( 1.0 - pm ) ), f * blur ) ).rgb;
+                vec3 c = texture2D( tReflect, ruv + vec2( float( j ) * 0.004 * ( 0.3 + 4.0 * ( 1.0 - pm ) ) * ( 1.0 - ${S1.on ? '0.75' : '0.0'} * uNite ), f * blur ) ).rgb;
                 float lum = dot( c, vec3( 0.299, 0.587, 0.114 ) );
-                rc3 += c * max( smoothstep( uSmear.x, uSmear.y, lum ), 0.35 * smoothstep( 0.03, 0.4, lum ) ) * wt * ( j == 0 ? 0.5 : 0.25 ); wsum += wt;
+                rc3 += c * max( smoothstep( uSmear.x * mix( 1.0, ${S1.on ? S1.sl.toFixed(2) : '1.0'}, uNite ), uSmear.y * mix( 1.0, ${S1.on ? S1.sl.toFixed(2) : '1.0'}, uNite ), lum ), mix( 0.35, ${S1.on ? S1.fl.toFixed(3) : '0.35'}, uNite ) * smoothstep( 0.03, 0.4, lum ) ) * wt * ( j == 0 ? 0.5 : 0.25 ); wsum += wt;
               }
             }
-            rc3 = rc3 / wsum * uSmear.z;
+            rc3 = rc3 / wsum * uSmear.z * mix( 1.0, ${S1.on ? S1.sn.toFixed(2) : '1.0'}, uNite );
             // rain2: standing water is a mirror: a sharp (ripple-broken) image of signs, lit windows and the player's vehicle on top of the soft smear. Damp asphalt keeps only the smear.
             vec3 sharpC = texture2D( tReflect, ruv + rplB * 0.012 ).rgb; float sLum = dot( sharpC, vec3( 0.299, 0.587, 0.114 ) );
             sharpC = ( vec3( 1.0 ) - exp( - sharpC * 5.0 ) ) * 1.1;   // the mirror holds dim linear light (lit windows 0.05-0.3): lift it into view, soft knee so lamps do not burn
-            rc3 += sharpC * pm * pm * 0.9;
+            rc3 += sharpC * pm * pm * mix( 0.9, ${S1.on ? S1.sh.toFixed(3) : '0.9'}, uNite );   // m61 night: dim lit walls no longer wash the water pale; only real lights hold in it
             totalEmissiveRadiance += rc3 * amt * fres * uGlossK.x;
           } else {
             float graze = pow( 1.0 - ndv, 2.2 );

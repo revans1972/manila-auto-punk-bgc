@@ -84,10 +84,12 @@ export function addSky(scene) {
   const tex = glowTexture();
   const mk = (scale) => { const sp = new T.Sprite(new T.SpriteMaterial({ map: tex, fog: false, depthWrite: false, transparent: true })); sp.scale.set(scale, scale, 1); sp.renderOrder = -1; group.add(sp); return sp; };
   const sunDisc = mk(300), moonDisc = mk(190);
-  let s1Moon = null, s1Layers = [];
+  let s1Moon = null, s1Layers = []; const s1Tmp = new T.Vector3(), S1AZ = [-0.9487, -0.3162];
   if (S1.on) {
-    s1Moon = new T.Sprite(new T.SpriteMaterial({ map: moonTexture(), fog: false, depthWrite: false, transparent: true })); s1Moon.scale.set(300, 300, 1); s1Moon.material.color.setRGB(0.5, 0.52, 0.62);   // dim enough to stay under the bloom threshold: a disc, not a lamp s1Moon.renderOrder = -1; group.add(s1Moon);
-    s1Moon.position.set(0.8885, 0.3584, 0.2852).normalize().multiplyScalar(R * 0.93);   // above the showpiece street (it runs east-south-east)
+    s1Moon = new T.Sprite(new T.SpriteMaterial({ map: moonTexture(), fog: false, depthWrite: false, transparent: true })); s1Moon.scale.set(300, 300, 1); s1Moon.material.color.setRGB(0.5, 0.52, 0.62);   // dim enough to stay under the bloom threshold: a disc, not a lamp
+    s1Moon.renderOrder = -1; group.add(s1Moon);
+    { const el = parseFloat(new URLSearchParams(location.search).get('s1me') ?? '6') * Math.PI / 180, az = Math.atan2(-0.3162, -0.9487); s1Moon.position.set(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)); }
+    s1Moon.position.normalize().multiplyScalar(R * 0.93);   // above the showpiece street (it runs east-south-east)
     const specs = [[1330, 31, ['#5b2f66', '#7a3a7c'], 0.5, 0.10, 330, 0.9], [1290, 77, ['#2a1648', '#4a2460'], 0.8, 0.16, 260, 0.95], [1250, 123, ['#0f0a20', '#22123c'], 1.0, 0.24, 180, 1.0]];
     specs.forEach(([rad, seed, base, win, dens, mh, op], i) => {
       const m = new T.Mesh(new T.CylinderGeometry(rad, rad, 500, 64, 1, true), new T.MeshBasicMaterial({ map: towerLayer(seed, base, win, dens, mh), transparent: true, side: T.BackSide, fog: false, depthWrite: false, opacity: op }));
@@ -113,6 +115,11 @@ export function addSky(scene) {
       cloudMat.color.copy(cCol).multiplyScalar(Math.min(1.5, 0.35 + 1.6 * lum) / Math.max(gl, 0.05) * Math.max(gl, 0.35));
       cloudMat.opacity = (0.15 + 0.8 * day) * (1 - starOpacity * 0.7); clouds.visible = cloudMat.opacity > 0.02; cloudTex.offset.x = (performance.now() * 1.2e-6) % 1;
       starMat.opacity = starOpacity; starPts.visible = starOpacity > 0.01;
+      if (s1Moon) {   // m61: the moon rides in the top part of the view along the street axis (elevation follows the camera pitch + lens), so no tower row can hide it from the spawn chase cameras
+        const cd = camera.getWorldDirection(s1Tmp), pitch = Math.asin(cd.y), half = camera.fov * Math.PI / 360, meOv = new URLSearchParams(location.search).get('s1me');
+        const el = meOv !== null ? parseFloat(meOv) * Math.PI / 180 : Math.max(4.5 * Math.PI / 180, pitch + 0.85 * half);
+        s1Moon.position.set(Math.cos(el) * S1AZ[0], Math.sin(el), Math.cos(el) * S1AZ[1]).multiplyScalar(R * 0.93);
+      }
       if (s1Moon) { const n = Math.min(1, starOpacity); s1Moon.visible = n > 0.02; s1Moon.material.opacity = n; s1Layers.forEach((m, i) => { m.visible = n > 0.02; m.material.opacity = n * (i === 0 ? 0.85 : 1); }); moonDisc.visible = false; }
       sunDisc.position.copy(sunDir).multiplyScalar(R * 0.93); sunDisc.material.color.copy(sunTint); sunDisc.visible = sunDir.y > -0.12;
       moonDisc.position.copy(moonDir).multiplyScalar(R * 0.93); moonDisc.material.color.copy(moonTint); moonDisc.visible = moonDir.y > -0.12;

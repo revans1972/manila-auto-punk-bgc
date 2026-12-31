@@ -106,7 +106,7 @@ function loop(now) {
   const dt = Math.min(0.05, (now - prev) / 1000); prev = now; simNow = now;
   simFrame(dt, now); updateCamera(); updateMap(now); updateNav(dt, now); updateAutoUi(now); updateRace(dt, now); updateAudio(dt);
   { const beam = updateBeams(time.lights); updateWeather(dt, camera, time.fogColor, time.lights, beam); updateRainFx(dt, camera, time.fogColor, time.lights); } updateDayCycle(dt); qualityTick(now, weather.wet);
-  ROAD.u.uWet.value = weather.wet; ROAD.u.uTime.value += dt; ROAD.u.uSky.value.copy(time.fogColor).add(cityGlow.setRGB(0.3, 0.14, 0.22).multiplyScalar(time.lights));
+  ROAD.u.uWet.value = weather.wet; ROAD.u.uNite.value = time.lights; ROAD.u.uTime.value += dt; ROAD.u.uSky.value.copy(time.fogColor).add(cityGlow.setRGB(0.3, 0.14, 0.22).multiplyScalar(time.lights));
   distanceCull(scene, camera); beginFrame(); updatePools(camera);
   updateReflect(camera, weather.wet, time.lights, ROAD.u, ROAD.u.uTime.value, ground(st.x, st.y));
   tickHaze(scene.fog, time, weather.wet); updateAir(dt, now, time.lights, weather.wet, null, ground(camera.position.x, -camera.position.z));

@@ -8,6 +8,7 @@ import { ground, D, roadWidth, roadDist, findSpawn, addHard } from './world.js';
 import { registerLight, registerTint, onTick } from './daycycle.js';
 import { addGlow, addLampHead } from './reflect.js';
 import { addAirLamp } from './air.js';
+import { isS1Road } from './scene1.js';
 import { mulberry32, mergeGeometries, splitInstanced } from './geom.js';
 import { SETTINGS } from './settings.js';
 import { weather } from './weather.js';
@@ -135,7 +136,7 @@ export function addStreetProps(scene) {
   }
 
   for (const r of D.R) {
-    if (WALK.test(r.t)) continue;
+    if (WALK.test(r.t) || isS1Road(r)) continue;   // scene1: the showpiece street gets its own lamps (scene1-dress.js)
     const w = roadWidth(r), hw = w / 2, off = hw + S.street.lampOffset;
     const step = S.street.lampSpacing;
     // resample centre line to roughly step intervals
@@ -216,7 +217,7 @@ export function addStreetProps(scene) {
 
   // ---- trees along wide streets ----
   for (const r of D.R) {
-    if (!WIDE.test(r.t) || r.p.length < 2) continue;
+    if (!WIDE.test(r.t) || r.p.length < 2 || isS1Road(r)) continue;
     const w = roadWidth(r);
     if (w < 11) continue;
     const step = S.street.treeSpacing;

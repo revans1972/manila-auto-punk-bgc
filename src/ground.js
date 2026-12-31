@@ -10,6 +10,7 @@ import { detailTexture, normalTexture, patchTexture } from './asphalt.js';
 import { Q } from './quality.js';
 import { SETTINGS } from './settings.js';
 import { tileCull } from './tilecull.js';
+import { S1 } from './scene1.js';
 import { holePieces, tunnelAt } from './levels.js';
 import { buildLevels } from './levelmesh.js';
 
@@ -255,8 +256,8 @@ function groundMaterial(tex) {
     Object.assign(sh.uniforms, ROAD.u, { uHole: { value: HOLE.v }, uHoleN: { value: HOLE.n }, uHoleHW: { value: HOLE.hw }, tDetail: { value: det }, tPatch: { value: patch }, tNorm: { value: nrm },
       uRoad: { value: new T.Vector4(R.dryRough, R.trackRough, R.wetRough, R.puddleRough) },
       uDark: { value: new T.Vector4(R.wetDark, R.puddleDark, R.puddleThresholdDry, R.puddleThresholdWet) },
-      uGlossK: { value: new T.Vector4(R.reflectGain, R.reflectFilm, R.grainSlope, R.pavementWetDark) },
-      uSmear: { value: new T.Vector3(R.smearLo, R.smearHi, R.smearGain) },
+      uGlossK: { value: new T.Vector4(R.reflectGain * (S1.on ? S1.rg : 1), R.reflectFilm, R.grainSlope, R.pavementWetDark) },
+      uSmear: { value: new T.Vector3(R.smearLo, R.smearHi, R.smearGain * (S1.on ? S1.sm : 1)) },
       uPave: { value: new T.Vector4(SETTINGS.props.pavement.tile, SETTINGS.props.pavement.joint, SETTINGS.props.pavement.jointDark, SETTINGS.props.pavement.tileVar) }, uPaveFade: { value: SETTINGS.props.pavement.fadeAt }, uPaveNight: PAVE_NIGHT,
       uSurf: { value: new T.Vector4(SETTINGS.road.toneVar, SETTINGS.road.tyreDark, SETTINGS.road.oil, SETTINGS.road.patchGain) }, uSurf2: { value: new T.Vector4(SETTINGS.road.pavGrime, SETTINGS.road.pavStain, SETTINGS.road.seam, SETTINGS.road.asphLift) } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec2 vWP;')
@@ -286,6 +287,7 @@ function groundMaterial(tex) {
         gut = smoothstep( 25.0, 60.0, cl ) * ( 1.0 - smoothstep( 95.0, 135.0, cl ) ) * clamp( uWet * 1.5 - 0.1, 0.0, 1.0 ); gutT = vec2( 1.0, 0.0 );
         if ( gut > 0.02 ) { float gx = texture2D( map, vMapUv + vec2( 0.0008, 0.0 ) ).a - texture2D( map, vMapUv - vec2( 0.0008, 0.0 ) ).a, gz = texture2D( map, vMapUv + vec2( 0.0, 0.0008 ) ).a - texture2D( map, vMapUv - vec2( 0.0, 0.0008 ) ).a; gutT = normalize( vec2( -gz, gx ) + 1e-5 ); }
         float dip = pt4.g * 0.62 + track * 0.5 * ( 0.6 + 0.8 * pt4.b ) + 0.06 * sin( vWP.x * 0.7 + vWP.y * 0.5 ) + gut * 0.75;
+        ${S1.on ? 'dip += ( vn( vWP * 1.9 ) - 0.5 ) * 0.34 + ( vn( vWP * 7.3 + 5.0 ) - 0.5 ) * 0.16;   // scene1: puddle edges break up (fractal noise on the water depth), not a smooth blob' : ''}
         puddle = smoothstep( thr, thr + 0.2, dip ) * wA * uWet;
         float pav = wV * ( 0.86 + 0.14 * dt.g ) * ( 0.88 + 0.12 * smoothstep( 0.3, 0.7, pt4.g ) );
         {   // paving slabs: dark joints between tiles + a slight tone change per slab; fades out where slabs are only a few pixels
@@ -358,8 +360,8 @@ function groundMaterial(tex) {
             float ring = sin( ( dl - rr ) * 50.0 ) * smoothstep( 0.1, 0.0, abs( dl - rr ) ) * ( 1.0 - tt );
             float rim = smoothstep( 0.035, 0.0, abs( dl - rr ) ) * ( 1.0 - tt ) * ( 1.0 - tt );
             float k = act * seeIt * amtR;
-            rplB += dd / max( dl, 0.001 ) * ring * 0.2 * k;
-            rplHi += rim * k * ( L == 0 ? 0.8 : 1.0 );
+            rplB += dd / max( dl, 0.001 ) * ring * ${S1.on ? '0.11' : '0.2'} * k;
+            rplHi += rim * k * ( L == 0 ? 0.8 : 1.0 ) * ${S1.on ? '0.5' : '1.0'};
           }
           bump += rplB;
           if ( gut > 0.02 ) {   // the kerb stream: ripples running along the flow direction
@@ -600,18 +602,19 @@ function addPaint(scene) {
     for (const [a, b] of c) { if (a > s) out.push([s, a]); s = Math.max(s, b); }
     if (s < o.len) out.push([s, o.len]); return out.filter(r => r[1] - r[0] > 1.2);
   };
-  const EDGE_W = 0.30, LANE_W = 0.35, CENTRE_W = 0.35, EDGE_IN = 0.2;
+  // scene1: real marking widths (0.12-0.15 m, was 0.30-0.35 = about twice real) and a 3 m dash with a 4.5 m gap (was 6 m)
+  const S1P = S1.on, EDGE_W = S1P ? 0.14 : 0.30, LANE_W = S1P ? 0.13 : 0.35, CENTRE_W = S1P ? 0.14 : 0.35, EDGE_IN = S1P ? 0.25 : 0.2, DASH_GAP = S1P ? 4.5 : 6;
   road.forEach(o => {
     const w = o.w; if (w < 6 || /service/.test(o.r.t)) return;   // wide1: a service alley widened to 6 m still gets no paint
     const lanes = laneCount(o.r, w), lw = w / lanes;
     runs(o).forEach(([s0, s1]) => {
       if (w >= 8) { line(o, s0, s1, w / 2 - EDGE_IN, EDGE_W, WHITE); line(o, s0, s1, -w / 2 + EDGE_IN, EDGE_W, WHITE); }
       if (!o.ow) {
-        if (w < 8) line(o, s0, s1, 0, CENTRE_W, WHITE, 3, 6);
+        if (w < 8) line(o, s0, s1, 0, CENTRE_W, WHITE, 3, DASH_GAP);
         else if (lanes >= 4) { line(o, s0, s1, 0.2, CENTRE_W, YELLOW); line(o, s0, s1, -0.2, CENTRE_W, YELLOW); }
         else line(o, s0, s1, 0, CENTRE_W, YELLOW);
       }
-      if (w >= 8) for (let k = 1; k < lanes; k++) { const off = k * lw - w / 2; if (!o.ow && Math.abs(off) < 0.01) continue; line(o, s0, s1, off, LANE_W, WHITE, 3, 6); }
+      if (w >= 8) for (let k = 1; k < lanes; k++) { const off = k * lw - w / 2; if (!o.ow && Math.abs(off) < 0.01) continue; line(o, s0, s1, off, LANE_W, WHITE, 3, DASH_GAP); }
     });
   });
   // zebra + stop line on each crossing arm

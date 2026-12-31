@@ -3,6 +3,8 @@ import * as T from '../vendor/three.module.min.js';
 import { setGround, setWidth } from './levels.js';
 import { computeWidths, WIDE, oldBase } from './roadwidth.js';
 import { addBuildings } from './buildings.js';
+import { applyScene1 } from './scene1.js';
+import { addScene1 } from './scene1-dress.js';
 import { registerTint } from './daycycle.js';
 import { buildGround } from './ground.js';
 import { addStreetProps } from './street-props.js';
@@ -192,10 +194,12 @@ export function findSpawn() {
 
 // add every world feature here (one add... function per feature, called from buildWorld)
 export function buildWorld(scene) {
+  applyScene1();                          // scene1: the showpiece street (scene1.js) clears and refills its frontage before footprints are trimmed
   trimBuildings();                        // footprints first: ground raster and collision use the trimmed list
   addInfill();                            // infill shop buildings 3 m behind the kerb where the slice street has gaps (infill.js)
   findLots();                             // empty blocks become parks, plazas or fenced sites (lots.js); before the ground raster
   buildGround(scene); addBuildings(scene, SETTINGS.slice.spawn); buildLotProps(scene); // ground.js: terrain, road surface, pavements, kerbs, paint; buildings.js: tiles + far skyline
   addStreetProps(scene);                  // lamps, trees, stops, bollards, bins, cables
+  addScene1(scene);                       // scene1: pavement + kerb, lamps, trees, pedestrians on the showpiece street
   addRoadEnds(scene);                     // look3: every free road end gets a barrier + sign (+ hoarding where only open ground lies behind) - roadends.js
 }

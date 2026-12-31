@@ -33,7 +33,7 @@ export function addBuildings(scene, spawn) {
     const cx = poly.reduce((a, q) => a + q[0], 0) / poly.length, cy = poly.reduce((a, q) => a + q[1], 0) / poly.length;
     const gyC = ground(cx, cy) - 0.4;                 // sink the base a little: slopes never show a gap (the slice's street-kit fronts follow the ground bay by bay)
     const id = b.id || i + 1, rng = mulberry32(Math.imul(id, 2654435761));
-    const kit = planKit(id, poly, b.h);   // street-level kit facades inside the slice (streetkit.js)
+    const kit = b.scene1 ? null : planKit(id, poly, b.h);   // scene1: the showpiece street's frontage is laid by scene1-dress.js (own glass, shutters, fascias)   // street-level kit facades inside the slice (streetkit.js)
     // look3 (walls.py: 'floating' 128 faces up to 5.5 m, 'sunk' 345 up to 6.4 m - a slit of sky under a tower on a hill, a buried shop front): the base is the HIGHEST ground under the footprint, so the
     // ground floor is never buried, and facades.js drops a painted-concrete plinth down to the lowest ground under each wall (same rule for every building, no street kit).
     let gMax = gyC + 0.4; for (let k = 0; k < poly.length; k++) { const q = poly[k], r = poly[(k + 1) % poly.length], m = Math.max(1, Math.ceil(Math.hypot(r[0] - q[0], r[1] - q[1]) / 3)); for (let i = 0; i < m; i++) gMax = Math.max(gMax, ground(q[0] + (r[0] - q[0]) * i / m, q[1] + (r[1] - q[1]) * i / m)); }   // every 3 m along every wall

@@ -10,6 +10,7 @@ import * as sunset from './palette/sunset.js';
 import * as dusk from './palette/dusk.js';
 import { weather } from './weather.js';
 import { SETTINGS } from './settings.js';
+import { S1 } from './scene1.js';
 
 // keyframes: [hour, palette]. Blended linearly between neighbours (smoothstepped), wraps at 24.
 const KEYS = [[0, night], [4.5, night], [6, sunrise], [8, day], [16, day], [18.3, sunset], [19.7, dusk], [21, night], [24, night]];
@@ -90,6 +91,10 @@ export function updateDayCycle(dt) {
     cur.fogNear *= 1 - WS.fogCut * wt; cur.fogFar *= 1 - WS.fogCut * wt; cur.lightInt *= 1 - WS.lightCut * wt;
     for (const f of ['skyTop', 'skyMid', 'horizonGlow']) { const c = cur[f], l = c.r * 0.3 + c.g * 0.5 + c.b * 0.2; c.lerp(cb.setRGB(l * 0.9, l * 0.95, l * 1.02), 0.7 * wt); }
     state.fogColor.copy(cur.fogColor);
+  }
+  if (S1.on) {   // scene1 night sky: indigo zenith, violet mid, hot magenta-pink horizon glow (no beige/grey wash, also in rain); the haze takes the same mauve so the far city fades into it
+    const n = Math.min(1, cur.stars) * 0.92;
+    if (n > 0.01) { cur.skyTop.lerp(cb.set(0x14103c), n); cur.skyMid.lerp(cb.set(0x4c2272), n); cur.horizonGlow.lerp(cb.set(0xb8407c), n); cur.fogColor.lerp(cb.set(0x4a2860), n * 0.9); state.fogColor.copy(cur.fogColor); }
   }
   fog.color.copy(cur.fogColor); fog.near = cur.fogNear; fog.far = cur.fogFar;
   // sun + sky: by day the directional sun does the work and the sky fill is lower, so shadows have contrast; the environment map adds soft bounce on EVERY kit material

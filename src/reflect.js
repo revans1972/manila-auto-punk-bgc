@@ -3,6 +3,7 @@
 //             resolution, into a render target; the ground shader (ground.js) samples it, blended by the puddle mask.
 //   medium/low : cheap fake - vertically stretched, soft copies of lamps, neon signs and tail lights lie on the road.
 // Both are driven by weather.wet and Q (quality.js).
+import { S1 } from './scene1.js';
 import * as T from '../vendor/three.module.min.js';
 import { SETTINGS } from './settings.js';
 import { Q, onQuality } from './quality.js';
@@ -61,7 +62,7 @@ export function buildStreaks(scene) {
   const mat = new T.ShaderMaterial({
     transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false, side: T.DoubleSide,
     polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
-    uniforms: { uCamGround: { value: 0 }, uWet: { value: 0 }, uLights: { value: 0 }, uGain: { value: S.gain }, uTime: { value: 0 }, uBox: { value: new T.Vector4(ROAD.X0, ROAD.Y1, 1 / (ROAD.X1 - ROAD.X0), 1 / (ROAD.Y1 - ROAD.Y0)) },
+    uniforms: { uCamGround: { value: 0 }, uWet: { value: 0 }, uLights: { value: 0 }, uGain: { value: S.gain * (S1.on && Q.cfg.planar ? (S.s1Gain || 0.4) : 1) }, uTime: { value: 0 }, uBox: { value: new T.Vector4(ROAD.X0, ROAD.Y1, 1 / (ROAD.X1 - ROAD.X0), 1 / (ROAD.Y1 - ROAD.Y0)) },
       tClass: { value: ROAD.classTex }, tHeight: { value: heightTexture() }, tPatch: { value: ROAD.patchTex }, uFade: { value: new T.Vector2(S.fadeFrom, S.maxDist) }, uWidth: { value: S.width }, uSm: { value: new T.Vector2(S.smear, S.ripple) } },
     vertexShader: `
       attribute vec4 aPos; attribute vec4 aCol; uniform float uWidth; uniform vec2 uFade; uniform vec4 uBox; uniform float uCamGround; uniform vec2 uSm; uniform sampler2D tHeight;
@@ -173,7 +174,7 @@ export function updateReflect(camera, wet, lights, uniforms, time, carY) {
   uniforms.uRefl.value = planar ? 1 : 0;
   updateSpill(camera, wet, lights, uniforms);
   if (streakMesh) {
-    const show = !Q.cfg.planar && Q.cfg.streaks && wet > 0.03;
+    const show = ((!Q.cfg.planar && Q.cfg.streaks) || (S1.on && !S1.noStreak)) && wet > 0.03;   // scene1: the light columns also draw over the planar mirror
     streakMesh.visible = show;
     if (show) { const u = streakMesh.material.uniforms; u.uWet.value = wet; u.uCamGround.value = carY; u.uLights.value = lights; u.uTime.value = time; updateVehicleGlows(lights); }
   }

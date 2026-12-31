@@ -3,6 +3,7 @@
 //                 (filmic tone map, per-hour split toning, vignette, dither, sRGB) -> screen.
 //   low         : the same HDR target + grade pass, no bloom (so stepping down never recompiles the materials for another colour space).
 // The look per hour comes from SETTINGS.grade, blended with the same key hours as daycycle.js.
+import { S1 } from './scene1.js';
 import * as T from '../vendor/three.module.min.js';
 import { EffectComposer } from '../vendor/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/jsm/postprocessing/RenderPass.js';
@@ -148,6 +149,7 @@ let frameOpen = false;
 export function beginFrame() { if (renderer) { renderer.info.reset(); frameOpen = true; } }
 export function renderFrame(hour, wet, lights) {
   const c = look(hour, wet);
+  if (S1.on) { c.contrast *= 1 + 0.14 * lights; c.exposure *= 1 - S1.ex * lights; c.sat *= 1 + 0.1 * lights; c.cool = c.cool.map(v => v * (1 + 0.5 * lights)); c.warm = c.warm.map(v => v * (1 + 0.4 * lights)); }   // scene1 finish: more contrast, teal shadows / pink highlights at night
   if (!frameOpen) renderer.info.reset(); frameOpen = false;   // autoReset is off (the chain makes several render calls): count the whole frame. perf2: when the loop called beginFrame() the count started before the wet-road reflection pass, so that pass is in the total too
   if (!composer) {   // ?post=0: plain render
     if (OFF) { renderer.render(scene, camera); return; }
@@ -162,8 +164,8 @@ export function renderFrame(hour, wet, lights) {
   u.uShadow.value.set(...c.shadow).multiplyScalar(c.split); u.uCool.value.set(...c.cool).multiplyScalar(c.split); u.uWarm.value.set(...c.warm).multiplyScalar(c.split);
   u.uSeed.value = (u.uSeed.value + 1.7) % 97;
   if (bloom) {
-    bloom.strength = (B.dayStrength + (B.nightStrength - B.dayStrength) * lights) * (1 + B.wetBoost * wet);
-    bloom.threshold = B.dayThreshold + (B.nightThreshold - B.dayThreshold) * lights;
+    bloom.strength = (B.dayStrength + (B.nightStrength - B.dayStrength) * lights) * (1 + B.wetBoost * wet) * (S1.on ? 1 - S1.bs * lights : 1);
+    bloom.threshold = B.dayThreshold + (B.nightThreshold - B.dayThreshold) * lights + (S1.on ? S1.bt * lights : 0);   // scene1: glow only from real light sources (heads, signs, tail lights), not every pale surface
     bloom.radius = B.radius; bloom.highPassUniforms.smoothWidth.value = B.smooth;
   }
   composer.render();

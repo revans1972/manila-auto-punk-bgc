@@ -6,8 +6,11 @@ import { ground, hitsBuilding } from './world.js';
 import { camCap } from './levels.js';
 import { walker } from './walker.js';
 import { SETTINGS } from './settings.js';
+import { S1 } from './scene1.js';
 
 const C0 = SETTINGS.drive.cam, CL = { ...C0, ...SETTINGS.drive.camLand };
+// scene1 CAMERA (computer / wide window): 4.6 m behind, 2.35 m up, look point at camera height so the horizon sits near mid-frame, fov 50 (80 deg across): a 2 m wide vehicle fills about 27 % of the width.
+const CS1 = { ...CL, dist: 4.6, high: 2.35, look: 2.3, fovBase: 56, pullBack: 0.1, fovMax: 12, follow: 9 };
 let C = C0;
 export const camera = new T.PerspectiveCamera(C.fovBase, innerWidth / innerHeight, 0.5, 3000);
 const pos = new T.Vector3(), tgt = new T.Vector3(), left = new T.Vector3(), look = new T.Vector3();
@@ -23,7 +26,7 @@ export function initCamera() {
 const solid = v => hitsBuilding(v.x, -v.z);
 
 export function updateCamera() {
-  C = innerWidth > innerHeight * 1.1 ? CL : C0; // sideways: wide-view settings, switches live on rotation
+  C = S1.on && innerWidth >= 1100 ? CS1 : innerWidth > innerHeight * 1.1 ? CL : C0; // sideways: wide-view settings, switches live on rotation
   const g = window.__game;
   const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (g && g.freeCam) return; // check scripts park the camera themselves

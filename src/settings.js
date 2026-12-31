@@ -501,3 +501,6 @@ export const SETTINGS = {
     bridge: { drawRange: 240, clear: 6.4, walkClear: 3.4, roofH: 2.55, roofMinLen: 35, thick: 0.32, hw: 1.35, rise: 0.17, run: 0.31, rail: 1.05, pierGap: 15, margin: 1.2, lampGap: 14 },
   },
 };
+
+// scene1 finish (card t_6d1e450b): the lamp cones / halos / shafts were tuned for 35 m lamps on one side; the showpiece street has 28 m lamps on both sides, so each light is quieter. ?s1=0 keeps the old values.
+if (new URLSearchParams(location.search).get("s1") !== "0") { const A = SETTINGS.air; A.coneOpacity *= 0.55; A.lampGain *= 0.6; A.shaftGain *= 0.6; A.signGain *= 0.8; SETTINGS.spill.gain *= 0.75; }

@@ -337,7 +337,7 @@ export function updatePools(camera, poolFar = 70) {
 
 // ---------------------------------------------------------------- building one vehicle
 const CACHE = new Map();   // per livery: shared paint materials
-const paintMat = (color, rough = 0.32, metal = 0.25) => { const m = vehicleLook(new T.MeshPhysicalMaterial({ color, roughness: rough + 0.04, metalness: metal, clearcoat: 0.85, clearcoatRoughness: 0.07, envMap: ENV.tex, envMapIntensity: envK }), 'paintworn'); PAINTED.push(m); return m; };   // look1: painted metal under a clear coat
+const paintMat = (color, rough = 0.32, metal = 0.25) => { const m = vehicleLook(new T.MeshPhysicalMaterial({ color, roughness: rough + 0.10, metalness: metal, clearcoat: 0.5, clearcoatRoughness: 0.16, envMap: ENV.tex, envMapIntensity: envK }), 'paintworn'); PAINTED.push(m); return m; };   // look1: painted metal under a clear coat
 function texFrom(canvas, flip) { const t = new T.CanvasTexture(canvas); t.flipY = flip; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; }
 function boardMat(canvas) { const t = texFrom(canvas, false); const m = std({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.12, roughness: 0.45, metalness: 0.1, envMap: ENV.tex, envMapIntensity: envK }); LIVERY.push(m); return m; }
 

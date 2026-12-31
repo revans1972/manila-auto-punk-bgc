@@ -43,13 +43,18 @@ export function vehicleLookShader(sh, kind) {
     { vec3 wn = normalize( lkNrm ); float up = smoothstep( 0.55, 0.95, wn.y );
       vec3 lum = vec3( dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ) );
       float fade = up * ( 0.35 + 0.65 * lkN( lkP * 3.0 + 9.0 ) );
-      diffuseColor.rgb = mix( diffuseColor.rgb, mix( lum, vec3( 0.80, 0.76, 0.70 ), 0.35 ), fade * 0.7 );
+      diffuseColor.rgb = mix( diffuseColor.rgb, mix( lum, vec3( 0.80, 0.76, 0.70 ), 0.35 ), fade * 0.85 );
       float cell = lkH( floor( lkP * vec3( 1.6, 1.3, 1.6 ) ) + 3.0 );
-      diffuseColor.rgb *= 0.74 + 0.34 * cell;
+      diffuseColor.rgb *= 0.66 + 0.46 * cell;
       float stk = lkN( vec3( lkP.x * 26.0, lkP.y * 1.3, lkP.z * 26.0 ) + 5.0 );
-      diffuseColor.rgb *= 1.0 - smoothstep( 0.46, 0.68, stk ) * 0.62 * ( 1.0 - up ) * smoothstep( 0.2, 1.4, lkP.y );
+      diffuseColor.rgb *= 1.0 - smoothstep( 0.46, 0.68, stk ) * 0.38 * ( 1.0 - up ) * smoothstep( 0.2, 1.4, lkP.y );
       float rust = ( 1.0 - smoothstep( 0.30, 1.30, lkP.y ) ) * smoothstep( 0.44, 0.54, lkN( lkP * 6.0 + 2.0 ) * 0.8 + lkN( lkP * 23.0 ) * 0.2 );
-      diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.36, 0.17, 0.07 ), rust * 0.95 ); }` : ''}
+      diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.36, 0.17, 0.07 ), rust * 0.95 );
+      // jeep2 CHIPS: paint knocked off to bare galvanised steel with a rust halo, thickest low down and along the lower half of the panel (door knocks, luggage, rails)
+      float cn = lkN( lkP * 15.0 + 55.0 ) * 0.75 + lkN( lkP * 41.0 + 7.0 ) * 0.25; float chipZone = 1.0 - smoothstep( 0.9, 1.7, lkP.y );
+      float chip = smoothstep( 0.60, 0.66, cn ) * ( 0.25 + 0.75 * chipZone ); float halo = smoothstep( 0.54, 0.60, cn ) * ( 1.0 - chip );
+      diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.30, 0.15, 0.07 ), halo * 0.55 * ( 0.4 + chipZone ) );
+      diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.50, 0.51, 0.52 ) * ( 0.8 + 0.4 * lkN( lkP * 90.0 ) ), chip * 0.85 ); }` : ''}
     ${kind.startsWith('paint') ? `// rain2 WET PAINT: beads of water on the panels (small domes that catch the sky map) and long runs down the sides; only while it rains
     { float bc = smoothstep( 0.74, 0.80, lkN( lkP * 17.0 ) ) * ( 0.5 + 0.5 * lkN( lkP * 5.0 ) ); float rn = smoothstep( 0.62, 0.8, lkN( vec3( lkP.x * 30.0, lkP.y * 1.8, lkP.z * 30.0 ) + 11.0 ) ) * 0.6;
       lkBead = clamp( bc + rn, 0.0, 1.0 ) * smoothstep( 0.1, 0.5, uWet ); diffuseColor.rgb = mix( diffuseColor.rgb * ( 1.0 - 0.18 * rn * uWet ), diffuseColor.rgb * 0.6 + vec3( 0.18, 0.2, 0.23 ), 0.7 * lkBead ); }` : ''}
@@ -61,7 +66,11 @@ export function vehicleLookShader(sh, kind) {
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   ${K.peel > 0 ? `{ vec3 qb = lkP * 17.0; normal = normalize( normal + ( vec3( lkN( qb + 3.0 ), lkN( qb + 9.0 ), lkN( qb + 15.0 ) ) - 0.5 ) * 0.9 * lkBead ); }
   { float fd = 1.0 - smoothstep( 7.0, 24.0, length( vViewPosition ) );
-    vec3 q = lkP * 70.0; normal = normalize( normal + ( vec3( lkN( q ), lkN( q + 7.1 ), lkN( q + 13.7 ) ) - 0.5 ) * ${K.peel.toFixed(3)} * fd ); }` : ''}`);
+    vec3 q = lkP * 70.0; normal = normalize( normal + ( vec3( lkN( q ), lkN( q + 7.1 ), lkN( q + 13.7 ) ) - 0.5 ) * ${K.peel.toFixed(3)} * fd ); }
+  ${K.wear ? `// jeep2 DENTS: hand-beaten sheet steel - broad low-frequency waves in the normal (a few cm deep) so the sky reflection bends over the panel like worked metal, plus a few sharp creases
+  { float fd2 = 1.0 - smoothstep( 12.0, 34.0, length( vViewPosition ) ); vec3 qd = lkP * vec3( 2.3, 2.9, 2.3 );
+    normal = normalize( normal + ( vec3( lkN( qd + 21.0 ), lkN( qd + 27.0 ), lkN( qd + 33.0 ) ) - 0.5 ) * 0.26 * fd2 );
+    float crease = smoothstep( 0.02, 0.0, abs( lkN( lkP * 5.0 + 41.0 ) - 0.5 ) ); normal = normalize( normal + ( vec3( lkN( qd * 3.0 + 3.0 ), 0.0, lkN( qd * 3.0 + 8.0 ) ) - 0.5 ) * 0.9 * crease * fd2 ); }` : ''}` : ''}`);
   if (kind.startsWith('paint')) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
   #ifdef USE_CLEARCOAT
     material.clearcoat *= 1.0 - clamp( lkDirt * 1.6, 0.0, 1.0 );

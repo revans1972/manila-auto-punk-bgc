@@ -98,12 +98,13 @@ export function addScene1(scene) {
       // thin yellow line on the road side only (0.12 m wide, 0.25 m off the kerb)
       yel.quad(lift(pa(c.hw - 0.37), 0.045), lift(pb(c.hw - 0.37), 0.045), lift(pb(c.hw - 0.25), 0.045), lift(pa(c.hw - 0.25), 0.045), Y, [0, 1, 0]);
     }
-    gaps.push(g);
+    gaps.push(g); c.gapArr = g; c.gapStep = step;   // m60: walkers stop at these cuts (they used to walk across a side road at a junction)
   }
   const mkMat = (map, rough, emis) => { const m = new T.MeshStandardMaterial({ vertexColors: true, map, roughness: rough, metalness: 0 }); registerTint(m, 0xffffff); m.polygonOffset = true; m.polygonOffsetFactor = -3; m.polygonOffsetUnits = -3; if (emis) { m.emissive.set(emis); registerLight(m, 0.5); } return m; };
   const slabs = slabTexture();
-  const topM = mkMat(slabs, 0.55, 0x6a6a72), kerbM = mkMat(null, 0.5, 0x8a8a90), yelM = mkMat(null, 0.7, 0xf2b81a);
+  const PE = parseFloat(QS.get('s1pe') ?? '0.2'), topM = mkMat(slabs, 0.55, 0x6a6a72), kerbM = mkMat(null, 0.5, 0x8a8a90), yelM = mkMat(null, 0.7, 0xf2b81a);
   // slab uv from world position (xz / 2.4 m per 4 slabs of 0.6): rebuild uv attribute
+  topM.emissive.multiplyScalar(PE); kerbM.emissive.multiplyScalar(PE);
   const topMesh = top.mesh(topM); { const p = topMesh.geometry.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getX(i) / 2.4; uv[i * 2 + 1] = p.getZ(i) / 2.4; } topMesh.geometry.setAttribute('uv', new T.BufferAttribute(uv, 2)); }
   topMesh.userData.groundLike = true; topMesh.receiveShadow = true;
   const kerbMesh = kerb.mesh(kerbM), yelMesh = yel.mesh(yelM); kerbMesh.userData.groundLike = true; yelMesh.userData.groundLike = true; yelMesh.userData.noReflect = true;
@@ -126,7 +127,7 @@ export function addScene1(scene) {
       lampA.box(hx, hy + 0.12, hz, 0.5, 0.14, 1.1, dark, ang); headA.box(hx, hy, hz, 0.42, 0.07, 0.95, [1, 1, 1], ang);
       dress.lamps.push({ x: q[0], y: q[1], hx, hy, hz });
       addAirLamp(hx, hy, hz); addLampHead(hx, hy, hz);
-      addGlow(hx, gy, hz, hy - gy, 1.9, [1.0, 0.7, 0.34], TUNE.glow);   // the vertical light column on a wet road (reflect.js)
+      if (!(c.strict && QS.has('s2nolg'))) addGlow(hx, gy, hz, hy - gy, 1.9, [1.0, 0.7, 0.34], TUNE.glow);   // the vertical light column on a wet road (reflect.js)
       addHard(q[0], q[1], 0.25, 'lamp');
     }
   }
@@ -146,6 +147,7 @@ export function addScene1(scene) {
   for (const c of S1.chains) {
     for (let s = 12 + SP / 2; s < c.len - 4; s += TS) {
       const o = c.hw + 2.7; if (placeBlocked(c, s, o + 1.2)) continue;
+      if (c.strict && [-2.4, 2.4].some(d => placeBlocked(c, s + d, o + 1.2))) continue;   // m60: spawn street - the canopy (2 m) must not reach a side road either
       const q = side(c, s, o), gy = ground(q[0], q[1]) + KH, X = q[0], Z = -q[1];
       if (dress.lamps.some(l => Math.hypot(l.x - q[0], l.y - q[1]) < 4.5)) continue;
       const hgt = 6.4 + rnd() * 1.4, r1 = 1.55 + rnd() * 0.4, lean = 0, ax = q[2].ux, az = -q[2].uy, lx = q[2].rx, lz = -q[2].ry;   // along / lateral (away from the road) in world x,z; the canopy stays out of the carriageway corridor
@@ -172,18 +174,19 @@ export function addScene1(scene) {
       const R = 0.58; for (let k = 0; k < 10; k++) { const a0 = k / 10 * 6.2832, a1 = (k + 1) / 10 * 6.2832; a.tri([0.25, 2.12, 0], [0.25 + Math.cos(a0) * R, 1.93, Math.sin(a0) * R], [0.25 + Math.cos(a1) * R, 1.93, Math.sin(a1) * R], ucol, [0, 1, 0]); a.tri([0.25, 2.1, 0], [0.25 + Math.cos(a1) * R, 1.91, Math.sin(a1) * R], [0.25 + Math.cos(a0) * R, 1.91, Math.sin(a0) * R], ucol.map(v => v * 0.6 + 0.12), [0, -1, 0]); } }
     return a; };
   const figM = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0, side: T.DoubleSide, emissive: 0x302820, emissiveIntensity: 0 }); registerTint(figM, 0xffffff, 1.6); registerLight(figM, 0.35);
-  const N = K.walkers || 34;
+  const N0 = K.walkers || 34, N = N0 + (S1.spawnChains ? 22 : 0);   // m60: 22 more on the spawn street
   for (let i = 0; i < N; i++) {
-    const c = S1.chains[i % 2], umbrella = rnd() < 0.55, dir = rnd() < 0.5 ? 1 : -1, off = c.hw + 1.5 + rnd() * (S1.PAV - 2.3), s0 = rnd() * c.len;
+    const c = i < N0 ? S1.chains[i % 2] : S1.spawnChains[i % 2], umbrella = rnd() < 0.55, dir = rnd() < 0.5 ? 1 : -1, off = c.hw + 1.5 + rnd() * (S1.PAV - 2.3), s0 = rnd() * c.len;
     const ucol = [[0.12, 0.12, 0.18], [0.6, 0.1, 0.2], [0.1, 0.35, 0.5], [0.85, 0.75, 0.2], [0.1, 0.1, 0.1], [0.9, 0.35, 0.1]][Math.floor(rnd() * 6)];
     const m = figGeo(umbrella, COL[Math.floor(rnd() * COL.length)], ucol).mesh(figM); m.frustumCulled = false; m.scale.setScalar(0.92 + rnd() * 0.18); scene.add(m);
-    dress.walkers.push({ m, c, s: s0, dir, off, v: 0.9 + rnd() * 0.6, ph: rnd() * 6.28 });
+    { const blk = ss => { const i = Math.floor(ss / c.gapStep), g = c.gapArr; return !!(g[i] || g[i - 1] || g[i + 1]); }; let tries = 0, s1 = s0; while (blk(s1) && tries++ < 400) s1 = (s1 + c.gapStep) % c.len; dress.walkers.push({ m, c, s: s1, dir, off, v: 0.9 + rnd() * 0.6, ph: rnd() * 6.28 }); }
   }
   let last = performance.now(); const cam = () => window.__game && window.__game.camera;
   onTick(() => {
     const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
     const cp = cam() ? cam().position : null;
     for (const w of dress.walkers) {
+      { const g = w.c.gapArr, ns = w.s + w.dir * w.v * dt, i = Math.floor((ns + w.dir * 1.2) / w.c.gapStep); if (g[i] || g[i - 1] || g[i + 1]) { w.dir = -w.dir; } }   // a side road ahead: turn round at the kerb
       w.s += w.dir * w.v * dt; if (w.s < 4) { w.s = 4; w.dir = 1; } if (w.s > w.c.len - 4) { w.s = w.c.len - 4; w.dir = -1; }
       const q = side(w.c, w.s, w.off), gy = ground(q[0], q[1]) + KH; w.m.position.set(q[0], gy + Math.abs(Math.sin(now * 0.006 * w.v + w.ph)) * 0.035, -q[1]);
       w.m.rotation.y = Math.atan2(q[2].ux * w.dir, q[2].uy * w.dir) * 1 + 0;   // face the walking direction (world: x = map x, z = -map y)

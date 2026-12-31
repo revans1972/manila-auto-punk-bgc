@@ -8,9 +8,11 @@ import { SETTINGS } from './settings.js';
 
 export const S1 = {
   on: new URLSearchParams(location.search).get('s1') !== '0',   // ?s1=0 = the game as it was before this card (the look-gate BEFORE pictures)
+  spawn: new URLSearchParams(location.search).get('s2') !== '0',   // ?s2=0 = scene1 only (26th Street), the spawn street as it was before m60
   noStreak: new URLSearchParams(location.search).has('s1nostreak'),
-  sm: parseFloat(new URLSearchParams(location.search).get('s1sm')) || 0.5, rg: parseFloat(new URLSearchParams(location.search).get('s1rg')) || 0.65,   // wet-road mirror strength multipliers (look tuning)
-  bs: parseFloat(new URLSearchParams(location.search).get('s1bs') ?? '0.7'), bt: parseFloat(new URLSearchParams(location.search).get('s1bt') ?? '1.0'), ex: parseFloat(new URLSearchParams(location.search).get('s1ex') ?? '0.25'),   // finish: bloom strength cut, bloom threshold lift, exposure cut (night)
+  sm: parseFloat(new URLSearchParams(location.search).get('s1sm')) || 0.5, rg: parseFloat(new URLSearchParams(location.search).get('s1rg')) || 0.4,   // wet-road mirror strength multipliers (look tuning)
+  bs: parseFloat(new URLSearchParams(location.search).get('s1bs') ?? '0.7'), bt: parseFloat(new URLSearchParams(location.search).get('s1bt') ?? '1.0'), ex: parseFloat(new URLSearchParams(location.search).get('s1ex') ?? '0.4'),   // finish: bloom strength cut, bloom threshold lift, exposure cut (night)
+  gk: parseFloat(new URLSearchParams(location.search).get('s2gk') ?? '0.4'),   // m60: the wet-road light columns under shop windows / fascias on the (narrow) spawn street are scaled by this - at 1.0 the road and walls blew out to a milky white
   PAV: 3.6,          // pavement width (m), kerb face to building line
   DEPTH: 26,         // frontage block depth (m)
   chains: [],        // [{ name, pts: [[x,y]..] (travel direction), hw, cum, len, front: pts offset on the right side, right: true }]
@@ -20,15 +22,19 @@ export const S1 = {
 const E_PTS = [[-23, -322], [55, -347], [121, -368], [131, -371], [233, -405]];
 const W_PTS = [[217, -390], [134, -363], [124, -359], [113, -356], [-4, -318], [-49, -304]];
 
+// scene2 (m60): the SPAWN street, 27th Street (a two-way road, 200 m, junction with 9th Avenue at its east end). Two chains over the SAME centre line - one travelling west, one east -
+// so each carriageway gets the pavement / lamps / trees / frontage on its own right-hand side (= both sides of the street). Same functions as 26th Street; nothing copied.
+const S_PTS = [[156.7, -259.9], [152.7, -258.6], [146.7, -256.5], [59.8, -227.6], [-23.2, -199.3], [-31.7, -196.4], [-33.5, -195.8]];
+
 const near = (a, b, t = 0.8) => Math.hypot(a[0] - b[0], a[1] - b[1]) < t;
 function rng32(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
-function chainOf(name, pts) {
-  const roads = D.R.filter(r => r.n === '26th Street' && r.p.some(q => pts.some(p => near(q, p, 0.8))) && r.p.every(q => segDist(q, pts) < 3));
+function chainOf(name, pts, rn = '26th Street', o = {}) {
+  const roads = D.R.filter(r => r.n === rn && r.p.some(q => pts.some(p => near(q, p, 0.8))) && r.p.every(q => segDist(q, pts) < 3));
   roads.forEach(r => S1.roads.add(r));
   const hw = roads.length ? Math.max(...roads.map(r => roadWidth(r))) / 2 : 5;
   const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-  return { name, pts, hw, cum, len: cum[cum.length - 1] };
+  return { name, pts, hw, cum, len: cum[cum.length - 1], s0: 0, lowAt: 'end', ...o };
 }
 function segDist(q, pts) { let m = 1e9; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dy = b[1] - a[1]; let t = ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / (dx * dx + dy * dy); t = Math.max(0, Math.min(1, t)); m = Math.min(m, Math.hypot(q[0] - a[0] - dx * t, q[1] - a[1] - dy * t)); } return m; }
 
@@ -57,6 +63,11 @@ export function applyScene1() {
   if (!S1.on) return;
   const QS = new URLSearchParams(location.search); S1.noBld = QS.has('s1nobld'); S1.noDress = QS.has('s1nodress');
   const E = chainOf('E', E_PTS), W = chainOf('W', W_PTS); S1.chains = [E, W];
+  W.s0 = 4; W.lowAt = 'start';
+  if (S1.spawn) {   // scene2: the spawn street (?s2=0 leaves it as it was after scene1)
+    const SW = chainOf('SW', S_PTS, '27th Street', { s0: 14, lowAt: 'end', strict: true }), SE = chainOf('SE', S_PTS.slice().reverse(), '27th Street', { s0: 0, lowAt: 'start', strict: true });
+    S1.chains.push(SW, SE); S1.spawnChains = [SW, SE];
+  }
   const rng = rng32(0x5CE1E1);
   if (S1.noBld) { S1.chains.forEach(c => c); return; }
   // 1) clear everything standing within the frontage band on the right of each carriageway (the outer side of the dual carriageway)
@@ -76,14 +87,14 @@ export function applyScene1() {
   const HS = [30, 42, 56, 74, 96, 118];
   let id = 9100001;
   for (const c of S1.chains) {
-    const f0 = c.hw + S1.PAV; let s = c === W ? 4 : 0, prevH = 0;
+    const f0 = c.hw + S1.PAV; let s = c.s0, prevH = 0;
     while (s < c.len - 14) {
       const w = Math.min(16 + rng() * 18, c.len - s); if (w < 12) break;
       const p0 = at(c, s), a = side(c, s, f0), b = side(c, s + w, f0), a2 = side(c, s, f0 + S1.DEPTH), b2 = side(c, s + w, f0 + S1.DEPTH);
-      let h = HS[Math.floor(rng() * HS.length)]; if (Math.abs(h - prevH) < 1) h = HS[(HS.indexOf(h) + 2) % HS.length]; prevH = h; if (c === W ? s < 110 : s > c.len - 110) h = Math.min(h, 42);   // the far end of the street stays low so the sky (moon, distant towers) opens above it
+      let h = HS[Math.floor(rng() * HS.length)]; if (Math.abs(h - prevH) < 1) h = HS[(HS.indexOf(h) + 2) % HS.length]; prevH = h; if (c.lowAt === 'start' ? s < 110 : s > c.len - 110) h = Math.min(h, 42);   // the far end of the street stays low so the sky (moon, distant towers) opens above it
       const p = [[a[0], a[1]], [b[0], b[1]], [b2[0], b2[1]], [a2[0], a2[1]]];
       const bb = [Math.min(...p.map(q => q[0])), Math.min(...p.map(q => q[1])), Math.max(...p.map(q => q[0])), Math.max(...p.map(q => q[1]))];
-      D.B.push({ id: id++, p, h, est: false, t: rng() < 0.5 ? 'retail' : 'commercial', l: Math.round(h / 3.3), bb, scene1: true, ly: 1, s1n: [p0.rx, p0.ry] }); S1.added++;
+      D.B.push({ id: id++, p, h, est: false, t: rng() < 0.5 ? 'retail' : 'commercial', l: Math.round(h / 3.3), bb, scene1: true, gk: c.strict ? S1.gk : 1, ly: 1, s1n: [p0.rx, p0.ry] }); S1.added++;
       s += w;
     }
   }

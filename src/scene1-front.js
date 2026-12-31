@@ -98,13 +98,15 @@ export function addFrontage(scene) {
       // lit canopy strip under the fascia (a thin emissive bar the colour of the interior)
       bays++;
       const wx = fx + -rx * 0.2, wy = fy + -ry * 0.2, cw = (kind === KIND_SHUT ? 0.25 : 0.7) * (SIGNC[si % SIGNC.length][1] === '#ffffff' ? 0.8 : 1);
-      if (kind !== KIND_SHUT) addGlow(wx, gy, -wy, 1.8, bw * 0.55, kind === KIND_LOBBY ? [0.3, 0.7, 1.0] : INT_RGB[ti % 6], cw * 0.55);   // shop window: a wide dim column under it
+      const NOFG = b.gk !== undefined && b.gk < 1 && new URLSearchParams(location.search).has('s2nofg');
+      if (NOFG) { bays++; continue; }
+      if (kind !== KIND_SHUT) addGlow(wx, gy, -wy, 1.8, bw * 0.55, kind === KIND_LOBBY ? [0.3, 0.7, 1.0] : INT_RGB[ti % 6], cw * 0.55 * (b.gk ?? 1));   // shop window: a wide dim column under it
       const sc = SIGNC[si % SIGNC.length][1], rgb = sc === '#3ef0ff' ? [0.25, 0.9, 1] : sc === '#ff4fd8' ? [1, 0.3, 0.85] : [1, 0.75, 0.4];
-      if (rnd() < 0.7) { addGlow(wx, gy, -wy, 4.4, bw * 0.45, rgb, 0.9); if (rnd() < 0.35) addAirSign(wx - rx * 0.3, gy + 4.1, -wy + 0, rgb, 3.2); }   // fascia: a tall column under the sign, a halo on some
+      if (rnd() < 0.7) { addGlow(wx, gy, -wy, 4.4, bw * 0.45, rgb, 0.9 * (b.gk ?? 1)); if (rnd() < 0.35) addAirSign(wx - rx * 0.3, gy + 4.1, -wy + 0, rgb, 3.2); }   // fascia: a tall column under the sign, a halo on some
     }
   }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new T.Float32BufferAttribute(nrm, 3));
-  const mat = new T.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, roughness: 0.28, metalness: 0.15, side: T.DoubleSide }); registerTint(mat, 0xffffff, 1.5); registerLight(mat, 1.35);
+  const mat = new T.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, roughness: 0.28, metalness: 0.15, side: T.DoubleSide }); registerTint(mat, 0xffffff, 1.5); registerLight(mat, parseFloat(new URLSearchParams(location.search).get('s1fe') ?? '0.6'));
   mat.polygonOffset = true; mat.polygonOffsetFactor = -2; mat.polygonOffsetUnits = -2;
   const m = new T.Mesh(g, mat); m.frustumCulled = false; scene.add(m);
   console.log(`[scene1] frontage: ${bays} bays, ${pos.length / 9} tris in ${Math.round(performance.now() - t0)} ms`);
